@@ -3,7 +3,7 @@ github:
   repo: daily-paper-reader
 arxiv_paper_setting:
   mode: standard
-  days_window: 9
+  days_window: 10
   docs_dir: docs
   prefer_supabase_read: true
 supabase:
@@ -25,3 +25,92 @@ subscriptions:
     stage: A
     diff_threshold_pct: 15
   keyword_recall_mode: or
+  intent_profiles:
+    - id: e2e-ad-core
+      tag: E2E-AD-Core
+      description: 端到端自动驾驶核心架构与规划范式（BEV/Query-based、Sparse 稀疏架构、Diffusion 扩散规划器）及其优劣与闭环评测（nuScenes / NAVSIM / Bench2Drive）
+      enabled: true
+      paper_sources:
+        - arxiv
+      keywords:
+        - keyword: end-to-end autonomous driving
+          keyword_cn: 端到端自动驾驶
+          query: end-to-end autonomous driving unified perception prediction planning architecture
+          enabled: true
+        - keyword: sparse end-to-end autonomous driving
+          keyword_cn: 稀疏端到端架构
+          query: sparse query end-to-end autonomous driving without dense BEV
+          enabled: true
+        - keyword: diffusion planner autonomous driving
+          keyword_cn: 扩散模型轨迹规划
+          query: diffusion policy trajectory planning end-to-end autonomous driving
+          enabled: true
+        - keyword: closed-loop autonomous driving benchmark
+          keyword_cn: 闭环端到端评测
+          query: closed-loop end-to-end autonomous driving evaluation Bench2Drive NAVSIM CARLA
+          enabled: true
+      intent_queries:
+        - query: end-to-end autonomous driving architecture comparison BEV sparse query modular vs unified planning advantages limitations
+          query_cn: 端到端自动驾驶主流架构（BEV/稀疏/一体化规划）对比与优劣分析
+          enabled: true
+          source: manual
+        - query: multi-modal trajectory planning diffusion policy autoregressive planner for closed-loop end-to-end driving
+          query_cn: 多模态轨迹规划、扩散规划器与自回归规划在闭环端到端驾驶中的最新进展
+          enabled: true
+          source: manual
+    - id: ad-vla-vlm
+      tag: AD-VLA-VLM
+      description: 自动驾驶视觉-语言-动作模型（VLA）、多模态大模型（VLM）推理决策、快慢双系统架构与长尾场景泛化
+      enabled: true
+      paper_sources:
+        - arxiv
+      keywords:
+        - keyword: vision-language-action autonomous driving
+          keyword_cn: 自动驾驶 VLA 模型
+          query: vision-language-action VLA model end-to-end autonomous driving
+          enabled: true
+        - keyword: VLM autonomous driving planning
+          keyword_cn: VLM 驾驶推理与规划
+          query: vision-language model reasoning motion planning autonomous driving
+          enabled: true
+        - keyword: dual-system autonomous driving
+          keyword_cn: 快慢双系统端到端
+          query: fast slow dual-system vision-language end-to-end autonomous driving
+          enabled: true
+      intent_queries:
+        - query: vision-language-action VLA model and fast-slow dual-system architecture for end-to-end autonomous driving
+          query_cn: 自动驾驶 VLA 与快慢双系统端到端架构及推理延迟优化
+          enabled: true
+          source: manual
+        - query: multimodal large language model chain-of-thought reasoning explainable long-tail autonomous driving planning
+          query_cn: 多模态大模型思维链推理与长尾场景自动驾驶决策泛化
+          enabled: true
+          source: manual
+    - id: ad-world-model-rl
+      tag: AD-WorldModel-RL
+      description: 自动驾驶世界模型（4D 占据/视频生成与闭环仿真）及端到端后训练（强化学习、GRPO/DPO 偏好对齐、知识蒸馏）
+      enabled: true
+      paper_sources:
+        - arxiv
+      keywords:
+        - keyword: driving world model
+          keyword_cn: 自动驾驶世界模型
+          query: autonomous driving world model video generation 4D occupancy closed-loop simulation
+          enabled: true
+        - keyword: reinforcement learning end-to-end autonomous driving
+          keyword_cn: 端到端强化学习与后训练
+          query: post-training reinforcement learning GRPO DPO preference alignment end-to-end autonomous driving
+          enabled: true
+        - keyword: 4D occupancy prediction autonomous driving
+          keyword_cn: 4D 占据预测与世界模型
+          query: 4D occupancy forecasting world model end-to-end autonomous driving planning
+          enabled: true
+      intent_queries:
+        - query: autonomous driving world model 4D occupancy forecasting neural simulator for closed-loop end-to-end planning
+          query_cn: 自动驾驶世界模型、4D 占据预测与神经闭环仿真规划
+          enabled: true
+          source: manual
+        - query: reinforcement learning post-training GRPO DPO distillation imitation learning overcoming causal confusion in end-to-end driving
+          query_cn: 端到端驾驶强化学习后训练、偏好对齐与解决因果混淆的方法
+          enabled: true
+          source: manual
