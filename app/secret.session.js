@@ -755,7 +755,7 @@
         { name: secretNameSummaryModel, value: summarizedModel },
         { name: secretNameDeepSeekKey, value: summarizedApiKey },
         { name: secretNameDeepSeekBase, value: summarizedBaseUrl },
-        { name: secretNameDeepSeekModel, value: summarizedModel },
+        { name: secretNameDeepSeekModel, value: filterModel },
         { name: secretNameLlmPrimaryBase, value: summarizedBaseUrl },
         { name: secretNameSkipRerank, value: skipRerank ? 'true' : 'false' },
         { name: secretNameLocalRerankModel, value: localRerankModel },
@@ -1147,8 +1147,16 @@
         currentSecret.github && currentSecret.github.token,
       );
       const initialApiKey = normalizeText(currentSummaryLLM.apiKey || '');
-      const initialDeepSeekModel =
-        normalizeText(currentSummaryLLM.model || '') || 'deepseek-v4-flash';
+      const initialBaseUrl =
+        normalizeBaseUrlForStorage(currentSummaryLLM.baseUrl || currentChatEntry.baseUrl || '') ||
+        'https://x-llm.net/v1';
+      const initialSummaryModel = normalizeText(currentSummaryLLM.model || '');
+      const existingChatModels = Array.isArray(currentChatEntry.models)
+        ? currentChatEntry.models.map((m) => normalizeText(m)).filter(Boolean)
+        : [];
+      const initialFilterModel =
+        existingChatModels.find((m) => m.toLowerCase() !== initialSummaryModel.toLowerCase()) || '';
+      const initialDeepSeekModel = initialSummaryModel || 'deepseek-v4-flash';
       const deepseekSummaryModels = getDefaultDeepSeekChatModels().map((model) => ({
         value: model,
         label: model === 'deepseek-v4-flash'
@@ -1185,16 +1193,27 @@
             </div>
 
             <div id="secret-setup-deepseek-section" class="secret-setup-step2-block">
-              <div class="secret-setup-step2-title">DeepSeek API（必填）</div>
+              <div class="secret-setup-step2-title">大模型 API（OpenAI 兼容 / x-llm / DeepSeek，必填）</div>
               <p class="secret-setup-step2-note">
-                DeepSeek 用于 query enrich、LLM refine、总结与聊天；Reranker 可在右侧单独选择。
+                支持 <code>x-llm.net</code>、DeepSeek 等 OpenAI 兼容接口，用于论文问答、初筛打分与精读总结；Reranker 在右侧单独配置。
               </p>
+              <div style="font-weight:500; margin-bottom:4px;">API Base URL</div>
+              <div class="secret-setup-input-row" style="margin-bottom:8px;">
+                <input
+                  id="secret-setup-base-url"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="例如：https://x-llm.net/v1 或 https://api.deepseek.com"
+                  style="width:100%; box-sizing:border-box; padding:6px 8px; font-size:13px;"
+                />
+              </div>
+              <div style="font-weight:500; margin-bottom:4px;">API Key</div>
               <div class="secret-setup-input-row multi-actions">
                 <input
                   id="secret-setup-deepseek"
                   type="password"
                   autocomplete="off"
-                  placeholder="DeepSeek API Key，例如：sk-xxxx"
+                  placeholder="填写完整 API Key，例如：sk-xxxx"
                   style="width:100%; box-sizing:border-box; padding:6px 8px; font-size:13px;"
                 />
                 <button id="secret-setup-deepseek-test" type="button" class="secret-gate-btn secondary">
@@ -1205,19 +1224,31 @@
                 </button>
               </div>
               <div id="secret-setup-deepseek-status" style="min-height:18px; font-size:12px; color:#999; margin-bottom:8px;">
-                将通过一次 <code>hello world</code> 请求检查 DeepSeek 配置可用性。
+                将通过一次 <code>hello world</code> 请求检查接口与模型可用性。
               </div>
 
-              <div style="font-weight:500; margin-bottom:4px; display:flex; align-items:center; gap:4px;">
-                用于工作流总结 / 过滤的大模型
-                <span class="secret-model-tip">!
-                  <span class="secret-model-tip-popup">
-                    当前只保留 DeepSeek 官方 API。<br/>
-                    Reranker API Key 与 DeepSeek 分开配置。
-                  </span>
-                </span>
+              <div style="font-weight:500; margin-bottom:4px;">精读与论文提问主模型（SUMMARY_MODEL，必填）</div>
+              <div class="secret-setup-input-row" style="margin-bottom:8px;">
+                <input
+                  id="secret-setup-summary-model"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="填写精确模型 ID，例如：gpt-6.3-astra"
+                  style="width:100%; box-sizing:border-box; padding:6px 8px; font-size:13px;"
+                />
               </div>
-              <div id="secret-setup-deepseek-models" style="font-size:13px;">
+
+              <div style="font-weight:500; margin-bottom:4px;">初筛 / 备选提问模型（DEEPSEEK_MODEL，选填）</div>
+              <div class="secret-setup-input-row" style="margin-bottom:6px;">
+                <input
+                  id="secret-setup-filter-model"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="留空则与主模型一致；可填高性价比模型如 gpt-6.2-sol"
+                  style="width:100%; box-sizing:border-box; padding:6px 8px; font-size:13px;"
+                />
+              </div>
+              <div id="secret-setup-deepseek-models" style="display:none;">
                 <select id="secret-setup-deepseek-model-select" class="secret-setup-select"></select>
               </div>
             </div>
@@ -1295,7 +1326,10 @@
         document.querySelectorAll('input[name="secret-setup-provider"]'),
       );
       const deepseekSection = document.getElementById('secret-setup-deepseek-section');
+      const baseUrlInput = document.getElementById('secret-setup-base-url');
       const deepseekInput = document.getElementById('secret-setup-deepseek');
+      const summaryModelInput = document.getElementById('secret-setup-summary-model');
+      const filterModelInput = document.getElementById('secret-setup-filter-model');
       const deepseekVerifyBtn = document.getElementById('secret-setup-deepseek-verify');
       const deepseekTestBtn = document.getElementById('secret-setup-deepseek-test');
       const deepseekStatusEl = document.getElementById('secret-setup-deepseek-status');
@@ -1357,7 +1391,10 @@
         .join('');
 
       githubInput.value = initialGithubToken;
+      baseUrlInput.value = initialBaseUrl;
       deepseekInput.value = initialApiKey;
+      summaryModelInput.value = initialSummaryModel;
+      filterModelInput.value = initialFilterModel;
 
       providerInputs.forEach((input) => {
         input.checked = input.value === 'deepseek';
@@ -1495,22 +1532,39 @@
         return `${raw}/v1/rerank`;
       };
 
+      const selectedBaseUrl = () => {
+        return normalizeBaseUrlForStorage(baseUrlInput.value || '') || getDefaultDeepSeekBaseUrl();
+      };
+      const selectedSummaryModel = () => {
+        return normalizeText(summaryModelInput.value || '') || normalizeText(deepseekModelSelect.value || '');
+      };
+      const selectedFilterModel = () => {
+        return normalizeText(filterModelInput.value || '') || selectedSummaryModel();
+      };
       const collectProviderDraft = () => {
         const apiKey = normalizeText(deepseekInput.value);
-        const model = selectedDeepSeekModel();
+        const baseUrl = selectedBaseUrl();
+        const summaryModel = selectedSummaryModel();
+        const filterModel = selectedFilterModel();
+        if (!baseUrl) {
+          throw new Error('请先输入 API Base URL。');
+        }
         if (!apiKey) {
-          throw new Error('请先输入 DeepSeek API Key。');
+          throw new Error('请先输入 API Key。');
         }
-        if (!model) {
-          throw new Error('请选择用于工作流总结的大模型。');
+        if (!summaryModel) {
+          throw new Error('请先填写精读与论文提问主模型名称。');
         }
-        const reranker = buildRerankerDraft(apiKey, getDefaultDeepSeekBaseUrl());
+        const chatModels = sanitizeModelList([summaryModel, filterModel], 5);
+        const reranker = buildRerankerDraft(apiKey, baseUrl);
         return {
           providerType: 'deepseek',
           summaryApiKey: apiKey,
-          summaryBaseUrl: getDefaultDeepSeekBaseUrl(),
-          summaryModel: model,
-          chatModels: getDefaultDeepSeekChatModels(),
+          summaryBaseUrl: baseUrl,
+          summaryModel,
+          filterModel,
+          rewriteModel: filterModel,
+          chatModels: chatModels.length ? chatModels : [summaryModel],
           skipRerank: false,
           reranker: {
             ...reranker,
@@ -1520,17 +1574,18 @@
 
       const buildPingEntries = () => {
         const apiKey = normalizeText(deepseekInput.value);
-        const model = selectedDeepSeekModel();
-        if (!apiKey || !model) {
-          throw new Error('请先填写 DeepSeek API Key 并选择模型。');
+        const baseUrl = selectedBaseUrl();
+        const summaryModel = selectedSummaryModel();
+        const filterModel = normalizeText(filterModelInput.value || '');
+        if (!baseUrl || !apiKey || !summaryModel) {
+          throw new Error('请先填写 API Base URL、API Key 和主模型名称。');
         }
-        return [
-          {
-            apiKey,
-            baseUrl: getDefaultDeepSeekBaseUrl(),
-            model,
-          },
-        ];
+        const models = sanitizeModelList([summaryModel, filterModel], 5);
+        return models.map((model) => ({
+          apiKey,
+          baseUrl,
+          model,
+        }));
       };
 
       const bindResetOnInput = (elements, resetFn) => {
@@ -1555,7 +1610,7 @@
       resetRerankerTestStatus();
 
       bindResetOnInput([githubInput], resetGithubStatus);
-      bindResetOnInput([deepseekInput, deepseekModelSelect], resetDeepSeekStatus);
+      bindResetOnInput([baseUrlInput, deepseekInput, summaryModelInput, filterModelInput, deepseekModelSelect], resetDeepSeekStatus);
       bindResetOnInput(
         [customApiKeyInput, customBaseUrlInput, customModel1Input, customModel2Input, customModel3Input],
         resetCustomStatus,
