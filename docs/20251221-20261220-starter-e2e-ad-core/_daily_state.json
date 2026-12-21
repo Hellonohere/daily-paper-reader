@@ -1,0 +1,329 @@
+{
+  "date": "20251221-20261220-starter-e2e-ad-core",
+  "date_label": "E2E-AD-Core · 大礼包（截至 2026-12-20）",
+  "generated_at": "2026-12-21T04:09:16.160259+00:00",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2601.12901v1",
+      "route": "20251221-20261220-starter-e2e-ad-core/2601.12901v1-plannerrft-reinforcing-diffusion-planners-through-closed-loop-and-sample-efficient-fine-tuning",
+      "title": "PlannerRFT: Reinforcing Diffusion Planners through Closed-Loop and Sample-Efficient Fine-Tuning",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "面向场景自适应多模态扩散规划的闭环强化微调",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2602.03112v2",
+      "route": "20251221-20261220-starter-e2e-ad-core/2602.03112v2-a-unified-candidate-set-with-scene-adaptive-refinement-via-diffusion-for-end-to-end-autonomous-driving",
+      "title": "A Unified Candidate Set with Scene-Adaptive Refinement via Diffusion for End-to-End Autonomous Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "以轨迹词表为条件进行扩散去噪，生成端到端规划的多模态候选",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2602.22801v2",
+      "route": "20251221-20261220-starter-e2e-ad-core/2602.22801v2-unleashing-the-potential-of-diffusion-models-for-end-to-end-autonomous-driving",
+      "title": "Unleashing the Potential of Diffusion Models for End-to-End Autonomous Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "用大规模实车数据和道路测试系统研究端到端扩散规划器",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2603.15185v1",
+      "route": "20251221-20261220-starter-e2e-ad-core/2603.15185v1-what-matters-for-scalable-and-robust-learning-in-end-to-end-driving-planners",
+      "title": "What Matters for Scalable and Robust Learning in End-to-End Driving Planners?",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "在闭环中系统复查以鸟瞰图连接感知与规划等端到端架构设计",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2604.01259v1",
+      "route": "20251221-20261220-starter-e2e-ad-core/2604.01259v1-bench2drive-vl-benchmarks-for-closed-loop-autonomous-driving-with-vision-language-models",
+      "title": "Bench2Drive-VL: Benchmarks for Closed-Loop Autonomous Driving with Vision-Language Models",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "将视觉语言驾驶模型纳入端到端闭环评测的基准扩展",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2604.03581v1",
+      "route": "20251221-20261220-starter-e2e-ad-core/2604.03581v1-had-combining-hierarchical-diffusion-with-metric-decoupled-rl-for-end-to-end-driving",
+      "title": "HAD: Combining Hierarchical Diffusion with Metric-Decoupled RL for End-to-End Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "结合分层扩散与指标解耦强化学习的端到端轨迹规划",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2604.08535v1",
+      "route": "20251221-20261220-starter-e2e-ad-core/2604.08535v1-fail2drive-benchmarking-closed-loop-driving-generalization",
+      "title": "Fail2Drive: Benchmarking Closed-Loop Driving Generalization",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "以分布内外配对路线开展闭环驾驶仿真评测",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2604.12656v2",
+      "route": "20251221-20261220-starter-e2e-ad-core/2604.12656v2-feaxdrive-feasibility-aware-trajectory-centric-diffusion-planning-for-end-to-end-autonomous-driving",
+      "title": "FeaXDrive: Feasibility-aware Trajectory-Centric Diffusion Planning for End-to-End Autonomous Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "以干净轨迹为核心、显式关注物理可行性的端到端扩散规划",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2605.04647v2",
+      "route": "20251221-20261220-starter-e2e-ad-core/2605.04647v2-reflectdrive-2-reinforcement-learning-aligned-self-editing-for-discrete-diffusion-driving",
+      "title": "ReflectDrive-2: Reinforcement-Learning-Aligned Self-Editing for Discrete Diffusion Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "用掩码离散扩散生成并局部修订驾驶轨迹",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2605.18059v1",
+      "route": "20251221-20261220-starter-e2e-ad-core/2605.18059v1-bench2drive-robust-benchmarking-closed-loop-autonomous-driving-under-deployment-perturbations",
+      "title": "Bench2Drive-Robust: Benchmarking Closed-Loop Autonomous Driving under Deployment Perturbations",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "面向推理延迟和自车状态扰动的闭环驾驶鲁棒性评测",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2606.04884v1",
+      "route": "20251221-20261220-starter-e2e-ad-core/2606.04884v1-d3-moedual-disentangled-diffusion-mixture-of-experts-for-style-controllable-end-to-end-autonomous-driving",
+      "title": "D$^3$-MoE:Dual Disentangled Diffusion Mixture-of-Experts for Style-Controllable End-to-End Autonomous Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "通过风格条件扩散生成可供选择的端到端驾驶轨迹",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2606.25736v1",
+      "route": "20251221-20261220-starter-e2e-ad-core/2606.25736v1-united-unified-temporal-diffusion-for-joint-perception-and-planning-in-autonomous-driving",
+      "title": "UniTeD: Unified Temporal Diffusion for Joint Perception and Planning in Autonomous Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "在共享时序扩散空间中联合去噪感知与多模态驾驶规划",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2608.20111v1",
+      "route": "20251221-20261220-starter-e2e-ad-core/2608.20111v1-planning-oriented-end-to-end-autonomous-driving-architectures-evaluation-and-emerging-paradigms",
+      "title": "Planning-Oriented End-to-End Autonomous Driving: Architectures, Evaluation, and Emerging Paradigms",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "综述面向规划的端到端架构、场景表征与评测协议",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2610.08123v1",
+      "route": "20251221-20261220-starter-e2e-ad-core/2610.08123v1-beyond-waypoint-regression-query-based-cost-learning-over-reachable-ego-futures-for-end-to-end-driving",
+      "title": "Beyond Waypoint Regression: Query-Based Cost Learning over Reachable Ego Futures for End-to-End Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "以可达自车轨迹查询和紧凑场景令牌替代稠密鸟瞰代价格网",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "2611.29123v1",
+      "route": "20251221-20261220-starter-e2e-ad-core/2611.29123v1-your-diffusion-based-driving-planner-only-needs-a-nudge",
+      "title": "Your Diffusion-Based Driving Planner Only Needs a Nudge",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "以学习式轨迹微调改善多模态扩散规划的闭环表现",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "cvpr-2025-liao-diffusiondrive-truncated-diffusion-model-for-end-to-end-autonomous-driving-cvpr-2025-paper",
+      "route": "conference/cvpr-2025/cvpr-2025-liao-diffusiondrive-truncated-diffusion-model-for-end-to-end-autonomous-driving-cvpr-2025-paper-diffusiondrive-truncated-diffusion-model-for-end-to-end-autonomous-driving",
+      "title": "DiffusionDrive: Truncated Diffusion Model for End-to-End Autonomous Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "以多模态锚点和截断扩散生成端到端驾驶轨迹",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "cvpr-2025-renz-simlingo-vision-only-closed-loop-autonomous-driving-with-language-action-alignment-cvpr-2025-paper",
+      "route": "conference/cvpr-2025/cvpr-2025-renz-simlingo-vision-only-closed-loop-autonomous-driving-with-language-action-alignment-cvpr-2025-paper-simlingo-vision-only-closed-loop-autonomous-driving-with-language-action-alignment",
+      "title": "SimLingo: Vision-Only Closed-Loop Autonomous Driving with Language-Action Alignment",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "在Bench2Drive中闭环评测对齐语言与动作的纯视觉驾驶模型",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "openreview-iclr-2025-m42kr4w9p5",
+      "route": "conference/iclr-2025/openreview-iclr-2025-m42kr4w9p5-drivetransformer-unified-transformer-for-scalable-end-to-end-autonomous-driving",
+      "title": "DriveTransformer: Unified Transformer for Scalable End-to-End Autonomous Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "以统一变换器替代感知、预测与规划的串行组织",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "openreview-iclr-2025-vv76fcyffn",
+      "route": "conference/iclr-2025/openreview-iclr-2025-vv76fcyffn-navigation-guided-sparse-scene-representation-for-end-to-end-autonomous-driving",
+      "title": "Navigation-Guided Sparse Scene Representation for End-to-End Autonomous Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "仅用十六个导航引导词元形成面向规划的稀疏场景表示",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    },
+    {
+      "paper_id": "openreview-neurips-2025-wjnqespkqe",
+      "route": "conference/neurips-2025/openreview-neurips-2025-wjnqespkqe-diffe2e-rethinking-end-to-end-driving-with-a-hybrid-diffusion-regression-classification-policy",
+      "title": "DiffE2E: Rethinking End-to-End Driving with a Hybrid Diffusion-Regression-Classification Policy",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "端到端驾驶中联合训练扩散、回归与分类混合策略",
+      "first_seen_at": "2026-12-21T04:09:16.160259+00:00",
+      "updated_at": "2026-12-21T04:09:16.160259+00:00"
+    }
+  ]
+}

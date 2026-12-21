@@ -1,0 +1,997 @@
+Title: PlannerRFT: Reinforcing Diffusion Planners through Closed-Loop and Sample-Efficient Fine-Tuning
+
+URL Source: https://arxiv.org/pdf/2601.12901v1
+
+Published Time: Fri, 11 Dec 2026 22:48:26 GMT
+
+Number of Pages: 21
+
+Markdown Content:
+# PlannerRFT : Reinforcing Diffusion Planners through Closed-Loop and Sample-Efficient Fine-Tuning 
+
+## Hongchen Li 1,2,3 Tianyu Li 2,3 Jiazhi Yang 3 Haochen Tian 3
+
+## Caojun Wang 1,2,3 Lei Shi 4 Mingyang Shang 5 Zengrong Lin 5
+
+## Gaoqiang Wu 5 Zhihui Hao 5 Xianpeng Lang 5 Jia Hu 1 B Hongyang Li 3 B
+
+1 Tongji University 2 Shanghai Innovation Institute 
+
+3 OpenDriveLab at The University of Hong Kong 4 Meituan 5 Li Auto Inc. 
+
+## https://opendrivelab.com/PlannerRFT 
+
+## Abstract 
+
+Diffusion-based planners have emerged as a promising approach for human-like trajectory generation in au-tonomous driving. Recent works incorporate reinforcement fine-tuning to enhance the robustness of diffusion plan-ners through reward-oriented optimization in a genera-tion–evaluation loop. However, they struggle to generate multi-modal, scenario-adaptive trajectories, hindering the exploitation efficiency of informative rewards during fine-tuning. To resolve this, we propose PlannerRFT, a sample-efficient reinforcement fine-tuning framework for diffusion-based planners. PlannerRFT adopts a dual-branch opti-mization that simultaneously refines the trajectory distri-bution and adaptively guides the denoising process toward more promising exploration, without altering the original inference pipeline. To support parallel learning at scale, we develop nuMax, an optimized simulator that achieves 10 times faster rollout compared to native nuPlan. Extensive experiments shows that PlannerRFT yields state-of-the-art performance with distinct behaviors emerging during the learning process. 
+
+## 1. Introduction 
+
+Diffusion-based planners have recently emerged as a pow-erful probabilistic paradigm for generating human-like and socially compatible driving trajectories in dynamic envi-ronments [5, 32, 56]. Such planners acquire driving skills from large-scale human demonstrations via imitation learn-ing (IL). Despite the capability of modeling dexterous be-haviors, these methods suffer from distributional shift and  
+
+> B
+
+Equal co-advising. Primary contact lihongchen@tongji.edu.cn (a) Vanilla Diffusion Planner (b) Anchor-based Diffusion Planner (c) Ours: Policy-guided Denoising Adaptivity 
+
+> Multi-modality
+> Multi-modality
+> Adaptivity
+> 0.8 0.8 0.8 0.8 0.0 0.0 0.0 0.0
+> RFT Group Comp. Planner
+> No grad
+> Group Comp.
+> 0.8 0.2 0.0 0.0 1.7 -0.2 -0.8 -0.8
+> Planner RFT
+> Noise grad
+> 1.0 0.8 0.7 0.0 1.1 0.5 0.2 -1.6
+> RFT Group Comp. Planner
+> Efficient
+> Gaussian Distribution
+> Denoise Modality Collapse
+> Denoise Scenario-Agnostic Trajs. Anchored GS Dist.
+> Guided Denoise Exploration Policy Scenario-Adaptive Trajs. Gaussian Distribution
+
+Figure 1. Comparison to Denoising Strategies across various diffusion planning paradigms. (a) Vanilla diffusion planners suf-fer from mode collapse, offering limited exploration. (b) Anchor-based methods are oriented towards scenario-agnostic actions, leading to noisy interactions. (c) Our policy-guided denoising en-ables both multi-modal and scenario-adaptive sampling, yielding stable and efficient exploration for optimization. 
+
+objective misalignment, limiting their robustness and relia-bility in real-world deployment [10, 33, 39, 41]. Reinforcement learning (RL) offers a potential alterna-tive. Through simulator-assisted exploration and reward-oriented optimization, RL-based planners can scale with large-scale simulated data and simple rewards [7, 17, 55]. Recent generation-evaluation reinforcement fine-tuning (RFT) paradigms [16, 23, 25, 52] demonstrate the 1
+
+> arXiv:2601.12901v1 [cs.RO] 19 Jan 2026
+
+balance between training efficiency and improvements in closed-loop planning performance. In this paradigm, a tra-jectory generator serves as an actor to produce diverse can-didate trajectories, which are then evaluated in simulation and iteratively refined through group-wise reinforcement fine-tuning[44]. The overall performance of this paradigm primarily depends on the generator’s exploration capability, that is, the distribution of candidate trajectories. This drives two key requirements: (i) Multi-modality, the ability to gen-erate diverse maneuver hypotheses under the same situa-tion; and (ii) Adaptivity, the capacity to self-adjust explo-ration distribution toward more promising behaviors, such as AlphaGo [45] used Monte Carlo Tree Search (MCTS) [6] for adaptive exploration. However, vanilla diffusion-based planners suffer from modality collapse [32], where trajectories generated from different noise inputs converge to nearly identical results throughout denoising process 2, as illustrated in Fig. 1 (a). This collapse limits the exploration capability, leaving re-inforcement fine-tuning without an effective optimization signal. To mitigate this issue, anchor-based diffusion plan-ners [32, 51] initialize the denoising process from anchor-centered Gaussian distributions rather than pure Gaussian noise, enabling the generation of diverse and maneuver-consistent trajectories. Nevertheless, these fixed, scenario-agnostic anchors are suboptimal for reward-oriented opti-mization. As shown in Fig. 1(b), a part of anchors yield scene-compatible maneuvers, while many others produce context-conflicting motions, which introduce noisy gradi-ents and hinder stable reinforcement optimization. Overall, exploration effectiveness requires not only diverse but also scene-consistent maneuvers, which, in turn, facilitate effi-cient reinforcement fine-tuning. To this end, we propose PlannerRFT , a closed-loop and sample-efficient framework for diffusion-based Plan-ner R einforcement Fine-tuning. As shown in Fig. 1 (c), PlannerRFT performs policy-guided denoising to achieve multi-modality and scenario-adaptive trajectory sampling, providing group-wise trajectory optimization with more stable and efficient exploration. For scalable closed-loop training, we develop a GPU-accelerated simulator, nuMax ,which supports high-throughput parallel rollouts. For multi-modality, PlannerRFT introduces an energy-based classifier guidance [38] that injects residual offsets into the denoising process, enabling the model to generate diverse maneuver trajectories. For adaptivity, a dedicated Exploration Policy learns an adaptive guidance scale to modulate exploration according to scenario context, achiev-ing scenario-aware trajectory generation. The Exploration Policy is optimized through closed-loop interaction with the 
+
+> 2To avoid confusion with the terminology “trajectory sampling” in re-inforcement learning, we refer to the diffusion sampling process as “tra-jectory denoising” in this paper.
+
+simulator using Proximal Policy Optimization (PPO) [43], guiding the planner toward temporally consistent, safe, and efficient behaviors during reinforcement fine-tuning. For trajectory optimization, we adopt Group Relative Policy Optimization (GRPO) [44] to fine-tune the diffu-sion planner denoising process. To stabilize optimization in challenging scenarios, we introduce a survival reward for-mulation that accumulates non-terminal trajectory rewards, encouraging the planner to delay failure and improve long-horizon viability. To enhance the scalability and efficiency of online rollouts, we develop nuMax , a GPU-parallel sim-ulator built upon Waymax [12] and calibrated for the large-scale nuPlan benchmark [24], achieving up to 10× faster simulation speed than the native nuPlan simulator. Extensive evaluations on the nuPlan benchmark demon-strate that PlannerRFT achieves state-of-the-art perfor-mance. Compared with the IL-pretrained baseline, Plan-nerRFT demonstrates notable gains in handling failure sce-narios such as collisions and off-road events, leading to im-proved driving safety. Furthermore, PlannerRFT exhibits distinct, human-like driving behaviors, with safer and more efficient maneuvers, thereby highlighting the effectiveness of our reinforcement fine-tuning framework. We summa-rize our contributions as follows: • We present PlannerRFT, a closed-loop reinforcement fine-tuning framework for diffusion-based planners that enhances the RL sampling efficiency through policy-guided denoising. • We design an exploration policy that adaptively mod-ulates trajectory sampling across scenarios and cooper-ates with group-wise reinforcement optimization for sta-ble fine-tuning. To support large-scale online training, we further develop nuMax, a GPU-parallel simulator cal-ibrated for the nuPlan benchmark. • Extensive experiments on nuPlan demonstrate that Plan-nerRFT achieves state-of-the-art performance, while no-tably enhancing safety and robustness in challenging driv-ing scenarios. 
+
+## 2. Related Work 
+
+Diffusion Planners for Autonomous Driving. Recently, diffusion models have been widely applied to decision-making and planning tasks in autonomous driving, includ-ing motion planning [47, 50, 56], traffic simulation [20, 22, 57], and end-to-end driving policy learning [11, 19, 29, 32, 36]. Representative works include Diffusion Planner [56], which jointly models surrounding agents’ trajectories and ego-vehicle planning; Nexus [57], which introduces flexi-ble noise scheduling to balance reactivity and goal orienta-tion for the traffic scenario simulation; DiffusionDrive [32], which generates multimodal trajectories via a truncated dif-fusion process for end-to-end driving; and RecogDrive [29], 2Design of Exploration Policy Guided Denoising   
+
+> MLP-Mixer Ref-Fusion Attn.
+> qk, v
+> Value Head
+> Shared Scene Encoder Fine-tuned DiT Reference DiT Exploration Policy Guidance Ref. Context
+> Lateral guidance Longitudinal guidance
+> Guidance Head
+> t
+> Closed-Loop Simulator nuMax Adaptivity Multi-modality
+> Replay Buffer
+> 𝒔 𝒕 , 𝜼 𝒕 , 𝒓 𝒕" , 𝒔 𝒕"𝟏 , …
+> Trajectory Optimization: GRPO Exploration Optimization: PPO Closed-Loop Rollout Exploration Policy
+> Fine-tuned DiT
+> 𝒓 𝟏
+> 𝒓 𝟐
+> 𝒓 𝟑
+> 𝒓 𝟒
+> 𝑨 𝟏
+> 𝑨 𝟐
+> 𝑨 𝟑
+> 𝑨 𝟒
+> Shared Scene Encoder
+
+Figure 2. Overview of PlannerRFT. We enhance multi-modality during RL sampling through Guided Denoising , with guidance scales modulated by the Exploration Policy to generate scenario-adaptive trajectories (Sec. 4.2). The planner gathers on-policy interaction data through Closed-Loop Rollout in simulation (Sec. 4.3). A dual-branch optimization framework performs Trajectory Optimization and 
+
+Exploration Optimization to steer the denoising process (Sec. 4.4). 
+
+which incorporates vision-language tokens followed by a diffusion head for trajectory generation. Beyond modeling complex distributions, diffusion planners offer strong flex-ibility through guidance-based denoising [47, 50, 56] that enables controllable trajectory generation. However, rule-based guidance strategies introduce competing gradient sig-nals (e.g., between collision avoidance and ride comfort) and impose a fixed guidance strength [47]. These limita-tions lead to substantial performance variability across di-verse driving scenarios. 
+
+Reinforcement Fine-tuning for Driving Planners. Re-inforcement learning leverages probabilistic modeling to enable sampling-based exploration and policy optimiza-tion. Recent studies on reinforcement fine-tuning for driv-ing planners generally follow three paradigms. The first discretizes trajectories into a vocabulary of motion to-kens [26, 30, 31], optimizing the selection probability of each token under different driving scenarios [13, 35, 58], similar to RFT in LLMs. Yet, such discretization inherently constrains planner expressiveness, as a larger token set bet-ter captures trajectory diversity but also increases compu-tational complexity and optimization dimensionality. An-other paradigm models each trajectory step as a continu-ous distribution via auto-regressive generation [27, 48, 54], which inherently suffers from error accumulation and tem-poral instability across sequential decisions. Diffusion models exhibit an inherent advantage, as their denoising process operates in a probabilistic manner to generate ac-tions, making them well-suited for reinforcement learning in continuous action spaces and temporally consistent de-cision processes. However, diffusion-based planners in au-tonomous driving tend to exhibit modality collapse, which restricts exploration during RFT and consequently hinders effective policy adaptation. 
+
+## 3. Preliminary 
+
+Task Definition. Motion planning aims to generate safe and feasible trajectories for the ego vehicle in dynamic driving environments [18, 34, 53]. This work focuses on enhanc-ing the closed-loop performance of IL-pretrained diffusion planners via reinforcement fine-tuning, yielding improved safety, comfort, and efficiency in motion planning. 
+
+Planner Architecture. We adopt a pretrained diffusion planner following the commonly used architecture, consist-ing of a shared scene encoder and a Diffusion Transformer (DiT) [40] decoder. The scene encoder fuses scene inputs, including surrounding agents, map features, and static ob-stacles, into the environment representation Fscene . The nav-igation command is encoded as Fnavi . Given the noisy tra-jectory samples xk and diffusion timestep k, the DiT de-coder iteratively denoises the latent samples, conditioned on both the scene and navigation embeddings, mathematically: 
+
+ˆxk 
+
+> 0
+
+= DiT θ
+
+ MLP (xk); Fscene ; Fnavi ; t . (1) 34. Method 
+
+In this section, we begin with an overview of our Plan-nerRFT in Section 4.1. We then delve into policy-guided denoising in Section 4.2, followed by the closed-loop roll-out process in Section 4.3 and the policy optimization in Section 4.4. Finally, we summarize best practices for Plan-nerRFT in Section 4.5. 
+
+4.1. Overview of PlannerRFT 
+
+As illustrated in Fig. 2, given an IL-pretrained diffusion planner, PlannerRFT aims to enhance its closed-loop plan-ning performance by adopting the generation–evaluation paradigm with GRPO. During RFT, the IL-pretrained plan-ner is duplicated and frozen as a global reference. We introduce policy-guided denoising to improve the multi-modality and adaptivity of the trajectory sampling. To achieve this, we plug in an Exploration Policy on the origi-nal model architecture and use closed-loop rollout and PPO to optimize the policy. 
+
+4.2. Policy-guided Denoising 
+
+Guided Denoising. Vanilla diffusion planners generate single-pass trajectories and tend to modality collapse, lead-ing to limited trajectory diversity for RL sampling. To alle-viate this limitation and promote exploration, we adopt the energy-based classifier guidance [9, 38] that injects residual offsets into the denoising process. This enables the plan-ner to generate diverse trajectories in the vicinity of the reference trajectory. Specifically, we decompose the in-jected guidance into lateral and longitudinal components. At each timestep τ , given the current planner’s predicted waypoints x and the reference waypoints xref , the lateral guidance energy function Ψlat. is formulated as: 
+
+Ψlat. = 1
+
+T
+
+> T
+
+X 
+
+> τ=1
+
+ n⊥
+
+> τ
+
+ xτ − xref 
+
+> τ
+
+ − λlat. ηlat. 
+
+2 , η lat. ∈ [−1, 1] ,
+
+(2) where n⊥ 
+
+> τ
+
+is the unit normal vector, λlat. is the maximum lateral offset (meters), and ηlat. is the lateral guidance scale. The longitudinal guidance modulates the deviation of the planned velocity v with the reference velocity vref , as: 
+
+Ψlon. = 1
+
+T
+
+> T
+
+X 
+
+> τ=1
+
+
+
+n∥
+
+> τ
+
+ vτ − λlon. ηlon. vref 
+
+> τ
+
+2
+
+, η lon. ∈ [−1, 1] ,
+
+(3) where n∥ 
+
+> τ
+
+is the unit tangent vector, λlon. is a constant max-imum relative speed deviation (percentage), and ηlon. is the longitudinal guidance scale. These two energy functions yield decoupled and orthogonal gradients, enabling multi-modal trajectory generation through different combinations of (ηlat. , η lon. ). No explicit map- or vehicle-level collision (a) Scenario Cache (b) JAX-based LQR Tracker and Scorer (c) Distributed RL Training Pipeline (JAX + Torch DDP)  
+
+> NC, DAC, TTC, EP, C, …
+> nuMax Simulator
+> rank: 0
+> gather scatter
+> rank: 1 Rank: 2 Rank: n RL Sampling
+> 𝒔 𝒕 , 𝒂 𝒕 , 𝒓 𝒕" , …
+> Next state Trajs. rank: 1 Rank: 2 Rank: n RL Training scatter
+> 10x Speed
+
+Figure 3. Illustration of nuMax. (a) Scenario cache: nuPlan sce-narios are preprocessed and cached for fast loading during large-scale RL rollouts; (b) LQR tracker and scorer: vehicle kinemat-ics and reward computation are calibrated to match nuPlan; and 
+
+(c) Distributed RL training pipeline: enables communication be-tween PyTorch DistributedDataParallel (DDP) workers and the JAX-based simulator. 
+
+constraints are imposed; this simplified guidance formula-tion allows infeasible samples to act as negative feedback for RL optimization. 
+
+Design of Exploration Policy. We introduce the Ex-ploration Policy module, which learns to modulate the guidance scales (ηlat. , η lon. ) conditioned on driving con-texts s and reference waypoints. This learnable explo-ration enables the planner to generate context-aware ma-neuvers, thereby improving exploration effectiveness dur-ing RL sampling. Formulated as: 
+
+η ∼ πϕ(· | s, xref ). (4) Concretely, we use the reference trajectory as a frozen prior to provide PlannerRFT with a stable and well-trained imitation-learning distribution. The reference trajectory is encoded through an MLP-Mixer into a compact token and fused with the scene embedding via a cross-attention mod-ule, capturing the interaction between the reference motion and the surrounding environment. Based on this fused rep-resentation, the Guidance Head predicts the parameters of two Beta distributions governing the lateral and longitudi-nal guidance scales. In parallel, the Value Head Vψ esti-mates the state-value V (st) to assist policy optimization. 
+
+Trajectory Sampling. During RFT, we repeatedly sample the guidance scales (η(k) 
+
+> lat.
+
+, η (k) 
+
+> lon.
+
+) from the Beta distributions learned by the Exploration Policy. Each sampled pair spec-ifies a distinct driving modality and modulates the guided denoising process toward a corresponding trajectory ˆx(k).Repeating this process K times yields a diverse set of tra-jectories X = {ˆx(k), (η(k) 
+
+> lat.
+
+, η (k) 
+
+> lon.
+
+)}Kk=1 . Formally, the Explo-ration Policy dynamically modulates the classifier-guided 4denoising gradients as: 
+
+∇x log p(η|x) ≈ −∇ x
+
+Ψlat. (x; ηlat. ) + Ψ lon. (x; ηlon. ), (5) thereby enabling the Fine-tuned DiT to produce adaptive and human-like trajectories across scenarios. 
+
+4.3. Closed-loop Rollout 
+
+The nuMax Simulator. Unlike IL methods trained on pre-collected offline datasets, RL is trained on simulated data that is collected during the training process. Therefore, enhancing simulation throughput is essential for accelerat-ing model iteration and achieving scalable training, given limited computational resources. To this end, we develop nuMax, a GPU-parallel simulator that enables 10 times faster rollout speed compared with the native nuPlan sim-ulator. Our implementation builds upon Waymax [12] and V-Max [2], with further implementation details provided in the supplementary material. 
+
+Rollout Planning. At each simulation step, the fine-tuned planner generates a set of K candidate trajectories X under different guidance scales. To provide diverse training ex-periences for reinforcement learning, one trajectory x′
+
+and its corresponding guidance scales (η′
+
+> lat.
+
+, η ′
+
+> lon.
+
+) are randomly selected from the candidate set. Only the first action of the selected trajectory is executed in the closed-loop simulator to update the environment state from st to st+1 and obtain the immediate reward rt. The current state st, the selected guidance scales (η′
+
+> lat.
+
+, η ′
+
+> lon.
+
+), and the received reward rt+1 
+
+are stored in the replay buffer B for subsequent policy up-dates (st, η ′
+
+> lat.
+
+, η ′
+
+> lon.
+
+, r t+1 , V (st)) .
+
+4.4. Policy Optimization 
+
+Exploration Policy Optimization. The Exploration Policy 
+
+πϕ is optimized following the PPO framework. Specifically, the goal of this optimization is to provide temporally consis-tent, efficient, safe, and comfortable exploration directions during closed-loop planning. Future rewards are propa-gated backward through Generalized Advantage Estimation (GAE), allowing the policy to refine its current exploratory decisions based on the long-term trajectory performance ob-served in closed-loop rollouts. Through iterative rollouts and updates, the Exploration Policy learns Beta-distribution parameters that adaptively set (ηlat , η lon ) to the driving con-text, improving exploration effectiveness. 
+
+Trajectory Optimization. The Fine-tuned DiT focuses on long-horizon planning conditioned on the current scenario. We evaluate the trajectory based on the Predictive Driver Model Score (PDMS) over a prediction horizon Tr in an open-loop manner. However, direct use of the terminal re-ward (collision and off-road) leads to optimization stagna-tion in hard scenarios, as all candidate trajectories collapse to zero reward once a failure occurs, resulting in no opti-mization gradient within the group. To alleviate this issue, we introduce a survival reward formulation that accumu-lates trajectory-level rewards only over valid, non-terminal segments. Formally, given a per-step termination reward se-quence Rterm Tr 
+
+> τ=1
+
+, the survival reward is defined as: 
+
+Rsurv = 1
+
+TrTrX 
+
+> τ=1
+
+Rterm 
+
+> ττ
+
+Y
+
+> j=1
+
+I[Rterm 
+
+> j
+
+̸ = 0] . (6) This formulation encourages the planner to optimize toward trajectories that delay the failure event, improving explo-ration in hard scenarios. We fine-tune the planner’s trajectory distribution via the GRPO framework. Following DPPO [42] and ReCog-Drive [29], the diffusion denoising process is formulated as a Markov Decision Process, where each denoising step represents a Gaussian transition. By updating the Gaus-sian parameters during RFT, the planner better aligns with reward-oriented objectives, improving closed-loop stability and planning performance. 
+
+4.5. Best Practices for PlannerRFT 
+
+We summarize the best practices for effectively fine-tuning diffusion-based planners with PlannerRFT as follows. 
+
+Fine-tune DDIM Denoising. We adopt a 5-step DDIM [46] denoising scheme. Compared with ODE-based denoising, DDIM introduces stochasticity that enhances ex-ploration, while requiring far fewer steps than DDPM [14] to maintain high training efficiency. 
+
+Zero-initialization of Exploration Policy. The Explo-ration Policy is initialized to produce zero-mean lateral and longitudinal guidance scales. This initialization ensures un-biased exploration around the reference trajectory and miti-gates performance drops at the early stage of fine-tuning. 
+
+Plug-and-play Fine-tuning. During RFT, the Reference DiT and Exploration Policy are integrated to guide the de-noising process, facilitating exploration and policy refine-ment. At deployment, these modules are removed, enabling the planner to retain its original diffusion structure while delivering improved trajectory performance. 
+
+Hard-case Fine-tuning. Incorporating a moderate pro-portion of challenging scenarios significantly improves the planner’s robustness, while an excessively hard training set may degrade overall performance. Further analysis of fine-tuning data selection is provided in the Section 5.3. 
+
+## 5. Experiments 
+
+This section aims to explore the following research ques-tions: 1) Can PlannerRFT improve the closed-loop planning performance of diffusion-based planners through reinforce-ment fine-tuning? 2) Does the Exploration Policy enhance 5𝑡 !"# = 0s 𝑡 !"# = 4s 𝑡 !"# = 10s 𝑡 !"# = 12s    
+
+> (a) IL Pretrained (b) RFT 10M Steps (c) RFT 25M Steps
+> Safety Efficient
+> Safety Efficient
+> Safety Efficient
+
+Figure 4. Qualitative Comparison of Pretrained Planner and RFT Planner. In each frame shot, the simulation position and planning trajectory are marked as orange, the ground-truth position and ground-truth trajectory recorded in the driving log are marked as gray and blue, respectively. 
+
+sample efficiency through the policy guided denoising? 3) 
+
+Will the fine-tuned planner exhibit distinct behavioral pat-terns from imitation learning? 4) What are the key factors that influence the effectiveness of RFT training? 
+
+5.1. Setup and Protocals 
+
+Benchmarks and Baselines. We evaluate PlannerRFT on the large-scale nuPlan benchmark [24]. The Val14 benchmark [8] is used to assess model performance un-der general driving scenarios, while the Test14-hard bench-mark [4] includes more complex and challenging situa-tions, reflecting the model’s robustness in hardcore sce-narios. All evaluations are performed within the nuPlan closed-loop simulator, which supports both non-reactive and reactive background traffic settings. In the non-reactive setting, surrounding vehicles follow pre-recorded trajecto-ries; in contrast, the reactive setting employs an Intelli-gent Driver Model (IDM) [49] that dynamically adjusts surrounding vehicles’ behaviors according to the ego ve-hicle’s actions, providing a more realistic simulation of real-world interactions. We compare PlannerRFT against a wide range of baseline methods, including rule-based plan-ners (IDM [49], PDM-Closed [8]), learning-based planners (PlanTF [4], GameFormer [15], PLUTO [3]), and recent generative planning approaches (Diffusion Planner [56], Flow Planner [47]). The final evaluation score is computed as the average across all scenarios, ranging from 0 to 100, 
+
+Table 1. Closed-loop Planning Results on nuPlan Dataset. The 
+
+highest and the second-best results of each benchmark are denoted by bold and underline.                                                 
+
+> Type Planner Val14 Test14-hard NR RNR R
+> Expert Log-replay 93.53 80.32 85.96 68.80 Rule IDM 75.60 77.33 56.15 62.26 PDM-Closed 92.84 92.12 65.08 75.19 Learning PDM-Open 53.53 54.24 33.51 35.83 GameFormer 13.32 8.69 7.08 6.69 PlanTF 84.27 76.95 69.70 61.61 PLUTO 88.89 78.11 70.03 59.74 Diffusion Planner 89.87 82.80 75.99 69.22 Flow Planner 90.43 83.31 76.47 70.42
+> PlannerRFT(Ours) 89.96 84.46 77.16 72.21
+
+where a higher score indicates better planning performance. 
+
+Pretrain. We adopt the Diffusion Planner [56] as our IL-pretrained planner, which is trained on 1 million clips from the nuPlan dataset. We replace the ODE-based DPM-solver [37] denoising with a 5-step DDIM sampler. Com-pared with the ODE sampler, the DDIM sampler achieves nearly the same performance while introducing stochastic-ity that enhances exploration, and its reduced number of de-noising steps further improves the efficiency of RL training. 
+
+Fine-tune Dataset. For reinforcement fine-tuning, we collect 144,494 non-overlapping scenarios from nuPlan at 10 Hz sampling rate. Each scenario contains 20 frames of 6Table 2. Ablation on Exploration Policy. IL Pretrain DDIM denotes the pretrained Diffusion Planner with 5 steps of DDIM denoising. All planners use the same 5-step DDIM denoising setup. D denotes the modality of the sampled trajectory group, consistent with the definition in DiffusionDrive [32], ¯r and sr denote the mean and standard deviation of the corresponding rewards, respectively.                                                                     
+
+> Exploration Type R-score ↑Collisions TTC Drivable Comfort Progress Speed NR-score ↑D(%) ¯r↑sr
+> IL Pretrain DDIM 68.18 86.58 79.05 94.48 86.03 76.99 97.20 76.01 ---w/o Guidance 68.83 (+0.65) 86.03 79.41 94.48 87.87 77.12 97.35 76.34 (+0.33) 5.65 69.06 0.02 w/ Uniform Dist. 65.82 (-2.36) 84.37 75.74 93.01 80.88 76.19 97.59 75.19 (-0.82) 39.78 60.44 0.12 w/ Fixed Beta Dist. 70.65 (+2.47) 87.68 80.88 94.85 84.56 77.34 97.71 76.61 (+0.60) 27.73 71.50 0.07
+> PlannerRFT(Ours) 72.21 (+4.03) 88.97 (+2.39) 84.93 (+5.34) 95.59 (+1.11) 85.66 77.17 98.03 77.16 (+1.15) 25.34 73.88 0.06
+
+history, one current frame, and 150 frames of future trajec-tory, totaling 171 frames. We evaluate all scenes using the pretrained planner and construct three datasets according to performance scores: (1) Fail , including 10,417 collision or off-road cases; (2) Lt90 , including all low-score (less than 90) cases, totaling 24,691 scenes; and (3) All , which includes all available scenes. 
+
+RFT Details. All experiments are conducted on 8 NVIDIA H100 GPUs. The fine-tuning process runs for 40M environ-ment steps. Hyperparameters for PPO and GRPO optimiza-tion are provided in the supplementary material. 
+
+5.2. Main Results 
+
+Comparison with SOTAs. Tab. 1 presents the planning results under both challenging (Test14-hard) and general (Val14) test settings. Compared with the pretrained Diffu-sion Planner, our PlannerRFT improves closed-loop plan-ning performance across all four benchmarks. Notably, in reactive traffic settings, PlannerRFT achieves substan-tial gains, with improvements of +1 .66 points on the Val14 benchmark and +2 .99 points on the Test14-hard bench-mark. This suggests that closed-loop rollouts expose the planner to a broader range of interaction patterns, mitigating distribution shift, while the iterative feedback during roll-outs enables the model to continuously refine and improve its trajectories. Compared with other SOTA planners, Plan-nerRFT achieves the best overall performance in three out of four benchmarks. However, in non-reactive regular sce-narios (Val14-NR), the performance improvement remains marginal. This may stem from the inherent distributional bias of non-reactive environments. Notably, PlannerRFT yields a +2 .99 points improvement on the Test14-hard-NR set, which contains dynamic, interaction-heavy scenarios, highlighting its effectiveness. 
+
+Qualitative Results. Distinct behaviors compared with IL pretraining emerge during reinforcement fine-tuning. Through reward-oriented optimization, the planner adapts its driving policy toward safer and more efficient maneu-vers. Fig. 4 illustrates an out-of-distribution (OOD) sce-nario for the IL-pretrained planner. As shown in Fig. 4 (a), the pretrained planner attempts a lane change but fails to handle interactive conflicts, causing the ego vehicle to get (a) w/o (b) Uni. (c) Fix. (d) Ours 
+
+Figure 5. Visualization of Different Exploration Policies. (a) 
+
+Without guidance: denoising from random noise. (b) Uniform exploration policy: (ηlat. , η lon. ) are sampled from a uniform dis-tribution. (c) Fixed exploration policy: (ηlat. , η lon. ) are sampled from the non-learnable Beta distribution initialized from the Ex-ploration Policy’s zero parameters. (d) Our policy-guided denois-ing: exploration adapt to the driving context. 
+
+stuck between two lanes and collide at tsim = 12 s. Af-ter 10M fine-tuning steps, as shown in Fig. 4 (b), the plan-ner learns to avoid the collision through lane keeping, while achieving safety, but at the cost of efficiency. With 25M steps, as shown in Fig. 4 (c), the planner executes a decisive lane-change maneuver, achieving both safety and efficiency. 
+
+5.3. Ablation Study 
+
+Effectiveness of Exploration Policy. We evaluate four ex-ploration policies in RL sampling: 1) denoising from ran-dom noise without any guidance, 2) sampling the guidance scale from a uniform distribution, η ∼ U (−λ, λ ), 3) sam-pling the guidance scale from a fixed Beta distribution, and 4) our policy-guided denoising. As for multi-modality, we use the diversity score D from the DiffusionDrive as the evaluation metric, which is based on the mean Intersection over Union (mIoU) between each sampled trajectory and the others of the trajectory group. A higher diversity score D means less trajectory overlap, in terms of more exploration variety. As shown in Tab. 2, com-pared with denoising from random noise, our guided de-noising improves trajectory diversity during RL sampling. The visualization results in Fig. 5 demonstrate that our guid-ance enables the planner to generate continuous and smooth trajectories around the reference trajectory, enhancing both 7Table 3. Ablations of fine-tuning data distribution.                             
+
+> Training Type Dataset Val14 Test14-hard NR RNR R
+> IL Pretrain All 89.87 82.80 75.99 69.22 IL Fine-tune Lt90 88.91 82.08 74.32 67.55 RL Fine-tune
+> Fail 82.97 77.48 69.26 63.75
+> All 89.93 84.88 75.50 70.43
+> Lt90 89.96 84.46 77.16 72.21
+
+Table 4. Ablations of the GRPO reward type and reward horizon.                      
+
+> Reward Type Horizon (s) Val14 Test14-hard NR RNR R
+> Terminal 489.78 84.27 76.81 71.59 Survival 289.54 84.08 76.49 70.10 489.96 84.46 77.16 72.21
+> 689.66 84.31 76.96 71.91
+
+Table 5. Ablations of the max-imum guidance offset λ on the Test14-hard Reactive benchmark.                                      
+
+> λlon. (%)
+> λlat. (m)10 25 50 1.0 69.94 71.41 70.26
+> 2.5 70.64 72.21 71.95
+> 5.0 70.11 71.63 69.99 01234Step 1e7
+> 0.6 0.7 0.8
+> Score
+> 01234Step 1e7
+> 0.7 0.8 0.9
+> NC
+> 01234Step 1e7
+> 0.6 0.7 0.8 0.9
+> DAC
+> 01234Step 1e7
+> 0.7 0.8 0.9
+> TTC
+> w/o Uni. Fix. Ours
+
+Figure 6. Closed-loop performance of safety metrics during training under different exploration policy. Score denotes the nuPlan aggregate score, NC refers to No at-fault Collisions, DAC represents Drivable Area Compliance, and TTC indicates Time-to-Collision. Our adaptive exploration policy achieves consistently higher performance and stability across all metrics compared to fixed, uniform, and unguided exploration baselines. 
+
+lateral and longitudinal diversity, thereby enhancing explo-ration. For adaptivity, we compute the mean and standard de-viation of rewards across all trajectories sampled in each GRPO group. As shown in Tab. 2, the uniform exploration policy yields the highest diversity score but also the worst performance. This is because its scenario-agnostic sam-pling introduces excessively large reward variance, caus-ing training instability and repeated episodes of reward col-lapse, as illustrated in Fig. 6. In contrast, the fixed ex-ploration policy stabilizes training by restricting the ex-ploration range, but the overly limited search space also constrains the achievable performance ceiling. Our policy-guided denoising exploration adaptively adjusts the explo-ration direction based on the context, achieving both stable training and higher closed-loop performance. 
+
+Impact of Fine-tuning Data Distribution. We find that the composition of training scenarios substantially alters the characteristics of the learning process. As shown in Table 3, training exclusively on collision cases ( Fail ) causes severe performance degradation across all benchmarks, indicating that overly hard scenarios can make the planner forget how to handle regular driving maneuvers. In contrast, training on all available scenarios ( All ) includes a large number of easy cases, leading to a weak optimization signal and limited gains on hard scenarios. The best results are obtained when fine-tuning on a balanced dataset ( Lt90 ) that combines col-lision and low-score cases. This suggests that an appropri-ate proportion of hard cases is essential for effective RFT. For completeness, we also include an IL fine-tuning base-line trained on the same Lt90 dataset. The IL-finetuned model performs worse, confirming that PlannerRFT’s gains arise from effectively learning under the hard training dis-tribution through exploration, rather than from additional training iterations. 
+
+Effect of Reward Type and Horizon. Table 4 compares different reward formulations and horizons of the GRPO reward. The terminal reward performs comparably to sur-vival on Val14 but degrades on Test14-hard, where colli-sions or off-route events frequently reset the reward to zero. In contrast, the survival reward encourages trajectories that delay failure, enabling continuous improvement in closed-loop settings. For the reward horizon, a short 2 s hori-zon underperforms due to limited temporal context, while 4 s and 6 s horizons yield similar results, suggesting that a moderate horizon length is sufficient for fine-tuning. 
+
+Effect of the Maximum Guidance Offset λ. We grid search the maximum lateral and longitudinal guidance off-set λ, as shown in Tab. 5. A small λ limits exploration and constrains policy optimization, while a large λ drives the policy too far away from the human expert behavior distri-bution. Both challenge the optimization stability. Instead, a moderate λ thus provides an appropriate trade-off between exploration and exploitation. 
+
+## 6. Conclusion and Outlook 
+
+In this paper, we present PlannerRFT, a closed-loop and sample-efficient reinforcement fine-tuning framework for diffusion-based planners. Experiments on nuPlan verify its 8improvements in closed-loop performance. Comparisons with an IL fine-tuning baseline show that these gains arise from effective exploration rather than additional training iterations. Analyses of different exploration policies fur-ther highlight PlannerRFT’s scenario-adaptive advantage in sample efficiency. 
+
+Limitations and Future Work. PlannerRFT is currently verified on planners with structured abstract inputs, instead of sensory observations like images. Its applicability to visuomotor planners remains underexplored [1, 21, 28]. Nonetheless, its sample-efficient designs upon a pretrained policy laid the foundation of training end-to-end planners in a closed-loop manner with RL, which is left as our future work. 
+
+## Acknowledgments 
+
+This work is in part supported by the Project supported by the Young Scientists Fund of the National Natural Science Foundation of China (Grant No. 62206172), National Natu-ral Science Foundation of China (Grant No. 52372317) and the Beijing Nova Program. We also appreciate the general research sponsorship from Li Auto. 
+
+## References 
+
+[1] Wei Cao, Marcel Hallgarten, Tianyu Li, Daniel Dauner, Xunjiang Gu, Caojun Wang, Yakov Miron, Marco Aiello, Hongyang Li, Igor Gilitschenski, et al. Pseudo-simulation for autonomous driving. arXiv preprint arXiv:2506.04218 ,2025. 9 [2] Valentin Charraut, Thomas Tournaire, Wa¨ el Doulazmi, and Thibault Buhet. V-Max: Making rl practical for autonomous driving. arXiv preprint arXiv:2503.08388 , 2025. 5, 4, 6 [3] Jie Cheng, Yingbing Chen, and Qifeng Chen. Pluto: Push-ing the limit of imitation learning-based planning for au-tonomous driving. arXiv preprint arXiv:2404.14327 , 2024. 6[4] Jie Cheng, Yingbing Chen, Xiaodong Mei, Bowen Yang, Bo Li, and Ming Liu. Rethinking imitation-based planners for autonomous driving. In ICRA . IEEE, 2024. 6 [5] Cheng Chi, Zhenjia Xu, Siyuan Feng, Eric Cousineau, Yilun Du, Benjamin Burchfiel, Russ Tedrake, and Shuran Song. Diffusion Policy: Visuomotor policy learning via action dif-fusion. IJRR , 2023. 1 [6] R´ emi Coulom. Efficient selectivity and backup operators in monte-carlo tree search. In ECML . Springer, 2006. 2 [7] Marco Francis Cusumano-Towner, David Hafner, Alexander Hertzberg, Brody Huval, Aleksei Petrenko, Eugene Vinitsky, Erik Wijmans, Taylor W Killian, Stuart Bowers, Ozan Sener, et al. Robust autonomy emerges from self-play. In ICML ,2025. 1 [8] Daniel Dauner, Marcel Hallgarten, Andreas Geiger, and Kashyap Chitta. Parting with misconceptions about learning-based vehicle motion planning. In CoRL , 2023. 6 [9] Prafulla Dhariwal and Alexander Nichol. Diffusion models beat gans on image synthesis. In NeurIPS , 2021. 4 [10] Hao Gao, Shaoyu Chen, Bo Jiang, Bencheng Liao, Yiang Shi, Xiaoyang Guo, Yuechuan Pu, Haoran Yin, Xiangyu Li, Xinbang Zhang, Ying Zhang, Wenyu Liu, Qian Zhang, and Xinggang Wang. RAD: Training an end-to-end driving pol-icy via large-scale 3dgs-based reinforcement learning. In 
+
+NeurIPS , 2025. 1 [11] Yu Gao, Yiru Wang, Anqing Jiang, Heng Yuwen, Wang Shuo, Sun Hao, and Wang Jijun. DiffVLA++: Bridging cognitive reasoning and end-to-end driving through metric-guided alignment. arXiv preprint arXiv:2510.17148 , 2025. 2[12] Cole Gulino, Justin Fu, Wenjie Luo, George Tucker, Eli Bronstein, Yiren Lu, Jean Harb, Xinlei Pan, Yan Wang, Xi-angyu Chen, et al. Waymax: An accelerated, data-driven simulator for large-scale autonomous driving research. In 
+
+NeurIPS , 2023. 2, 5, 3, 6 [13] Shadi Hamdan, Chonghao Sima, Zetong Yang, Hongyang Li, and Fatma Guney. Eta: Efficiency through thinking ahead, a dual approach to self-driving with large models. In 
+
+Proceedings of the IEEE/CVF International Conference on Computer Vision , 2025. 3 [14] Jonathan Ho, Ajay Jain, and Pieter Abbeel. Denoising diffu-sion probabilistic models. In NeurIPS , 2020. 5 [15] Zhiyu Huang, Haochen Liu, and Chen Lv. GameFormer: Game-theoretic modeling and learning of transformer-based interactive prediction and planning for autonomous driving. In ICCV , 2023. 6 [16] Zhiyu Huang, Xinshuo Weng, Maximilian Igl, Yuxiao Chen, Yulong Cao, Boris Ivanovic, Marco Pavone, and Chen Lv. Gen-Drive: Enhancing diffusion generative driving poli-cies with reward modeling and reinforcement learning fine-tuning. In ICRA , 2025. 1 [17] Bernhard Jaeger, Daniel Dauner, Jens Beißwenger, Simon Gerstenecker, Kashyap Chitta, and Andreas Geiger. CaRL: Learning scalable planning policies with simple rewards. In 
+
+CoRL , 2025. 1 [18] Xiaosong Jia, Yulu Gao, Li Chen, Junchi Yan, Patrick Langechuan Liu, and Hongyang Li. Driveadapter: Breaking the coupling barrier of perception and planning in end-to-end autonomous driving. In ICCV , 2023. 3 [19] Anqing Jiang, Yu Gao, Zhigang Sun, Yiru Wang, Jijun Wang, Jinghao Chai, Qian Cao, Yuweng Heng, Hao Jiang, Yunda Dong, et al. DiffVLA: Vision-language guided dif-fusion planning for autonomous driving. arXiv preprint arXiv:2505.19381 , 2025. 2 [20] Chiyu Jiang, Andre Cornman, Cheolho Park, Benjamin Sapp, Yin Zhou, Dragomir Anguelov, et al. MotionDiffuser: Controllable multi-agent motion prediction using diffusion. In CVPR , 2023. 2 [21] Junzhe Jiang, Nan Song, Jingyu Li, Xiatian Zhu, and Li Zhang. Realengine: Simulating autonomous driving in re-alistic context. arXiv preprint arXiv:2505.16902 , 2025. 9 [22] Max Jiang, Yijing Bai, Andre Cornman, Christopher Davis, Xiukun Huang, Hong Jeon, Sakshum Kulshrestha, John Lambert, Shuangyu Li, Xuanyu Zhou, et al. SceneDiffuser: 
+
+9Efficient and controllable driving simulation initialization and rollout. In NeurIPS , 2024. 2 [23] Siwen Jiao, Kangan Qian, Hao Ye, Yang Zhong, Ziang Luo, Sicong Jiang, Zilin Huang, Yangyi Fang, Jinyu Miao, Zheng Fu, et al. EvaDrive: Evolutionary adversarial policy opti-mization for end-to-end autonomous driving. arXiv preprint arXiv:2508.09158 , 2025. 1 [24] Napat Karnchanachari, Dimitris Geromichalos, Kok Seang Tan, Nanxiang Li, Christopher Eriksen, Shakiba Yaghoubi, Noushin Mehdipour, Gianmarco Bernasconi, Whye Kit Fong, Yiluan Guo, et al. Towards learning-based planning: The nuplan benchmark for real-world autonomous driving. In ICRA , 2024. 2, 6 [25] Derun Li, Jianwei Ren, Yue Wang, Xin Wen, Pengxiang Li, Leimeng Xu, Kun Zhan, Zhongpu Xia, Peng Jia, Xianpeng Lang, et al. Finetuning generative trajectory model with re-inforcement learning from human feedback. arXiv preprint arXiv:2503.10434 , 2025. 1 [26] Kailin Li, Zhenxin Li, Shiyi Lan, Yuan Xie, Zhizhong Zhang, Jiayi Liu, Zuxuan Wu, Zhiding Yu, and Jose M Alvarez. Hydra-MDP++: Advancing end-to-end driv-ing via expert-guided hydra-distillation. arXiv preprint arXiv:2503.12820 , 2025. 3 [27] Qifeng Li, Xiaosong Jia, Shaobo Wang, and Junchi Yan. Think2Drive: Efficient reinforcement learning by thinking with latent world model for autonomous driving (in carla-v2). In ECCV , 2024. 3 [28] Tianyu Li, Yihang Qiu, Zhenhua Wu, Carl Lind-str¨ om, Peng Su, Matthias Nießner, and Hongyang Li. Mtgs: Multi-traversal gaussian splatting. arXiv preprint arXiv:2503.12552 , 2025. 9 [29] Yongkang Li, Kaixin Xiong, Xiangyu Guo, Fang Li, Sixu Yan, Gangwei Xu, Lijun Zhou, Long Chen, Haiyang Sun, Bing Wang, et al. ReCogDrive: A reinforced cogni-tive framework for end-to-end autonomous driving. arXiv preprint arXiv:2506.08052 , 2025. 2, 5, 3, 6 [30] Zhenxin Li, Kailin Li, Shihao Wang, Shiyi Lan, Zhiding Yu, Yishen Ji, Zhiqi Li, Ziyue Zhu, Jan Kautz, Zuxuan Wu, et al. Hydra-MDP: End-to-end multimodal planning with multi-target hydra-distillation. arXiv preprint arXiv:2406.06978 ,2024. 3 [31] Zhenxin Li, Shihao Wang, Shiyi Lan, Zhiding Yu, Zux-uan Wu, and Jose M Alvarez. Hydra-NeXt: Robust closed-loop driving with open-loop training. arXiv preprint arXiv:2503.12030 , 2025. 3 [32] Bencheng Liao, Shaoyu Chen, Haoran Yin, Bo Jiang, Cheng Wang, Sixu Yan, Xinbang Zhang, Xiangyu Li, Ying Zhang, Qian Zhang, et al. DiffusionDrive: Truncated diffusion model for end-to-end autonomous driving. In CVPR , 2025. 1, 2, 7 [33] Haohong Lin, Yunzhi Zhang, Wenhao Ding, Jiajun Wu, and Ding Zhao. Model-based policy adaptation for closed-loop end-to-end autonomous driving. In NeurIPS , 2025. 1 [34] Haochen Liu, Li Chen, Yu Qiao, Chen Lv, and Hongyang Li. Reasoning multi-agent behavioral topology for interac-tive autonomous driving. In NeurIPS , 2024. 3 [35] Haochen Liu, Tianyu Li, Haohan Yang, Li Chen, Caojun Wang, Ke Guo, Haochen Tian, Hongchen Li, Hongyang Li, and Chen Lv. Reinforced refinement with self-aware ex-pansion for end-to-end autonomous driving. arXiv preprint arXiv:2506.09800 , 2025. 3 [36] Shu Liu, Wenlin Chen, Weihao Li, Zheng Wang, Lijin Yang, Jianing Huang, Yipin Zhang, Zhongzhan Huang, Ze Cheng, and Hao Yang. BridgeDrive: Diffusion bridge policy for closed-loop trajectory planning in autonomous driving. 
+
+arXiv preprint arXiv:2509.23589 , 2025. 2 [37] Cheng Lu, Yuhao Zhou, Fan Bao, Jianfei Chen, Chongxuan Li, and Jun Zhu. Dpm-solver: A fast ode solver for diffusion probabilistic model sampling in around 10 steps. In NeurIPS ,2022. 6 [38] Cheng Lu, Huayu Chen, Jianfei Chen, Hang Su, Chongx-uan Li, and Jun Zhu. Contrastive energy prediction for exact energy-guided diffusion sampling in offline reinforcement learning. In ICML . PMLR, 2023. 2, 4 [39] Yiren Lu, Justin Fu, George Tucker, Xinlei Pan, Eli Bron-stein, Rebecca Roelofs, Benjamin Sapp, Brandyn White, Aleksandra Faust, Shimon Whiteson, et al. Imitation is not enough: Robustifying imitation with reinforcement learning for challenging driving scenarios. In IROS , 2023. 1 [40] William Peebles and Saining Xie. Scalable diffusion models with transformers. In ICCV , 2023. 3 [41] Zhenghao Peng, Wenjie Luo, Yiren Lu, Tianyi Shen, Cole Gulino, Ari Seff, and Justin Fu. Improving agent behaviors with rl fine-tuning for autonomous driving. In ECCV , 2024. 1[42] Allen Z. Ren, Justin Lidard, Lars Lien Ankile, Anthony Simeonov, Pulkit Agrawal, Anirudha Majumdar, Benjamin Burchfiel, Hongkai Dai, and Max Simchowitz. Diffusion policy policy optimization. In ICLR , 2025. 5, 2, 6 [43] John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Rad-ford, and Oleg Klimov. Proximal policy optimization algo-rithms. arXiv preprint arXiv:1707.06347 , 2017. 2 [44] Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, YK Li, Yang Wu, et al. DeepSeekMath: Pushing the limits of math-ematical reasoning in open language models. arXiv preprint arXiv:2402.03300 , 2024. 2 [45] David Silver, Aja Huang, Chris J Maddison, Arthur Guez, Laurent Sifre, George Van Den Driessche, Julian Schrit-twieser, Ioannis Antonoglou, Veda Panneershelvam, Marc Lanctot, et al. Mastering the game of go with deep neural networks and tree search. Nature , 2016. 2 [46] Jiaming Song, Chenlin Meng, and Stefano Ermon. Denois-ing diffusion implicit models. In ICLR , 2021. 5 [47] Tianyi Tan, Yinan Zheng, Ruiming Liang, Zexu Wang, Kexin Zheng, Jinliang Zheng, Jianxiong Li, Xianyuan Zhan, and Jingjing Liu. Flow matching-based autonomous driv-ing planning with advanced interactive behavior modeling. 
+
+arXiv preprint arXiv:2510.11083 , 2025. 2, 3, 6 [48] Xiaolong Tang, Meina Kan, Shiguang Shan, and Xilin Chen. Plan-R1: Safe and feasible trajectory planning as language modeling. arXiv preprint arXiv:2505.17659 , 2025. 3 [49] Martin Treiber, Ansgar Hennecke, and Dirk Helbing. Con-gested traffic states in empirical observations and micro-scopic simulations. Physical review E , 2000. 6 
+
+10 [50] Lingguang Wang, ¨Omer S ¸ ahin Tas ¸, Marlon Steiner, and Christoph Stiller. FlowDrive: moderated flow matching with data balancing for trajectory planning. arXiv preprint arXiv:2509.21961 , 2025. 2, 3 [51] Zebin Xing, Xingyu Zhang, Yang Hu, Bo Jiang, Tong He, Qian Zhang, Xiaoxiao Long, and Wei Yin. GoalFlow: Goal-driven flow matching for multimodal trajectories generation in end-to-end autonomous driving. In CVPR , 2025. 2 [52] Brian Yang, Huangyuan Su, Nikolaos Gkanatsios, Tsung-Wei Ke, Ayush Jain, Jeff Schneider, and Katerina Fragki-adaki. Diffusion-ES: Gradient-free planning with diffusion for autonomous and instruction-guided driving. In CVPR ,2024. 1 [53] Bozhou Zhang, Jingyu Li, Nan Song, and Li Zhang. Percep-tion in plan: Coupled perception and planning for end-to-end autonomous driving. arXiv preprint arXiv:2508.11488 ,2025. 3 [54] Dongkun Zhang, Jiaming Liang, Ke Guo, Sha Lu, Qi Wang, Rong Xiong, Zhenwei Miao, and Yue Wang. CarPlanner: Consistent auto-regressive trajectory planning for large-scale reinforcement learning in autonomous driving. In CVPR ,2025. 3 [55] Zhejun Zhang, Alexander Liniger, Dengxin Dai, Fisher Yu, and Luc Van Gool. End-to-end urban driving by imitating a reinforcement learning coach. In ICCV , 2021. 1 [56] Yinan Zheng, Ruiming Liang, Kexin Zheng, Jinliang Zheng, Liyuan Mao, Jianxiong Li, Weihao Gu, Rui Ai, Shengbo Eben Li, Xianyuan Zhan, and Jingjing Liu. Diffusion-based planning for autonomous driving with flexi-ble guidance. In ICLR , 2025. 1, 2, 3, 6 [57] Yunsong Zhou, Naisheng Ye, William Ljungbergh, Tianyu Li, Jiazhi Yang, Zetong Yang, Hongzi Zhu, Christoffer Pe-tersson, and Hongyang Li. Decoupled diffusion sparks adap-tive scene generation. In ICCV , 2025. 2 [58] Zewei Zhou, Tianhui Cai, Yun Zhao, Seth Z.and Zhang, Zhiyu Huang, Bolei Zhou, and Jiaqi Ma. AutoVLA: A vision-language-action model for end-to-end autonomous driving with adaptive reasoning and reinforcement fine-tuning. arXiv preprint arXiv:2506.13757 , 2025. 3 
+
+11 PlannerRFT : Reinforcing Diffusion Planners through Closed-Loop and Sample-Efficient Fine-Tuning 
+
+# Supplementary Material 
+
+## A. Discussions 
+
+Towards a better understanding of this work, we supplement intuitive questions that may raise. 
+
+Q1. What makes PlannerRFT effective? PlannerRFT’s ef-fectiveness stems from three key factors: 
+
+Enhance Lateral movement. The expert trajectory dis-tribution is dominated by straight-driving maneuvers, caus-ing IL planners to underfit lateral skills such as lane changes and obstacle avoidance. PlannerRFT introduces structured lateral perturbations through guided denoising and rein-forces them with reward-oriented optimization, enabling lane changes and obstacle-avoidance behaviors in complex scenes, as shown in Fig. A6 and Fig. 4. 
+
+Plan-Motion Alignment. IL planners mimic expert tra-jectories without considering the downstream controller, leading to execution failures in narrow or high-precision maneuvers. PlannerRFT evaluates executed closed-loop trajectories via the simulator’s vehicle dynamics and up-dates the planner with execution-level rewards such as col-lision and off-road penalties. This closed-loop correc-tion bridges the gap between planning and execution and markedly improves maneuver precision and controller fea-sibility in challenging environments, as shown in Fig. A7. 
+
+Trial-and-error Rollouts. Real traffic is dynamic, and blindly reproducing expert behavior can be unsafe. Plan-nerRFT leverages trial-and-error closed-loop RL to adapt to dynamic traffic, markedly improving interaction capabil-ity, as shown in Fig. A8 and Fig. A9, which also explains its strong gains on reactive-traffic benchmarks. We further observe that RL helps mitigate the causal-confusion issues inherent in IL, as shown in Fig. A10. 
+
+Q2. Why adopt a dual-branch optimization (PPO and GRPO), and how is training stability maintained? The ex-ploration policy adjusts guidance scales at every simulation step and directly affects long-horizon closed-loop behav-ior, making PPO suitable for online learning. In contrast, the DiT generator outputs high-dimensional multi-step tra-jectories that are better optimized offline with group-based updates, where GRPO provides efficient training. Training stability is further ensured by applying policy-guided de-noising around a fixed reference trajectory rather than the evolving DiT outputs, and the well-trained reference trajec-tory distribution prevents collapse and yields steadily im-proving rewards, as shown in Fig. 6. 
+
+Q3. What are potential applications and future directions with the PlannerRFT framework and the nuMax simulator? 
+
+Algorithm 1 Guided Denoising for RL Sampling Require: Current observation ot, scene encoder Escene ,route encoder Enavi , reference DiT Dref , fine-tuned DiT 
+
+Dθ , exploration policy πϕ, GRPO group size Ggrpo  
+
+> 1:
+
+// Step 1: Scenario encoding.  
+
+> 2:
+
+Fscene ← Escene (ot) 
+
+> 3:
+
+Fnavi ← Enavi (ot) 
+
+> 4:
+
+// Step 2: Get reference trajectory.  
+
+> 5:
+
+xref  
+
+> S
+
+← z, z ∼ N (0, I) 
+
+> 6:
+
+for i = 1 to S do ▷ S = 5 DDIM steps  
+
+> 7:
+
+s ← si ▷ VP-SDE timestep  
+
+> 8:
+
+xref  
+
+> s−1
+
+← Dref (xref  
+
+> s
+
+, s, F scene , F navi ) 
+
+> 9:
+
+end for  
+
+> 10:
+
+xref ← xref  
+
+> 0
+> 11:
+
+// Step 3: Get adaptive exploration direction.  
+
+> 12:
+
+(alat. , b lat. , a lon. , b lon ) ← πϕ
+
+ xref , F scene , F navi 
+
+ 
+
+> 13:
+
+// Step 4: Sample multi-modal guidance scales.  
+
+> 14:
+
+for k = 1 to Ggrpo do  
+
+> 15:
+
+η(k) 
+
+> lat
+
+∼ Beta( alat , b lat ), η(k) 
+
+> lon
+
+∼ Beta( alon , b lon ) 
+
+> 16:
+
+end for  
+
+> 17:
+
+// Step 5: Guided denoising.  
+
+> 18:
+
+for k = 1 to Ggrpo do  
+
+> 19:
+
+x(k) 
+
+> S
+
+← z, z ∼ N (0, I) 
+
+> 20:
+
+for i = 1 to S do  
+
+> 21:
+
+s ← si 
+
+> 22:
+
+x(k) 
+
+> s−1
+
+← Dθ (x(k) 
+
+> s
+
+, s, F scene , F navi , η (k) 
+
+> lat
+
+, η (k) 
+
+> lon
+
+, x ref ) ▷
+
+classifier-guided denoising following Eq. (5)  
+
+> 23:
+
+end for  
+
+> 24:
+
+x(k) ← x(k)0 
+
+> 25:
+
+end for  
+
+> 26:
+
+return {x(k)}Ggrpo  
+
+> k=1
+
+▷ Multi-modal trajectory samples 
+
+Model : Build upon a simple diffusion planner, Plan-nerRFT can enhance the multi-modality and adaptive sam-pling in RL. We freeze the encoder and fine-tune only the trajectory DiT, which suggests a potential ability to act as a unified decoder for different input modalities, such as sensor-based E2E planners or language-conditioned VLM/VLA planners. 
+
+Simulator : To support our training pipeline, we develop nuMax, a fast online RL simulator designed to facilitate academic research on the nuPlan benchmark. Additional implementation details, limitations, and future development plans are provided in Sec. C. 1B. Implementation Details of PlannerRFT 
+
+Training Details. Fig. A2 show the training pipeline for the PlannerRFT framework. For the commonly used online RL, the training pipeline involves two steps: (1) RL sampling and (2) policy update. 
+
+For RL sampling , PlannerRFT adopt the policy-guide denoising to generate multi-modal and scenario-adaptive trajectocy group. Algorithm 1 outlines the details of the policy-guide denoising process. We adopt a 5 steps DDIM sampling during training and inference for computational efficiency and exploration stochasticity. 
+
+xs−1 = √αs−1 ˆx0 
+
+> s
+
++ p1 − αs−1 − σ2 
+
+> s
+
+ϵθ (xs, s ) + σsz
+
+(A1) 
+
+ϵθ (xs, s ) = xs − pαs ˆx0
+
+> s
+
+√1 − αs
+
+(A2) 
+
+σs = η ·
+
+r 1 − αs−1
+
+1 − αs
+
+, (A3) where s is the denoising timestep, ˆx0 
+
+> s
+
+is the model-predicted clean trajectory at timestep s, σs controls the stochastic-ity of DDIM sampling, and z ∼ N (0 , I ) denotes standard Gaussian noise. Specifically, we set η = 1 during RL train-ing to encourage stochastic exploration, and η = 0 during evaluation for deterministic sampling. 
+
+For policy update , PlannerRFT consists of two learn-able modules: the exploration policy and the fine-tuned DiT, which have different optimization goals and are trained with different optimization losses. We use the PPO loss to update the exploration policy, aiming to maximize the long-term cumulative reward in closed-loop planning. 
+
+LPPO (ϕ) = Et
+
+h
+
+Lclip (ϕ) − cv (Vϕ(st) − V target  
+
+> t
+
+)2
+
++ ce H(πϕ(·| ot)) 
+
+i (A4) 
+
+Lclip (ϕ) = min 
+
+
+
+rt(ϕ)At,
+
+clip  rt(ϕ), 1 − ϵ, 1 + ϵAt
+
+ (A5) 
+
+rt(ϕ) = πϕ(ηt | ot)
+
+πϕold (ηt | ot) , (A6) where Lclip is the clipped policy objective, rt(ϕ) is the importance sampling ratio, At is the advantage estimate, 
+
+Vϕ(st) is the value prediction, H(πϕ) denotes the entropy bonus, and cv , c e are the value and entropy coefficients. These hyperparameters are summarized in Tab. A1. We use the GRPO loss to update the fine-tuned DiT, aim-ing to maximize the reward within the prediction horizon at the current timestep. Following DPPO [42], each condi-tional step in the diffusion chain is a Gaussian policy: 
+
+πθ (xs−1 | xs) = N
+
+
+
+xs−1; μθ (xs, s ), σ 2 
+
+> s
+
+I
+
+
+
+(A7) 
+
+Table A1. Hyperparameters for PlannerRFT. 
+
+Hyperparameter Value 
+
+Guidance Max. Lateral Offset λlat. 2.5 ( m)
+
+Max. Longitudinal Offset λlon. 25 (%) 
+
+PPO Samples 40M Initial Learning Rate 2.5 × 10 −4
+
+Learning Rate Schedule Cosine decay Number of Envs. 128 Env. Steps per Iteration 32 Batch Size 4096 Mini-batch Size 4096 Steps per Epoch 1Epochs 4Value Coefficient cv 0.5 Entropy Coefficient ce 0.01 Discount Factor 0.99 GAE λ 0.95 Clip Range ϵ 0.2 Max Gradient Norm 0.5 GRPO Initial Learning rate 2.5 × 10 −4
+
+Learning Rate Schedule Cosine decay Group Size Ggrpo 8Mini-batch Size 4096 Steps per Epoch 6Epochs 1Denoising Discount Factor γ 0.8 BC loss weight cb 0.4 
+
+Table A2. Comparison of different inference types. 
+
+“Diffusion Planner DPM ” is the official 10-step DPM-solver version of Diffusion Planner [56]. “w/ guid.” denotes inference with guided denoising, where the guidance scale is set to the mean of the Beta distribution. “w/o guid.” denotes inference without guid-ance.                 
+
+> Model Steps Latency ( ms )Val14-NR Val14-R Diffusion Planner DPM 10 86.43 89.87 82.80 PlannerRFT w/ guid. 10 75.48 89.83 83.93 PlannerRFT w/o guid. 534.27 89.96 84.46
+
+μθ (xs, s ) = √αs−1 ˆx0
+
+> s
+
++ p1 − αs−1 − σ2 
+
+> s
+
+ϵθ (xs, s ), (A8) where μθ (xs, s ) is the deterministic update term in DDIM, and σ2 
+
+> s
+
+I controls the sampling stochasticity. Therefore, the optimization objective is to adjust the denoising process such that the conditional policy πθ (xs−1 | xs) is shifted toward trajectories with higher expected rewards: 
+
+LG = − 1
+
+Ggrpo Ggrpo 
+
+X
+
+> k=1
+
+1
+
+S
+
+> S
+
+X
+
+> s=1
+
+γs−1 log πθ
+
+
+
+x(k) 
+
+> s−1
+
+| x(k)
+
+> s
+
+ ˆAk
+
+− cb
+
+1
+
+Ggrpo Ggrpo 
+
+X
+
+> k=1
+
+1
+
+S
+
+> S
+
+X
+
+> t=1
+
+log πθ
+
+
+
+˜x(k) 
+
+> s−1
+
+| ˜x(k)
+
+> s
+
+
+
+,
+
+(A9) where γ is the denoising discount factor. Following ReCog-2Figure A1. Visualization of a Cached Scenario. We cache scene elements within a 200 m radius of the ego vehicle, including lanes, dynamic agents, static obstacles, and navigation routes. Lane polygons are drawn in gray with blue centerlines, while navigation routes are highlighted in red. Surrounding vehicles are drawn as black rectangles, pedestrians and cyclists in purple, and static objects in red. 
+
+Drive [29], we incorporate a behavior cloning loss to pre-vent policy collapse during exploration, and cb denotes the weight of the behavior cloning term. 
+
+Inference Details. For inference, we adopt the same 5-step DDIM sampler as in the training phase, without guided denoising or reliance on the reference planner. Table A2 compares different inference settings in terms of denoising steps, latency, and closed-loop performance on the Val14 benchmark. PlannerRFT with guided denoising requires twice as many denoising steps because each step depends on the reference planner’s trajectory. This additional de-pendency also results in nearly double the inference latency compared to the unguided version. Performance-wise, the guided version is slightly worse than PlannerRFT without guidance. Exploration guidance provides a directional prior that enables sampling around the intended exploration di-rection, yielding both positive and negative trajectory ex-amples that help refine the learned distribution. Under a limited training budget, however, the model may not fully capture an accurate distribution mean, particularly in fine-grained maneuvering scenarios, leading to slight perfor-mance degradation. These effects collectively highlight the sampling efficiency of PlannerRFT. 
+
+## C. Implementation Details of nuMax 
+
+We develop nuMax, a JAX-based, GPU-parallel simulator built upon Waymax [12], to support large-scale closed-loop training on nuPlan. nuMax achieves significantly higher simulation speed compared to the official nuPlan simula-tor by re-designing the data representation, scene update pipeline, and agent dynamics entirely around JAX’s func-tional. Below, we summarize the implementation details. 
+
+Scenario Cache. Efficient high-throughput data loading is crucial for large-scale training in closed-loop simulation. In the official nuPlan dataset, scenario recordings are stored in an SQLite 3 database and HD maps reside in a GeoPandas 4
+
+dataframe, requiring the simulator to query both sources at every simulation step to retrieve lane geometry, dynamic agents, and scene context. This stepwise database access limits the simulation throughput. Consequently, nuMax pre-caches the training scenario based on ScenarioMax 5, a high-performance toolkit for autonomous vehicle scenario-based testing and dataset conversion. Specifically, for tem-poral context, we extract a fixed window consisting of 20 past frames, the current frame, and 150 future frames at a sampling interval of 0.1 s. For spatial context, we crop all scene elements within a 200 m radius centered on the ego vehicle, including lanes, dynamic agents, static obstacles, and navigation routes. An example visualization of the sce-nario cache is shown in Fig. A1. All processed data are se-rialized into TFRecord 6 files, enabling fast sequential I/O, efficient GPU loading, and full compatibility with JAX’s parallelized execution model, thereby eliminating runtime 
+
+> 3https://sqlite.org
+> 4https://geopandas.org
+> 5https://github.com/valeoai/ScenarioMax
+> 6https : / / www . tensorflow . org / tutorials / load _ data/tfrecord
+
+3database queries and supporting high-throughput simula-tion in nuMax. 
+
+Tracker and Scorer. Reliable vehicle motion tracking is essential for robust closed-loop simulation. Waymax adopts a vehicle controller built on Perfect Control, but we found it occasionally understeers in sharp-turn scenarios. In nu-Max, we replace the perfect-control controller with the two-stage motion controller from the official nuPlan-devkit 7 ,which consists of an LQR tracker and a kinematic bicy-cle model. Our implementation follows the controller used in PDM-Closed 8 , which extends the controller to support batched trajectory inputs, enabling nuMax to track an entire group of candidate trajectories simultaneously during roll-outs. We reimplement the two-stage controller in JAX and integrate it into nuMax’s GPU-parallel simulation pipeline, where XLA 9 compilation further accelerates tracking and improves overall computational efficiency. Comprehensive and principled reward evaluation is es-sential for effective reinforcement learning policy optimiza-tion. Building upon the metrics provided by Waymax, we further incorporate the official nuPlan scoring framework. In particular, our scorer includes both terminal penalties and soft penalties, enabling a more complete assessment of driv-ing quality and safety during closed-loop rollouts. For terminal penalties, once the ego violates any terminal condition, the simulation is immediately terminated and the reward is set to zero. The terminal penalties include: • Collision ( Col ): if the ego vehicle collides with sur-rounding vehicles, pedestrians, cyclists, or static objects. • Off road ( DAC ): if the ego vehicle drove off the drivable area. For soft penalties, the ego aims to minimize these penal-ties while avoiding any terminal violations. The soft penal-ties include: • Wrong direction ( WD ): if the ego vehicle drives against the designated lane direction. • Time to collision ( TTC ): if the ego vehicle violates the time-to-collision (TTC) safety threshold. • Comfort ( C): if the ego vehicle exhibits excessive longi-tudinal/lateral acceleration, jerk, or steering rate. • Ego Progress ( EP ): measured as the normalized ratio be-tween the ego’s accumulated route progress and that of the expert. • Speeding ( Speed ): if the ego vehicle exceeds the speed limit of the current lane or route segment. Each component score lies within [0 , 1] , and the final re-
+
+> 7
+
+https://github.com/motional/nuplan-devkit 
+
+> 8
+
+https : / / github . com / autonomousvision / tuplan _ garage 
+
+> 9
+
+https://openxla.org/xla nuMax .reset() 
+
+> Guided Denoising
+> DDP Rank: 0
+> RL Sampling
+> global_obs.
+> [device, batch, …]
+> scatter() local_input
+> [batch, …]
+> local_output
+> [batch, …]
+> gather() global_output
+> [device, batch, …]
+> nuMax .step()
+> 𝑠 !, 𝑎 !, 𝑟 !"# , 𝑠 !"# , …
+> [device, batch, …]
+> replay buffer DDP Rank: n barrier() barrier() DDP Rank: 0
+> Policy Update
+> .backward() local_samples
+> [batch, …]
+> DDP Rank: n .backward() DDP: sync_model_parameters update policy clear replay buffer
+> local_input
+> [batch, …]
+> Guided Denoising
+> local_output
+> [batch, …]
+> rollout replay buffer replay samples
+> [device, batch, …]
+> scatter() local_samples
+> [batch, …]
+
+Figure A2. Distributed RL Training Pipeline. Policy inference and learning run in PyTorch DDP, while environment simulation is executed in JAX on rank-0 to avoid XLA conflicts. Observations and replay samples are scattered to all ranks for guided denoising and gradient updates, and planned trajectories are gathered back to rank-0 for simulation, with synchronization at every step. 
+
+ward is obtained by weighted aggregation of all metrics: 
+
+rt = ( Col · DAC · WD )
+
+×
+
+ w1TTC + w2EP + w3C + w4Speed 
+
+P 
+
+> i
+
+wi
+
+
+
+∈ [0 , 1] ,
+
+(A10) where we adopt the official nuPlan weights: w1 = w2 =5.0, w3 = 2 .0, and w4 = 4 .0. For the open-loop scorer used for GRPO trajectory evaluation, we adopt the same metric terms, but replace the terminal-penalty computation with the survival formulation defined in Eq. (6). 
+
+Distributed RL Training Pipeline. For the reinforcement learning pipeline, we refer to V-Max [2], a JAX-based high-performance framework built on the Brax 10 engine, which integrates simulation pipelines, observation wrappers, and evaluation metrics. However, most diffusion-based plan-ners widely adopted in the community are implemented in PyTorch, and re-implementing the entire model stack in JAX would be both costly and incompatible with existing pretrained models. To preserve compatibility and facilitate 
+
+> 10
+
+https://github.com/google/brax 
+
+4Table A3. Closed-loop Planning Results on nuPlan Val14, Test14-hard, and Test14 benchmarks. “Diffusion Planner DPM ” employs the official 10-step DPM-solver. “Diffusion Planner DDIM ” employs a 5-step DDIM sampler, identical to that used in PlannerRFT. 
+
+Type Planner Val14 Test14-hard Test14-random NR R NR R NR R
+
+Expert Log-replay 93.53 80.32 85.96 68.80 94.03 75.86 Rule IDM 75.60 77.33 56.15 62.26 70.39 74.42 PDM-Closed 92.84 92.12 65.08 75.19 90.05 91.63 Learning PDM-Open 53.53 54.24 33.51 35.83 52.81 57.23 GameFormer 13.32 8.69 7.08 6.69 11.36 9.31 PlanTF 84.27 76.95 69.70 61.61 85.62 79.58 PLUTO 88.89 78.11 70.03 59.74 89.90 78.62 Diffusion Planner DPM 89.87 82.80 75.99 69.22 89.19 82.93 Diffusion Planner DDIM 89.81 82.94 76.01 68.18 89.14 82.63 Flow Planner 90.43 83.31 76.47 70.42 89.88 82.93 
+
+PlannerRFT(Ours) 89.96 (+0.15) 84.46 (+1.52) 77.16 (+1.15) 72.21 (+4.03) 90.76 (+1.62) 85.80 (+3.17) 
+
+Table A4. Ablation on Guidance Type. Results are reported on the Test14-random reactive benchmark. 
+
+Guidance Choices Closed-loop metrics ↑
+
+Training Type lateral longitudinal Collisions TTC Drivable Comfort Progress Speed R-score 
+
+IL Pretrain DDIM ✗ ✗ 86.58 79.05 94.48 86.03 76.99 97.20 68.18 PlannerRFT 
+
+✗ ✓ 87.50 81.62 92.65 86.76 77.54 97.99 69.59 
+
+✓ ✗ 87.31 80.88 94.85 87.50 76.38 97.32 70.18 
+
+✓ ✓ 88.97 84.93 95.59 85.66 77.17 98.03 72.21 
+
+broader community adoption, we therefore retain the pol-icy model in PyTorch. Based on these considerations, we design a hybrid distributed RL training pipeline that cou-ples JAX-based simulation with PyTorch Distributed Data Parallel (DDP) for policy inference and learning. Fig. A2 illustrates our hybrid distributed RL training pipeline. All JAX-based simulation is executed on rank-0 to avoid XLA device conflicts and duplicate backend initial-ization that would arise from launching independent JAX runtimes on each PyTorch DDP rank. We distribute the ob-servations and replay samples to all DDP ranks, and aggre-gate the planned trajectories back to rank 0 for simulation. In addition, we ensure that all ranks are synchronized before each simulation step. 
+
+Limitations of nuMax. nuMax currently inherits two key limitations. First, due to XLA’s static-shape constraints, supporting other model input representations would re-quire additional post-processing or re-caching, highlight-ing the need for a general scenario cache interface. Sec-ond, surrounding-vehicle simulation is log-replay rather than IDM, as the latter slows down training; improving the efficiency of the IDM traffic simulation remains an impor-tant direction for future optimization. 
+
+## D. Additional Ablation Studies 
+
+Additional planning results in Test14-Random. Table A3 reports the closed-loop performance on the Test14-random benchmark, which contains 261 randomly selected scenar-ios from the nuPlan Planning Challenge. As shown in Tab. A3, the 5-step DDIM sampler and the ODE-based DPM-solver yield nearly identical results, ensuring a fair comparison. PlannerRFT achieves the best performance in both non-reactive (NR) and reactive (R) settings in Test14-random, improving over the pretrained planner by +1.62 (NR) and +3.17 (R). 
+
+Ablation on Guidance Choices. We evaluate the effective-ness of lateral and longitudinal guidance by enabling them individually in the policy-guided denoising process. As shown in Tab. A4, lateral guidance improves performance in Drivable and Comfort, as it enhances sharp-turn perfor-mance and produces smoother lateral maneuvers. In con-trast, longitudinal guidance performs better in terms of Col-lisions, TTC, Progress, and Speed, as these behaviors can be controlled through acceleration and deceleration. Combin-ing both forms of guidance results in the best performance, highlighting the complementary effect of lateral and longi-tudinal exploration in optimizing closed-loop planning. 
+
+Ablation on Group Size. We evaluate the impact of group size on performance by testing three different values of 5Table A5. Ablation on Group number. Results are reported on the Test14-random benchmark.                         
+
+> Ggrpo
+> Closed-loop metrics ↑
+> R-score Coll. Driv. C. Prog. NR-score
+> 471.24 86.40 94.85 84.93 78.99 76.31 872.21 88.97 95.59 85.66 77.17 77.16
+> 12 72.29 88.97 95.22 85.66 77.62 77.04
+
+Ggrpo in the Test14-hard benchmark. As shown in Tab. A5, using a group size of 4 results in suboptimal performance compared to larger group sizes. When the group size is in-creased to 8 or 12, performance improves, with scores sta-bilizing around 72.21 (R-score) and 77.16 (NR-score). We choose a group size of 8 to strike an optimal balance be-tween performance and computational efficiency. 
+
+## E. Additional Qualitative Results 
+
+Additional Visualization of Policy-Guided Denoising. 
+
+We show qualitative comparisons of planned trajectories from Diffusion Planner, DiffusionDrive, and PlannerRFT with policy-guided denoising, as shown in Fig. A3. With policy-guided denoising, PlannerRFT generates a group of multi-modality and scenario-adaptive trajectories for sam-pling efficient RL training. 
+
+Qualitative Results on Safety-Critical Scenarios. We present closed-loop planning results of PlannerRFT on safety-critical scenarios, as shown in Fig. A4 and Fig. A5. These examples demonstrate the planner’s enhanced safety awareness, improved maneuver robustness, and better han-dling of dynamic interactions. 
+
+Qualitative Results on Obstacle Avoidance Scenarios. 
+
+We present the closed-loop planning results for PlannerRFT on obstacle avoidance scenarios, as shown in Fig. A6 and Fig. A7. These examples demonstrate the planner’s ability to laterally avoid obstacles and to execute precise maneu-vers in narrow spaces. 
+
+Qualitative Results in Reactive Traffic. We present the closed-loop planning results for PlannerRFT in reactive traffic, as shown in Fig. A8 and Fig. A9. These exam-ples demonstrate the planner’s enhanced decision-making and planning capability in interactive scenarios. 
+
+Qualitative Results on Causal-Confusion Scenarios. We present closed-loop planning results on a causal-confusion scenario, as shown in Fig. A10, which illustrate the advan-tage of RL in mitigating the causal-confusion issues inher-ent in imitation learning. 
+
+## F. License of Assets 
+
+Data for nuPlan [24] are provided under the CC-BY-NC 4.0 license. Our IL-pretrained model follows the implemen-tation of Diffusion Planner [56]. As the original reposi-tory 11 does not provide an explicit license, the referenced code is used solely for academic research and reproducibil-ity purposes, and all rights remain with the original au-thors. nuMax is a re-implementation of Waymax [12] for non-commercial research, in accordance with the Waymax License Agreement for Non-Commercial Use 12 . Scenario caching in nuMax is developed upon ScenarioMax, which is released under the Apache-2.0 license. Our RL train-ing pipeline references V-Max [2] and Brax, distributed un-der the MIT License and Apache-2.0 License, respectively. The reinforcement learning algorithms further draw upon DPPO [42] and ReCogDrive [29], which are released under the MIT License and Apache-2.0 License. All source code and models developed in this work will be made publicly available under the Apache License 2.0. 
+
+> 11 https://github.com/ZhengYinan- AIR/Diffusion-Planner
+> 12 https://github.com/waymo-research/waymax/blob/ main/LICENSE
+
+6(1.a) w/o (1.b) DiffusionDrive (1.c) Ours (Guided-Denoising)   
+
+> (2.a) w/o (2.b) DiffusionDrive (2.c) Ours (Guided-Denoising)
+
+Figure A3. Visualization of Diffusion Planner (a, w/o guided denoising), DiffusionDrive (b) and PlannerRFT (c, w/ guided de-noising). For Diffusion Planner and PlannerRFT, we resample 4 trajectories, for DiffusionDrive we use 20 anchor noises. We visualize the planned trajectory over a 4 second horizon. Note that DiffusionDrive is evaluated on the NAVSIM navtest split with camera and LiDAR inputs; for visualization, we render all planners on the same scenario shared between NAVSIM and nuPlan. PlannerRFT demon-strates multi-modal and scenario-adaptive trajectory generation through policy-guided denoising. 𝑡 !"# = 0s 𝑡 !"# = 7s 𝑡 !"# = 7.5s 𝑡 !"# = 10s 
+
+> (a) IL Pretrained (b) PlannerRFT
+
+Figure A4. Intersection Pedestrian Avoidance. The ego vehicle intends to make a right turn at an intersection while pedestrians are crossing. (a) The IL Pretrained planner collision with a pedestrian at tsim = 7 .5 s. (b) PlannerRFT waits for all pedestrians to finish crossing and then proceeds with the right turn. In each frame shot, the simulation position and planning trajectory are marked as orange, the ground-truth position and ground-truth trajectory recorded in the driving log are marked as gray and blue, respectively. Surrounding vehicles are marked as black rectangles with white arrows indicating heading. The pedestrians are marked as purple, and the static objects are marked as red. The lane polygons are marked gray and the navigation routes are marked as light blue with centerline arrows. 
+
+7𝑡 !"# = 0s 𝑡 !"# = 0.5s 𝑡 !"# = 1.0s 𝑡 !"# = 3s 
+
+> (a) IL Pretrained (b) PlannerRFT
+
+Figure A5. Emergency Brake in Reactive Traffic. A safety-critical scenario in which surrounding vehicles governed by the IDM policy enter a deadlock at the initial timestep ( tsim = 0 s), blocking all traffic, while the ego vehicle approaches at high speed as recorded in the log. (a) The IL-pretrained planner fails to brake in time and collides with the preceding vehicle. (b) PlannerRFT detects the stationary lead vehicle and applies braking at tsim = 1 s, successfully avoiding the collision. 𝑡 !"# = 2s 𝑡 !"# = 4s 𝑡 !"# = 7s 𝑡 !"# = 10s 
+
+> (a) IL Pretrained (b) PlannerRFT
+
+Figure A6. S-Curve Lane Change. The ego vehicle starts in the left lane of an S-curve, with a stationary vehicle ahead in the same lane. 
+
+(a) The IL-pretrained planner keeps the lane and collides with the stationary vehicle at tsim = 7 s. (b) PlannerRFT performs a lane change to the right at tsim = 4 s, bypassing the stationary vehicle. 
+
+8𝑡 !"# = 5s 𝑡 !"# = 10s 𝑡 !"# = 13s 𝑡 !"# = 14s 
+
+> (a) IL Pretrained (b) PlannerRFT
+
+Figure A7. Traffic-Cone Narrowing. The ego vehicle is driving on a curved road with traffic cones. (a) The IL Pretrained planner based ego vehicle fails to avoid the traffic cone in time, colliding with it at tsim=13 s. (b) PlannerRFT enables the ego vehicle to finely adjust the trajectory, successfully steering the ego vehicle between the two cones. 𝑡 !"# = 6s 𝑡 !"# = 10s 𝑡 !"# = 12s 𝑡 !"# = 15s 
+
+> (a) IL Pretrained (b) PlannerRFT
+
+Figure A8. Blocked Right-Turn in Reactive Traffic. The ego vehicle intends to turn right at the upcoming intersection. (a) The IL Pretrained planner causes the ego vehicle to forcibly change lanes, leading to a collision with a long vehicle on the right at tsim = 12 s.
+
+(b) PlannerRFT enables the ego vehicle to consider the long vehicle proceeding straight, hence the ego vehicle decides to delay the lane change, which avoiding a collision. 
+
+9𝑡 !"# = 0s 𝑡 !"# = 5s 𝑡 !"# = 8s 𝑡 !"# = 10s 
+
+> (a) IL Pretrained (b) PlannerRFT
+
+Figure A9. Unprotected Right-Turn in Reactive Traffic. The ego vehicle attempts a right turn at an intersection while surrounding vehicles approach from the cross traffic. (a) The IL Pretrained planner causes the ego vehicle to hesitate when turning right, ultimately leading to a collision with an oncoming vehicle from the left at tsim = 10 s. (b) PlannerRFT enables the ego vehicle smoothly and successfully completes the right turn before the arrival of the oncoming vehicle from the left. 𝑡 !"# = 6s 𝑡 !"# = 8s 𝑡 !"# = 10s 𝑡 !"# = 12s 
+
+> (a) IL Pretrained (b) PlannerRFT
+
+Figure A10. A Causal-Confusion Scenario. The ego vehicle turns right at an intersection. (a) The IL pretrained planner directs the ego vehicle to turn right and then pull over to the side of the road. Off-road at tsim =10 s. This behavior is likely due to causal confusion: a large number of scenarios in the training data where vehicles turn right and stop to pick up passengers. (b) PlannerRFT guides the ego vehicle to turn right and then proceed straight, a maneuver that aligns with common sense and avoids causal confusion. 
+
+10
