@@ -534,13 +534,15 @@ class LLMClient:
             "messages": messages,
         }
         # 仅透传 OpenAI Chat Completions 兼容字段，避免提供商拒绝未知参数
+        is_deepseek = self._provider_name() == 'deepseek'
         allowed_keys = {
             'max_tokens', 'temperature', 'top_p', 'n', 'stream',
             'presence_penalty', 'frequency_penalty', 'stop', 'logprobs',
             'tools', 'tool_choice', 'logit_bias',
             'response_format',
-            'thinking',  # DeepSeek V4：批量筛选可显式关闭思考，不改变其他调用默认行为。
         }
+        if is_deepseek:
+            allowed_keys.add('thinking')  # DeepSeek V4：批量筛选可显式关闭思考，避免透传给非 DeepSeek/GPT 渠道报 400。
         if isinstance(self.kwargs, dict):
             for k, v in self.kwargs.items():
                 if k in allowed_keys:
@@ -548,9 +550,10 @@ class LLMClient:
         if response_format is not None:
             payload['response_format'] = response_format
 
-        # 对输出 token 上限做保护；DeepSeek V4 支持更长输出，默认按 384K 预留。
+        # 对输出 token 上限做保护；DeepSeek V4 默认按 384K 预留，非 DeepSeek（如 GPT/中转渠道）默认收敛到 16384 避免触发 400。
         try:
-            max_output_tokens = resolve_max_output_tokens()
+            default_cap = DEFAULT_MAX_OUTPUT_TOKENS if is_deepseek else 16384
+            max_output_tokens = resolve_max_output_tokens(default=default_cap)
             if isinstance(payload.get('max_tokens'), int) and payload['max_tokens'] > max_output_tokens:
                 payload['max_tokens'] = max_output_tokens
         except Exception:
