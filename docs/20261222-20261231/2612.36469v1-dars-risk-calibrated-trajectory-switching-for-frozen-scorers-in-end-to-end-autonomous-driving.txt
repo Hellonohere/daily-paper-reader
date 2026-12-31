@@ -1,0 +1,342 @@
+Title: DARS: Risk-Calibrated Trajectory Switching for Frozen Scorers in End-to-End Autonomous Driving
+
+URL Source: https://arxiv.org/pdf/2612.36469v1
+
+Published Time: Wed, 23 Dec 2026 02:40:07 GMT
+
+Number of Pages: 11
+
+Markdown Content:
+> PREPRINT SUBMITTED TO IEEE TRANSACTIONS ON INTELLIGENT TRANSPORTATION SYSTEMS 1
+
+# DARS: Risk-Calibrated Trajectory Switching for Frozen Scorers in End-to-End Autonomous Driving 
+
+Xinyu Wang, Student Member, IEEE, Bingli Zhang, Can Xu, Xiaomin Zhao, Member, IEEE, 
+
+Yafei Wang, Member, IEEE, and Chongfeng Wei, Senior Member, IEEE 
+
+Abstract —Generation-and-scoring planners execute the best-scored of thousands of candidate trajectories, and their scorers are rarely retrained once released, because retraining needs labels for every candidate. On the NAVSIM benchmark, however, the trajectories chosen by two leading released scorers fall 10.5 points below the best candidate in their own pool on a 100-point driving score. This paper proposes dual-scorer abstaining risk-calibrated switching (DARS), which raises the score of the trajectory that a released planner executes. The key insight is that a released planner can be improved without retraining, by deciding in each scene only whether to replace its chosen trajectory with a better-scoring alternative that is no less safe. DARS draws at most six alternatives from the top-ranked candidates of different released scorers. From labels in which surrounding vehicles react to the ego vehicle, it learns by ridge regression how each alternative changes the score and every safety term. It switches only when the predicted gain exceeds a calibrated threshold after every predicted safety loss is penalized, and otherwise keeps the released trajectory. On unseen logs, DARS raises the driving score of two frozen scorers by 1.10 and 1.13 points, 2.4 to 3.4 times the gain of ensembling the same scorers, with every safety term essentially unchanged. Applied unchanged to a released two-stage scorer, it adds 0.72 points and cuts its collision and time-to-collision losses by 28% and 35%. With both scorers, the complete pipeline runs at 87 ms per scene on a consumer GPU. 
+
+Index Terms —Autonomous driving, connected and au-tonomous vehicles, data-based approaches, methods for safety, end-to-end planning, trajectory selection. 
+
+I. I NTRODUCTION 
+
+# MANY end-to-end planners choose their trajectory by scoring a fixed set of candidates [1]–[4]. A generation-and-scoring planner places several thousand candidate trajecto-ries around the ego vehicle. Separate heads of its scorer predict for each candidate whether it would collide, leave the drivable area, violate a traffic light or make progress, and the planner executes the candidate with the best combined score [5]–[9]. Planners of this kind lead the NAVSIM benchmark [10], [11], 
+
+This work has been submitted to the IEEE for possible publication. Copyright may be transferred without notice, after which this version may no longer be accessible. This work was supported in part by the Anhui Province Science and Technology Innovation Tackling Plan under Grants 202523f12050010 and 202523f12050012. (Corresponding authors: Bingli Zhang; Chongfeng Wei.) Xinyu Wang, Bingli Zhang, Can Xu, and Xiaomin Zhao are with the School of Automotive and Transportation Engineering, Hefei University of Technology, Hefei 230009, China (e-mail: xinyuwang@mail.hfut.edu.cn; zhangbinglihfut@163.com; xucan@hfut.edu.cn; zhaoxiaomin@hfut.edu.cn). Xinyu Wang and Chongfeng Wei are with the James Watt School of Engineering, University of Glasgow, Glasgow G12 8QQ, U.K. (e-mail: Chongfeng.Wei@glasgow.ac.uk). Yafei Wang is with the School of Mechanical Engineering, Shanghai Jiao Tong University, Shanghai 200240, China. Released pick DARS choice 
+
+Fig. 1. The highest-ranked candidate of a released scorer is often not the best one in its pool. In a Pittsburgh navtest scene, shown in the front camera and from above, the released Hydra-MDP pick leaves the drivable area at the dashed circle and scores 0, whereas the candidate ranked 31st, which DARS selects, stays in its lane and scores 97. Official scorer, reactive agents. 
+
+and learning-based planners are increasingly evaluated in such pseudo-simulation and closed-loop settings [12]–[15]. The executed trajectory is often worse than the best candidate in the same pool, and the scorer is rarely retrained to correct it. On the navtest split, the released GTRS-Dense and Hydra-MDP scorers pick trajectories that score 10.5 points below the best candidate in their 8192-trajectory pool, and the gap almost triples on the harder navhard split. Fig. 1 shows one such scene. The planner thus generates good trajectories but loses them at selection. The loss persists after release, because retraining a scorer requires rule labels for every candidate of every training scene and a new validation of the whole planner. A planner in service is therefore updated far less often than new driving logs arrive. Existing remedies recover this loss by training or updat-ing the scorer. They enlarge the candidate pool [6], add a refinement stage [7], [16], update the planner after deployment [17], [18], or learn evaluators from closed-loop, world-model or consequence rollouts [19]–[23]. Safety-oriented designs constrain a learned policy with corridors, backup strategies or uncertainty bounds [24]–[27]. The most direct remedy without retraining is to average the predictions of the released scorers. It recovers only 0.32 and 0.47 points and gains mostly progress, while the no-collision score falls. None of these approaches decides, in each scene, whether a released planner should keep its own pick. The decision can fail in two opposite ways. If the planner always keeps its pick, it inherits every error of its scorer. If it switches whenever another candidate scores higher, it can trade a collision for more progress. An audit of released scorers shows that the loss arises at arXiv:2612.36469v1 [cs.RO] 22 Dec 2026 PREPRINT SUBMITTED TO IEEE TRANSACTIONS ON INTELLIGENT TRANSPORTATION SYSTEMS 21 Selection-gap audit              
+
+> Good trajectories are lost at selection
+> 2Risk-calibrated switching (ours)
+> Switch only when the gain outweighs the risk
+> 3Reactive labels and calibration
+> Reactive labels keep the switch safe
+> ego scorer top 32 released failure DARS challengers released risk replay reactive replay switch
+> six
+> challengers
+> switching
+> scores
+> Fig. 2. DARS recovers points that frozen scorers lose at selection, and reactive labels keep its switch safe. The columns follow Sections III to V. (1) The GTRS-Dense pick leaves the road although its 32 highest-ranked candidates include safe ones, and the field gives the share of candidates that fail under reactive simulation. (2) DARS switches to a challenger only when the predicted gain outweighs the predicted risk, shown as the field. (3) A switcher trained on replay labels runs into a lead vehicle once it reacts, whereas DARS keeps its distance. The plots below each column summarize the corresponding results.
+
+selection rather than at generation. Most of it comes from errors of the rule heads and from the way score ties are broken. The audited scorers also err on different scenes, and a better candidate is usually among the few that one of them ranks highly. A correction therefore only needs to choose among a few alternatives. This choice has to be learned from traffic that reacts to the ego vehicle. Learned from replayed traffic, it selects trajectories that collide once other vehicles respond. This paper therefore proposes dual-scorer abstaining risk-calibrated switching (DARS), which improves a released plan-ner by deciding in each scene whether to replace its pick with a better and no less safe alternative. DARS compares the released pick with at most six fixed alternatives, called challengers, taken from the top-ranked candidates of both scorers. For each challenger, a closed-form ridge regression on features of the frozen scorers predicts the change in score and in each safety term. DARS switches only when the predicted gain stays above a calibrated threshold after every predicted safety loss is penalized, and otherwise executes the released trajectory unchanged. Because the scorers stay frozen and abstention reproduces the released planner, DARS can be added to a planner that has already been validated. Its training needs reactive scores for at most seven candidates per scene, whereas retraining a scorer needs scores for all 8192. The contributions, outlined in Fig. 2, are as follows. 1) A counterfactual audit of released trajectory scorers is presented. It traces their loss to selection rather than generation and shows that the scorers err on different scenes, so that a post-release correction only needs to choose among a few candidates. 2) A risk-calibrated switching method, DARS, is proposed. It replaces the released trajectory with one of a few fixed challengers only when the predicted gain stays above a calibrated threshold after every predicted safety loss is penalized. Both scorers remain frozen, and abstention reproduces the released planner exactly. 3) A training and calibration protocol is established. The switch is learned from labels in which other agents react to the ego vehicle, and its thresholds are calibrated in nested folds against a margin, fixed in advance, on the mean change of every safety term. Under this protocol, DARS improves three released scorers by 0.72 to 1.13 points without changing their weights and with every safety term inside the margin, and reactive labels are shown to keep the switch safe. The rest of this paper is organized as follows. Section II reviews related work, Section III states the problem setting and audits the selection gap, Section IV presents DARS, Section V reports the experiments, and Section VI concludes the paper. II. R ELATED WORK 
+
+Recent progress in candidate-based planning comes from a better rating of the candidates, and each step of it has required new training of the planner. End-to-end planners either regress a single trajectory [3], [4] or generate several candidates and select one [1], [8], [9], [14], and related designs couple prediction with planning [15], [28] or make the decision process interpretable [29]. Vocabulary scorers distill rule-based metrics into per-candidate heads over a fixed set of candidates [5], [6], and later work refines the best candidates with a second stage [7], [16]. Other work grounds the rating in closed-loop value estimates [19], in the outcomes of a world model [20], [23], in the planner’s own trajectories [21] or in the lower tail of simulated outcomes [22]. Even the methods that act after deployment update the weights, by test-time training [17] or by merging residual specialists fine-tuned on hard cases [18]. Most of these methods keep the candidate pool and improve only its rating, which suggests that the pool already contains good trajectories. DARS builds on this observation and corrects only the final choice of scorers that stay frozen. Combining released models is the direct way to improve a planner without retraining, and its two standard forms motivate the design of DARS. An ensemble averages its members, which reduces their variance [30], [31] and has been used to estimate uncertainty and to harden decisions in driving [32], [33]. An average, however, always returns a blended choice and cannot keep the released trajectory where the evidence for a change is weak. Stacking instead trains a second-level PREPRINT SUBMITTED TO IEEE TRANSACTIONS ON INTELLIGENT TRANSPORTATION SYSTEMS 3
+
+model on the outputs of first-level models [34], which have to come from data that these models did not fit [35], [36], and post-hoc calibration corrects the remaining over- or under-confidence [37]. DARS adopts both lessons, since it is trained on logs that the scorers never saw and calibrated on held-out logs. Unlike stacking, it predicts how the score and each safety term change when an alternative replaces the released pick. Whether to deviate from a trusted baseline at all is the question of safe policy improvement and selective prediction. Safe policy improvement keeps the behavior policy wherever the data are too scarce to justify a change [38], [39], and selective prediction abstains when a prediction is unreliable [40]–[42], including when several models disagree [43]. Both rest on the principle that a learned decision falls back on a trusted default when its evidence is weak. DARS applies it to a single planning decision, with the released pick as the default and thresholds calibrated against a bound on every safety term rather than on prediction confidence. A learned switch is only as reliable as its labels, and the benchmark determines how these labels are produced. Closed-loop benchmarks such as nuPlan simulate a planner over a whole route [12], whereas NAVSIM scores a planned trajectory by simulating it for four seconds against logged or reactive traffic [10], [11]. This approach scales to large offline datasets [44] and has been used to train planners [13]. Open-loop metrics are known to reward ego-status shortcuts [45], and recent audits examine how NAVSIM labels forgive deviations from the human reference [46] and when shared rollouts misjudge defensive driving [47]. These studies analyze the benchmark, whereas this paper takes the official scorer as given and examines how the label source affects the switch. III. P ROBLEM SETTING AND SELECTION -G AP AUDIT 
+
+A. Scorers, Metric and Data 
+
+A vocabulary scorer receives the current sensor input and a fixed set of candidate trajectories. For each candidate it predicts the probability of passing no-collision (NC), drivable-area compliance (DAC), driving-direction compliance (DDC), traffic-light compliance (TLC), time-to-collision (TTC) and lane keeping (LK), the ego progress (EP) and an imitation logit. The released selector executes the candidate ˆc of the vocabulary V that maximizes the released score 
+
+R(c) = w0 ℓimi (c) + ∑︂ 
+
+> j∈M
+
+wj log pj (c)+ ws log (︂∑︂ 
+
+> k∈A
+
+vk pk(c))︂ ,
+
+(1) where pj (c) ∈ [0 , 1] is the output of head j for candidate 
+
+c, and ℓimi (c) is the log-softmax of the imitation logits over 
+
+V. The set M collects the multiplicative terms NC, DAC, DDC and TLC, and A the averaged terms TTC, EP and LK. The nonnegative weights w0, wj , ws and vk are fixed in each released checkpoint. The selected candidate b = ˆ c is called the released pick of a scene. Both checkpoints are analyzed on the common 8192-trajectory vocabulary with the formula of their released code, which is possible because candidates are embedded from their coordinates. This selection is called the                                                                   
+
+> TABLE I SELECTION LADDER ON NAVTEST AND NAVHARD
+> navtest navhard Row Selection GTRS-D Hydra DS GTRS-D Hydra [6] [5] [7] AReleased selector 89.03 89.04 91.05 57.28 57.03 BRule heads only 86.69 87.64 90.64 ––CTrue rules, random tie 95.58 95.58 95.58 81.67 81.67 DTrue rules, imitation tie 99.06 99.06 99.08 ––ETrue rules, best tie 99.15 99.15 99.15 84.02 84.02 FPool oracle 99.52 99.52 99.52 85.45 85.45 Gap F −A10.50 10.48 8.48 28.17 28.42 Rule-head error C −A6.55 6.53 4.53 24.39 24.64 Tie resolution E −C3.58 3.58 3.58 2.35 2.35 Rule blind spots F −E0.37 0.37 0.37 1.43 1.43 Label-based scores, log-replay agents, no EC, on the 12,134 scenes with a rule-feasible candidate. DS: DriveSuprim. Rows C, E and F use only labels and coincide across scorers. Table III reports the official reactive scores.
+
+released selector, whereas the official inference configurations, which add 100 diffusion proposals for GTRS-Dense and use 16384 trajectories for Hydra-MDP, are reference rows. The extended predictive driver model score (EPDMS) mul-tiplies the pass indicators of NC, DAC, DDC and TLC with a weighted average of TTC, EP, LK, history comfort (HC) and, in two-stage evaluation, extended comfort (EC) [11]. The EPDMS and every term are reported in points, i.e., multiplied by 100, so that a change of one point in a safety term corre-sponds to one failure more or less per 100 scenes. Other agents either replay their logs or react to the ego vehicle through an intelligent driver model [48], and the official evaluation uses reactive agents. Single-frame navtest evaluation cannot form the two-frame EC term, so navtest EPDMS in this paper is the official per-token score without EC. The scorers were trained on the navtrain split and are used with the weights released by their authors, all with the V2-99 image backbone. The navtest split comprises 12,146 scenes from 136 logs and is used for the audit and for the cross-validated evaluation of DARS. The navhard two-stage split comprises 450 original scenes and 5,462 synthetic second-stage scenes from 76 logs, all of which also occur in navtest. 
+
+B. Where the Selection Loses Points 
+
+To locate the loss, one ingredient of the selection at a time is replaced with ground truth, as listed in Table I. Row B drops the imitation term from the released formula. Row C uses the true rule part of the released score in (1) and breaks ties at random among the candidates that maximize it, called the rule-optimal set. Row D breaks the same ties with the scorer’s imitation score, row E with the best candidate inside the set, and row F is the best candidate of the pool. The released scorers lose their points at selection, not at generation. Of the 10.5-point gap on navtest, rule-head prediction error accounts for 6.5 points, tie resolution for 3.6 and candidates that the rules cannot separate for only 0.4. On navhard the gap almost triples, and nearly all of the increase comes from rule-head error, which is the part that a better selection can address. DriveSuprim, which retrains a PREPRINT SUBMITTED TO IEEE TRANSACTIONS ON INTELLIGENT TRANSPORTATION SYSTEMS 4≤−40 −20 0 20 ≥40       
+
+> Score difference (points)
+> 0.1 110 100
+> Share of scenes (%)  GTRS-Dense better Hydra-MDP better Within 1 point
+> (a) Score difference 1416 64 256
+> Top-ranked candidates
+> 90 94 98
+> Best score
+> GTRS-Dense Hydra-MDP Both scorers DARS set (b) Top-ranked candidates Fig. 3. The two scorers lose points on different scenes, and a few candidates hold most of the headroom. (a) Share of scenes by the score difference between the released picks of Hydra-MDP and GTRS-Dense, with the outer bins collecting differences beyond 40 points. (b) Mean best score among the top-ranked candidates of each scorer and of both together, and among the at most seven candidates DARS can choose from. Bands and bars are 95% log-bootstrap intervals. Label-based scores, log-replay agents.
+
+refinement stage to narrow this ceiling [7], still loses 8.5 points at selection, 4.5 of them to rule-head error. Progress is the head that misleads the selector most. Re-placing the EP prediction with its label recovers 4.91 and 5.05 points for the two scorers, and replacing the five safety heads together recovers 3.80 and 3.65 points, of which drivable-area compliance contributes 2.21 and 2.33. The EP head is over-confident at the top of the ranking, where candidates predicted near 0.97 reach only 0.84 and 0.87, so the selector prefers candidates whose progress it overestimates. The imitation term helps inside ties and hurts outside them. Inside a rule-optimal set it recovers 97% of the tie loss, as rows C to E of Table I show, because it acts as a surrogate for history comfort, which the rule heads do not model. DriveSuprim, whose rule part includes a history-comfort head, loses only 0.40 points when the term is dropped, against 2.34 and 1.40 points for GTRS-Dense and Hydra-MDP. Outside ties it pulls the pick out of the rule-optimal set in 11.0% and 14.3% of scenes, toward slower candidates. Reweighting the term therefore cannot close the gap. 
+
+C. The Scorers Err on Different Scenes 
+
+The two scorers err on different scenes. Their released picks coincide in only 16.3% of scenes, and the points that the two picks lose against the pool oracle correlate with a coefficient of only 0.54. DriveSuprim errs on even more different scenes. Its picks coincide with those of GTRS-Dense and Hydra-MDP in only 1.3% and 1.5% of scenes, and the loss correlations fall to 0.30 and 0.27. The score difference between the two picks is centered at zero, as Fig. 3(a) shows, yet the better of the two picks in each scene would recover 2.6 of the 10.5 points. Most of the headroom of the pool lies in a few candidates. The released pick together with six fixed challengers from the top-ranked candidates of both scorers reaches 94.22 and 94.56 points, as much as the 32 best candidates of the scorer itself, as Fig. 3(b) shows. Whether a challenger helps can be predicted in part from the frozen scorers. On held-out logs, ridge probes on their features predict whether it degrades any safety term and whether it gains, with AUCs of 0.80 and 0.65 to 0.67. 
+
+D. Problem Formulation 
+
+Good candidates usually lie among the few that either scorer ranks highly, but a challenger that helps in one scene can harm in another. The correction is therefore formulated as a switch among a few challengers that may also abstain. For a scene s, let b be the released pick of the scorer to be corrected, called the target scorer, and let C(s) be a small set of challengers taken from the top-ranked candidates of both scorers. A switching policy π executes either the released pick or one of the challengers, π(s) ∈ { b} ∪ C (s). For a candidate 
+
+c, let g(c) denote the EPDMS gain of executing c instead of b, and let ∆m(c) denote the change of safety term m
+
+in the set S of NC, DAC, DDC, TLC and TTC. Both are obtained by reactive simulation and expressed in points, with 
+
+g(b) = ∆ m(b) = 0 . The policy is required to solve 
+
+max  
+
+> π
+
+Es[︁ g(π(s)) ]︁ 
+
+subject to Es[︁ ∆m(π(s)) ]︁ ≥ − δ, m ∈ S , (2) where the expectation is taken over scenes from logs that were not used to build π, and δ = 0 .50 points is the safety margin, fixed before the final run. The constraints bound the mean change of each safety term, not every single switch. Two difficulties arise in solving (2). First, neither g nor ∆m can be observed at inference, so both have to be predicted from the outputs of the frozen scorers. Second, the constraints concern unseen logs and cannot be guaranteed by a predictor, so they have to be enforced by calibration on held-out logs. To address them, DARS predicts the gain and the safety changes of each challenger, charges the predicted safety loss in its switching rule, and calibrates its thresholds against the margin. IV. D UAL -S CORER ABSTAINING RISK -C ALIBRATED 
+
+SWITCHING 
+
+The framework of DARS is illustrated in Fig. 2. For each scene, the challengers are first selected from the top-ranked candidates of both scorers. Each challenger is then described relative to the released pick by pair features, from which a ridge regression predicts the gain and the change in each safety term. Finally, the switching rule executes a challenger only if its predicted gain outweighs its predicted risk, and the released pick otherwise. DARS is applied to each scorer, with the other as a second source of evidence, and both stay frozen. 
+
+A. Challengers and Pair Features 
+
+The challengers are few and fixed, and each of them targets one cause of the selection loss found in Section III. Re-scoring all 8192 candidates would require predicting the safety of thousands of trajectories, a task on which the released heads already err. The challenger set C(s) therefore contains at most six candidates, in two groups of three. The first group carries the evidence of the other scorer. C1 is its released pick, C3 is its candidate with the highest predicted rule part, and C5 is the candidate with the highest summed released score among those that both scorers shortlist. The second group addresses rule-head error and the imitation term within the target scorer. C2 is its candidate with the highest predicted rule part, C4 is PREPRINT SUBMITTED TO IEEE TRANSACTIONS ON INTELLIGENT TRANSPORTATION SYSTEMS 5                                      
+
+> TABLE II PARAMETERS OF DARS Parameter Value Set Safety margin δ0.50 points Fixed Ridge weight α3Fixed Degradation weight κ2Fixed Inner bounds, mean and lower bound −0.15 ,−0.40 points Fixed Threshold τ{0,0.25 ,0.5,1,1.5,2}Per fold Safety weight λ{0,0.5,1,2,4}Per fold Degradation cap ρ{0.05 ,0.1,0.2,0.3,1}Per fold Fixed values were set before the final run and not tuned.
+
+the candidate whose speed is most continuous with the current ego state, and C6 is its second-ranked candidate. The shortlist of a scorer comprises its 256 best candidates, and only C4 is restricted to the 32 best. A challenger is dropped if it is identical to the released pick or lies outside the target scorer’s shortlist, for which head outputs and embeddings are stored. Each challenger c ∈ C (s) is described by a feature vector 
+
+x(c) of its differences to the released pick b, because a difference removes what both candidates share, the difficulty of the scene. The head features give the rule-head outputs and the rule, imitation and released scores of c for both scorers, as values and as differences to b. The pair features record whether the other scorer shortlists the two candidates, the rank and type of the challenger, and how the speeds and endpoints of the two candidates differ. The largest part is the difference of the candidate embeddings of the frozen scorers, e(c) − e(b).The embeddings are computed after the scorer has attended to the scene, so they can carry context such as nearby agents and map elements that the head outputs compress away. In total, 
+
+x(c) ∈ R595 comprises 68 head features, 14 pair features, 512 embedding differences and one flag, which is raised when the other scorer does not shortlist both candidates and its entries are set to zero. Every entry is available at inference time from the two forward passes, the vocabulary and the ego state. 
+
+B. Predicting Gain and Safety Change 
+
+A single multi-output ridge regression maps the pair features 
+
+x(c) to eleven targets, namely the gain g(c), the five changes 
+
+∆m(c), and the five indicators zm(c), which equal one if 
+
+∆m(c) < 0 and zero otherwise. The features are standardized on the training fold and extended by a constant entry. With the features and targets of the n training pairs stacked into 
+
+X ∈ Rn×596 and Y ∈ Rn×11 , the weights are 
+
+ˆW = arg min 
+
+> W
+
+∥Y − XW ∥2 
+
+> F
+
++ α∥D1/2W∥2
+
+> F
+
+=(︁ X⊤X + αD)︁ −1X⊤Y,
+
+(3) where D = diag(0 , 1, . . . , 1) leaves the intercept unpenalized and α is the regularization weight. The targets keep their units, so the predictions enter the switching score directly. Applied to a challenger, ˆW yields the predicted gain ˆg(c), the predicted changes ˆ∆m(c), and predicted indicators clipped to [0 , 1] and used as degradation scores ˆqm(c). These scores rank risk but are not calibrated probabilities. The model fits in seconds on a CPU, so the nested calibration below is affordable.                                                                
+
+> TABLE III DARS ON THREE FROZEN SCORERS ON NAVTEST
+> GTRS-Dense [6] Hydra-MDP [5] DriveSuprim [7] Released EPDMS 89.56 89.41 90.90 With DARS (ours) 90.66 90.54 91.62 Change +1 .10 +1 .13 +0 .72
+> 95% interval [+0 .82 ,+1 .37 ][+0 .83 ,+1 .42 ] [ +0 .45 ,+1 .01 ]
+> Safety terms of the EPDMS [11] NC +0 .03 [−0.19 ]+0 .00 [−0.18 ]+0 .75 [+0 .44 ]DAC +0 .75 [+0 .45 ]+0 .96 [+0 .62 ]+0 .86 [+0 .53 ]DDC +0 .14 [+0 .04 ]+0 .06 [−0.03 ]+0 .09 [−0.03 ]TLC +0 .03 [+0 .00 ]−0.01 [−0.05 ]−0.02 [−0.05 ]TTC −0.04 [−0.27 ]−0.14 [−0.35 ]+1 .00 [+0 .70 ]
+> Other terms
+> EP +0 .61 +0 .68 −2.49
+> LK +0 .44 +0 .14 −0.14
+> HC −0.21 −0.26 +0 .02
+> Switch rate 68.7% 55.0% 63.4% Cross-validated over logs, reactive agents, no EC, changes in points. Brackets: one-sided 99.5% lower bound. DriveSuprim uses GTRS-Dense as second scorer. Shading: proposed method.
+
+C. Risk-Calibrated Switching 
+
+For each challenger the switching score is 
+
+S(c) = ˆ g(c) − λ∑︂ 
+
+> m∈S
+
+[︁ 
+
+ˆ∆m(c)]︁ − − κ∑︂ 
+
+> m∈S
+
+ˆqm(c), (4) where [u]− = max( −u, 0) keeps the magnitude of a predicted loss and ignores a predicted gain, and the weights λ ≥ 0 and 
+
+κ convert a point of a safety term and a unit of degradation score into EPDMS points. The third term matters most for NC, DAC, DDC and TLC, because a single failure of these multiplicative terms sets the scene score to zero. Since the penalty charges every term separately, an improvement in one term cannot offset a loss in another. DARS switches only to an eligible challenger. A challenger is eligible if S(c) > τ , with the threshold τ in EPDMS points, and ˆqm(c) < ρ for every m ∈ S , with the cap ρ ∈ (0 , 1] .DARS executes 
+
+c⋆ ={︄ arg max c∈E S(c), E̸ = ∅,b, otherwise , (5) where E ⊆ C(s) is the set of eligible challengers. The thresholds λ, τ and ρ trade gain against risk, and a larger 
+
+λ or τ or a smaller ρ makes DARS switch less. 
+
+D. Calibration and Training Labels 
+
+The thresholds τ , λ and ρ in (4) and (5) are chosen inside each training fold, never on the logs being evaluated. The training logs are split into four inner folds, and for each point of the threshold grid in Table II, the ridge is refitted on three inner folds and applied to the fourth with the decision rule (5). A grid point is admissible if, over the inner folds, the mean change of every safety term and its 95% log-bootstrap lower bound stay above the inner bounds in Table II. Among the admissible points, the one with the highest realized inner gain is selected, and among ties the one with fewer switches. This admissibility rule is the empirical counterpart of the constraints PREPRINT SUBMITTED TO IEEE TRANSACTIONS ON INTELLIGENT TRANSPORTATION SYSTEMS 6
+
+TABLE IV BASELINES , T RAINING CONDITIONS AND ABLATIONS ON NAVTEST 
+
+GTRS-Dense [6] Hydra-MDP [5] Group Variant Gain ↑ Worst LB ↑ Switch Gain ↑ Worst LB ↑ Switch Reference Reactive switch oracle, upper bound +4 .97 [+4 .44 , +5 .52 ] +0 .00 62.4% +5 .34 [+4 .75 , +5 .95 ] +0 .00 63.0% Official inference configuration +0 .36 [+0 .19 , +0 .55 ] −0.18 47.7% +2 .32 [+1 .64 , +2 .95 ] −1.67 100% DriveSuprim released pick [7] +1 .34 [+0 .70 , +1 .95 ] −2.52 98.7% +1 .49 [+0 .78 , +2 .17 ] −2.56 98.5% Simple rules Always other scorer’s pick (C1) −0.17 [−0.52 , +0 .19 ] −0.62 78.6% +0 .17 [−0.18 , +0 .52 ] −0.26 80.1% Always shortlist-intersection sum pick (C5) +0 .38 [+0 .10 , +0 .66 ] −0.11 59.4% +0 .55 [+0 .30 , +0 .82 ] −0.06 60.4% Always the best of C2, C3, C4, C6 −0.17 [−0.57 , +0 .22 ] −1.13 77.5% −0.19 [−0.57 , +0 .18 ] −0.75 68.9% Mean-logit ensemble [30] +0 .32 [+0 .07 , +0 .57 ] −0.19 61.3% +0 .47 [+0 .21 , +0 .73 ] −0.08 60.0% Mean-logit ensemble [30], imitation 0.01 +0 .65 [+0 .39 , +0 .92 ] −0.42 71.5% +0 .80 [+0 .44 , +1 .15 ] −0.44 78.6% Imitation weight 0.01 – – – +0 .23 [−0.06 , +0 .52 ] −0.67 64.8% Isotonic head recalibration [37] −0.95 [−1.35 , −0.56 ] −1.65 68.7% −1.44 [−1.89 , −0.99 ] −2.06 66.4% Calibrated disagreement gate to C1 [43] +0 .02 [−0.09 , +0 .14 ] −0.14 22.5% +0 .18 [−0.02 , +0 .39 ] −0.18 51.4% Conditions Scorer-seen logs, replay labels +0 .62 [+0 .24 , +0 .98 ] −1.30 77.8% +0 .89 [+0 .40 , +1 .31 ] −1.41 82.0% Scorer-unseen logs, replay labels +0 .96 [+0 .61 , +1 .30 ] −0.73 70.2% +1 .13 [+0 .75 , +1 .50 ] −0.74 64.7% Scorer-seen logs, reactive labels +0 .74 [+0 .47 , +1 .00 ] −0.41 47.4% +0 .92 [+0 .60 , +1 .23 ] −0.34 57.5% DARS Without embeddings +0 .35 [+0 .10 , +0 .62 ] −0.27 45.0% +0 .53 [+0 .27 , +0 .78 ] −0.32 34.7% Network instead of ridge +1 .02 [+0 .70 , +1 .35 ] −0.32 66.9% +0 .89 [+0 .53 , +1 .26 ] −0.23 43.0% Cross-scorer challengers only +0 .83 [+0 .55 , +1 .11 ] −0.47 53.0% +0 .80 [+0 .51 , +1 .09 ] −0.28 40.9% No abstention +1 .04 [+0 .68 , +1 .39 ] −0.45 100% +0 .93 [+0 .58 , +1 .28 ] −0.44 100% Gain only, no safety prediction 0.00 0.00 0.0% 0.00 0.00 0.0% Target scorer only, one forward pass +0 .72 [+0 .52 , +0 .93 ] −0.25 52.2% +0 .74 [+0 .46 , +1 .00 ] −0.41 48.4% Own challengers, both scorers’ features +0 .78 [+0 .53 , +1 .03 ] −0.26 55.4% +0 .81 [+0 .55 , +1 .06 ] −0.31 46.3% All challengers, own features only +0 .81 [+0 .52 , +1 .09 ] −0.39 74.9% +0 .99 [+0 .64 , +1 .33 ] −0.37 60.8% Full DARS (ours) +1.10 [+0 .82 , +1 .37 ] −0.27 68.7% +1.13 [+0 .83 , +1 .42 ] −0.35 55.0% Cross-validated over logs unless noted, reactive agents, no EC. ↑: higher is better. Gain: EPDMS gain with 95% interval. Worst LB: worst one-sided 99.5% safety lower bound. Bold and underline: best and second-best gain with Worst LB above −0.50 , oracle excluded. Gain only: no threshold passes the safety criterion, so it never switches. Shading: proposed method. 0.5 1.0 1.5 
+
+> Gain (points)
+
+GTRS-Dense  
+
+> DARS Gain only
+
+Hydra-MDP     
+
+> DARS Gain only 20 40 60 80
+
+Switch rate (%)    
+
+> −0.75 −0.50 −0.25
+> Safety bound (points)
+> Safety margin 20 40 60 80
+
+Switch rate (%) 
+
+> Safety margin
+
+Fig. 4. DARS stays inside the safety margin at every switch rate, whereas an uncalibrated switch on the predicted gain alone leaves it. The switch rate is lowered by raising the threshold τ of DARS, with λ and ρ at their calibrated values, or the threshold on the predicted gain. Top, EPDMS gain with its 95% interval. Bottom, lowest one-sided 99.5% lower bound among the five safety terms. Circles mark the calibrated thresholds. Cross-validated over logs, official scorer, reactive agents. 
+
+in (2), and its bounds are stricter than δ to leave room for the shift between inner and outer logs. If no grid point is admissible, DARS does not switch at all in that fold. The targets of the ridge regression come from the reactive simulation used in evaluation. Log-replay agents do not re-spond to the ego vehicle. A challenger that is safe against 02468
+
+> Realized gain (points)
+
+GTRS-Dense 
+
+> DARS score
+
+Hydra-MDP     
+
+> Predicted gain 10 20 30 40 50
+
+Challengers taken (%)     
+
+> 0123
+> Safety loss (%)
+> 10 20 30 40 50
+
+Challengers taken (%) 
+
+Fig. 5. Ranking the challengers by the switching score avoids risky ones at little cost in gain. The challengers of all scenes are ranked by the DARS switching score or by the predicted gain alone, and the horizontal axis gives the share taken from the top. Top, their mean realized EPDMS gain. Bottom, the share of them that loses a safety term. Bands, 95% scene-bootstrap intervals. Cross-validated over logs, official scorer, reactive agents. 
+
+replayed traffic can therefore become unsafe once an agent brakes or yields in response, and a switcher trained on replay labels learns to accept exactly such challengers. By default, the switcher is also trained on logs that the scorers never saw. On navtrain the scorers fitted their own labels, and their rule-head error there is about half of that on navtest, so a switcher trained on navtrain sees fewer of the errors it has to correct. PREPRINT SUBMITTED TO IEEE TRANSACTIONS ON INTELLIGENT TRANSPORTATION SYSTEMS 7−15 015                
+
+> Lateral (m)
+> Released pick
+> Off-road, 246 NC or TTC, 133
+> Other scorer's pick
+> Off-road, 279 NC or TTC, 137
+> 020 40
+> Longitudinal (m)
+> −15 015
+> Lateral (m)
+> Replay-trained switch
+> Off-road, 157 NC or TTC, 192
+> 020 40
+> Longitudinal (m)
+> DARS (ours)
+> Off-road, 155 NC or TTC, 135
+> Other Replay DARS −20 −10 010
+> Gain per log (points)
+> NC DAC TTC −0.5 0.0 0.5 1.0
+> Change (points)
+> Other Replay DARS
+> Fig. 6. Replay labels trade drivable-area failures for collisions, and reactive labels do not. GTRS-Dense on all 12,146 navtest scenes, with both switchers trained on scorer-unseen logs. Left, executed trajectories of 300 sampled scenes and the first failure point of every failing scene, with counts in the legends. Right, the mean EPDMS gain of each log and the mean change of NC, DAC and TTC with 95% log-bootstrap intervals, relative to the released pick. Other denotes the released Hydra-MDP pick. Official scorer, reactive agents.
+
+Every released pick and challenger of every training scene is scored with the official scorer and reactive agents, which gives 61,612 and 60,994 training pairs for the two scorers. V. E XPERIMENTS 
+
+Section V-B tests whether DARS improves scorers within the margin, Section V-C compares it with alternatives and variants, Section V-D examines its training labels, and Sec-tions V-E and V-F report the source of its gain and its cost. 
+
+A. Protocol 
+
+On navtest, all DARS results are cross-validated over logs. The 136 logs are divided into five disjoint folds, and each scene is evaluated by a switcher whose ridge and thresholds were fitted without its log. The acceptance criterion was specified before the final run. Both scorers must gain at least 0.30 points with a two-sided 95% log-bootstrap interval above zero. For both scorers and all five safety terms, ten items in total, the one-sided 99.5% lower bound of the mean change must be at least −0.50 points, which is a Bonferroni correction for a joint 95% statement. Otherwise, the switch is either too weak to matter or not safe enough to deploy. Every baseline and variant uses the same vocabulary, frozen scorers, folds and evaluator as DARS and changes only the selection, except the reference configurations, which run their official inference. All intervals are obtained by resampling whole logs. To keep navhard unseen, the switcher is trained and cal-ibrated only on the 3,240 scenes of the 60 navtest logs that navhard does not contain. It is then applied once to the official two-stage evaluation with EC. 
+
+B. Main Results 
+
+DARS raises the score of every released scorer and keeps every safety term inside the margin. As Table III shows, it gains 1.10 points for GTRS-Dense and 1.13 points for Hydra-MDP, and both scorers pass the criterion. The gain consists mainly of avoided drivable-area failures, 91 and 117 fewer among the 12,146 scenes, and of progress. NC does not change for either scorer, and the worst of the ten safety bounds is 
+
+−0.35 points, for TTC of Hydra-MDP. DARS attaches to a third released scorer without any change to the method. In this experiment, added after the two-scorer evaluation, DARS raises the EPDMS of the two-stage scorer DriveSuprim from 90.90 to 91.62 and passes the criterion, as the last column of Table III shows. It pulls back the aggressive choices of this scorer. It lowers progress by 2.49 points and raises NC, DAC and TTC by 0.75, 0.86 and 1.00 points, so the points lost on these three terms fall by 28%, 41% and 35%. On ZTRS [49], a conservative scorer trained without imitation, no threshold setting gains inside the training folds, so DARS never switches and the planner runs as released. The gain holds across fold partitions and transfers to unseen cities, where the safety bounds can leave the margin. With four further random log partitions, the gain ranges from 1.00 to 1.14 points for GTRS-Dense and from 0.94 to 1.15 points for Hydra-MDP, and the worst safety bound stays between 
+
+−0.23 and −0.39 points. With one of the four cities held out and DARS trained and calibrated on the other three, the gain stays positive in all eight combinations of city and scorer. Its 95% interval excludes zero in all four cities for Hydra-MDP and in Singapore for GTRS-Dense. NC, however, falls in six of them, by up to 0.55 points, and the lowest safety bound reaches −1.15 points in held-out cities of 13 to 51 logs. On navhard, a single application neither gains nor loses measurably. DARS switches in 65% and 50% of the navhard scenes and changes the combined two-stage EPDMS from 47.46 to 47.34 for GTRS-Dense and from 45.35 to 45.65 for Hydra-MDP, with paired log-bootstrap intervals of 
+
+[−2.52 , 2.25] and [−1.78 , 2.25] . NC and DAC improve in both stages for both scorers, whereas EP falls by up to 1.2 points. The two-frame extended comfort falls by 4.7 to 11.1 points, because this term is absent from the single-frame training targets and DARS decides each frame independently. PREPRINT SUBMITTED TO IEEE TRANSACTIONS ON INTELLIGENT TRANSPORTATION SYSTEMS 8Released pick DARS choice           
+
+> (a) Traffic island Released pick DARS choice (b) Left turn Released pick DARS choice (c) Far turn Released pick DARS choice
+> (d) Lead vehicle Released pick Rejected (e) Crossing vehicle Replay-trained DARS choice (f) Replay labels Fig. 7. DARS corrects failing picks and rejects a risky challenger. Six navtest scenes in the front camera and from above, with the ego vehicle heading up and dashed circles marking the failure. (a)–(d) The released pick of Hydra-MDP in (a) and (b) and of DriveSuprim in (c) and (d) leaves the drivable area or reaches the lead vehicle and scores 0, and the DARS switch scores 93, 97, 100 and 100. (e) The challenger with the highest predicted gain scores 0 against the crossing vehicle and is rejected. (f) The challenger of the replay-trained switcher scores 100 against replayed traffic and 0 once the lead vehicle reacts, and the DARS switch scores 100. Official EPDMS, reactive agents.
+
+C. Baselines and Ablations 
+
+No fixed rule that leaves the scorers frozen comes close to DARS. Table IV lists these rules together with reference configurations, switchers trained under other conditions and variants of DARS. Always taking the other scorer’s pick changes the score by −0.17 and +0 .17 points, with intervals that include zero, and the best fixed rule, C5, gains at most half of the DARS gain. A calibrated gate that switches to the other scorer’s pick whenever the scorers disagree gains 0.02 and 0.18 points, so disagreement alone is no usable signal. The strongest training-free alternative is the mean-logit ensemble, which averages every head of the two scorers before the released formula. It gains 0.32 and 0.47 points with the released weights, and 0.65 and 0.80 points with the imitation weight lowered to 0.01, a value chosen on part of navtest. The ensemble gains mainly progress and loses NC, whereas DARS gains mainly drivable-area compliance. Isotonic recalibration of the rule heads [37] loses 0.95 and 1.44 points, because maps fitted on the few labeled top-ranked candidates raise low-ranked candidates that leave the drivable area. Abstention improves gain and safety together. Switching in every scene to the best predicted challenger gains 1.04 and 0.93 points with worst bounds of −0.45 and −0.44 , close to the margin, whereas DARS gains 1.10 and 1.13 points with 
+
+−0.27 and −0.35 . Fig. 4 traces this trade. When the threshold 
+
+τ is raised with the other thresholds fixed, the switch rate of GTRS-Dense falls from 80% to 28%, while the gain stays between 0.82 and 1.15 points and the worst bound between 
+
+−0.19 and −0.29 . An uncalibrated switch on the predicted gain alone gains as much or more, but it crosses the margin once it switches in more than about 69% and 51% of scenes. The reactive oracle over the same challengers reaches 4.97 and 5.34 points, so DARS recovers 22% and 21% of the headroom of its challenger set. The safety penalty already acts on single challengers, as Fig. 5 shows. Among the top 30% of challengers, ranking by the switching score instead of the predicted gain lowers the share that loses a safety term from 1.49% to 1.04% for GTRS-Dense and from 1.61% to 1.10% for Hydra-MDP. Their realized gain drops only from 1.99 to 1.87 and from 2.51 to 2.17 points. The safety prediction is indispensable, and the other com-ponents each add gain. A switcher that predicts only the gain finds no admissible threshold in any fold and never switches. A target-only variant uses only C2, C4 and C6 and the features of the target scorer. It gains 0.72 and 0.74 points within the margin, so the second scorer adds 0.38 and 0.39 points. Only its challengers and features together reach the full gain. Without the candidate embeddings, the gain falls to 0.35 and 0.53 points, since the head outputs alone cannot tell which challengers are safe. A network with one hidden layer in place of the ridge gains no more than the ridge. Two reference configurations score above DARS, and both trade safety for progress. Scoring the native 16384-trajectory vocabulary of Hydra-MDP gains 2.32 points, but NC and TTC fall by 1.05 and 1.16 points, with lower bounds of −1.57 and 
+
+−1.67 . DriveSuprim, which re-scores the 256 best candidates with a retrained refinement decoder [7], scores 1.34 and 1.49 points above the two released picks, but the lower bounds of its NC and TTC changes are −2.29 and −2.52 . The EPDMS rewards this trade, because faster driving raises the score of every safe scene, whereas a collision costs only its own scene. The criterion therefore bounds every safety term separately. Among the reference configurations and training-free rules that keep every safety bound inside the margin, none reaches the EPDMS of DARS for either scorer. 
+
+D. Training Labels 
+
+The labels decide whether the switch stays safe. The con-dition rows of Table IV cross the two choices of training data described in Section IV-D. With replay labels, the switcher fails the criterion whether or not the scorers have seen the training logs, with worst bounds of −1.30 and −1.41 on PREPRINT SUBMITTED TO IEEE TRANSACTIONS ON INTELLIGENT TRANSPORTATION SYSTEMS 9Released pick DARS choice  
+
+> (a) Braking vehicle ahead Released pick DARS choice
+> (b) Road edge Fig. 8. DARS fails where its predictor sees little risk. Front camera at the first pose and top view at the moment of failure, which the dashed circle marks. Both released picks score 100. (a) For GTRS-Dense, the switch scores 100 against replayed traffic but reaches the vehicle ahead at 3.7 s, after this vehicle brakes in the reactive run. (b) For Hydra-MDP, the switch is the released pick of GTRS-Dense, and its front right corner leaves the drivable area at 4.0 s, the last planned pose. Official EPDMS, reactive agents.
+
+scorer-seen and −0.73 and −0.74 on scorer-unseen logs. With reactive labels, it meets the criterion on both, and on scorer-seen navtrain scenes, fitted and calibrated entirely outside navtest, it still gains 0.74 and 0.92 points. Replay labels mislead because they ignore how other agents react. As Fig. 6 shows for GTRS-Dense, the replay-trained switcher gains almost as much as DARS and removes as many drivable-area failures. It adds collision and TTC failures, however, so its NC and TTC fall by 0.39 and 0.48 points, whereas those of DARS change by less than 0.05 points. For both scorers, its challengers pass NC against replayed traffic but fail it against reactive traffic in 107 and 88 switched scenes, against 61 and 49 for the released pick. 
+
+E. Where the Gain Comes From 
+
+DARS mainly corrects drivable-area failures. Among the switched scenes, it rescues 122 and 143 scenes in which the released pick leaves the drivable area, against 31 and 26 in which it introduces such a failure. For NC the counts nearly balance, at 37 against 33 and 28 against 28, and for TTC they tilt toward new failures, at 34 against 39 and 24 against 41. DARS rescues far more scenes than it breaks. It turns 168 and 172 zero-score released picks into nonzero scores, against 63 and 55 scenes in which it introduces a zero, and for DriveSuprim the counts are 266 against 72. Among the scenes in which the released pick already scores 100, DARS lowers the score in 6.4% and 4.5% of them for GTRS-Dense and Hydra-MDP, and in 13.3% for DriveSuprim, whose aggressive picks it pulls back. Fig. 7 shows six scenes in which DARS corrects a failing pick or, in Fig. 7(e), rejects a challenger whose predicted safety loss outweighs its predicted gain. The gain is broad but not uniform. Over the 136 logs, 23% for GTRS-Dense and 24% for Hydra-MDP have a negative mean gain. The largest gains, up to 3.4 and 3.6 points, occur in turns at moderate to high speed, whereas straight driving gains 0.3 to 1.1 points. DARS gains 0.80 and 0.57 points even in the 1,980 scenes where both released picks coincide. DARS breaks a scene when its predictor sees little risk in the switch. Over the 93 and 86 switches that lose a safety term, the median summed degradation score is 0.03 and 0.04, below every cap in Table II. In the scene of Fig. 8(a), the challenger is safe against replayed traffic and collides only because the vehicle ahead brakes in the reactive run, a reaction that the current sensor input cannot reveal. In Fig. 8(b), the challenger is the released pick of the other scorer, which the predictor also rates as the safer choice. In both scenes the released pick already scores 100, so the switch can only lose, whereas the predicted gain is 9.2 and 12.9 points. 
+
+F. Computational Cost 
+
+The cost of DARS is the second forward pass. With batch size one on an RTX 4070, over 500 navtest scenes without image loading, one scorer takes 40.9 ms per scene on average, 46.8 ms at the 95th percentile and 65.4 ms at most to score the 8192 candidates, and DARS takes 86.5, 100.2 and 146.8 ms in total. The remaining steps, from packing the 256 best candidates to the decision, add 5.0 ms on average and 11.0 ms at the 99th percentile. Peak GPU memory with both scorers is 0.96 GB, and the target-only variant avoids the second pass. VI. C ONCLUSION 
+
+This paper proposed DARS, which corrects the final choice of a frozen trajectory scorer, so that a validated planner can be improved from new logs without retraining its scorer. 
+
+Advantages. (1) The audit locates the loss of released scorers at selection, not at generation, and traces it to causes a correc-tion can address. Of the 10.5 points that the GTRS-Dense and Hydra-MDP picks lose to the best candidate in their pool on navtest, 6.5 come from rule-head error and 3.6 from tie reso-lution, and the two scorers lose them on different scenes. (2) DARS recovers part of this loss with every safety term inside the margin. It gains 1.10 and 1.13 points for the two scorers, against 0.32 and 0.47 points for their mean-logit ensemble. (3) DARS attaches to a released planner without changing its weights. It reads the head outputs and candidate embeddings of the scorers, abstention reproduces the released choice, and training needs reactive scores for at most seven candidates per scene. Applied unchanged to the two-stage DriveSuprim, it adds 0.72 points and reduces its collision and time-to-collision losses by 28% and 35%. (4) The protocol makes the switch safe to learn. With reactive labels and calibrated thresholds, the worst safety bound is −0.27 and −0.35 points, whereas replay labels give −0.73 and −0.74 points, outside the margin. 
+
+Critical discussion. (5) The gain costs a second forward pass, which raises the mean inference time from 40.9 to PREPRINT SUBMITTED TO IEEE TRANSACTIONS ON INTELLIGENT TRANSPORTATION SYSTEMS 10 
+
+86.5 ms. The target-only variant avoids this pass and still gains 0.72 and 0.74 points within the margin. (6) The safety evidence holds for log-disjoint folds of navtest, which also served for development, under the official metric with reactive agents, and DARS has no formal guarantee. With a city held out, the gain stays positive in all eight combinations, but NC falls in six of them, and on navhard the change is not significant. (7) The three scorers come from one line of work and are evaluated on a common 8192-trajectory vocabulary, not in their offi-cial configurations. DARS decides each frame independently, which lowers EC on navhard by 4.7 to 11.1 points. 
+
+Outlook. (8) Recalibrate DARS for a new city, test it with a less related second scorer and other reactive agents, and add a temporal-consistency term for multi-frame execution. ACKNOWLEDGMENT 
+
+The authors used an AI-based tool to polish the language, reviewed all content and take full responsibility for it. REFERENCES [1] L. Chen, P. H. Wu, K. Chitta, B. Jaeger, A. Geiger, and H. Y. Li, “End-to-End autonomous driving: Challenges and frontiers,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 46, no. 12, pp. 10 164–10 183, 2024. [2] X. Wang, B. Zhang, X. Zhao, C. Xu, J. Jiang, and C. Wei, “End-to-End autonomous driving: An analytical survey through the structure– capability framework,” IEEE Transactions on Intelligent Transportation Systems , 2026, to be published. [3] Y. H. Hu, J. Z. Yang, L. Chen, K. Y. Li, C. H. Sima, X. Z. Zhu, S. Q. Chai, S. Y. Du, T. W. Lin, W. H. Wang, L. W. Lu, X. S. Jia, Q. Liu, J. F. Dai, Y. Qiao, and H. Y. Li, “Planning-oriented autonomous driving,” in Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2023, pp. 17 853–17 862. [4] Y. Xiao, F. Codevilla, A. Gurram, O. Urfalioglu, and A. M. L´ opez, “Multimodal End-to-End autonomous driving,” IEEE Transactions on Intelligent Transportation Systems , vol. 23, no. 1, pp. 537–547, 2022. [5] Z. Li, K. Li, S. Wang, S. Lan, Z. Yu, Y. Ji, others, and J. M. Alvarez, “Hydra-MDP: End-to-end multimodal planning with multi-target hydra-distillation,” arXiv preprint arXiv:2406.06978 , 2024. [6] Z. Li, W. Yao, Z. Wang, X. Sun, J. Chen, N. Chang, others, and J. M. Alvarez, “Generalized trajectory scoring for end-to-end multimodal planning,” arXiv preprint arXiv:2506.06664 , 2025. [7] W. Yao, Z. Li, S. Lan, Z. Wang, X. Sun, J. M. Alvarez, and Z. Wu, “DriveSuprim: Towards precise trajectory selection for end-to-end plan-ning,” in Proc. AAAI Conference on Artificial Intelligence , vol. 40, no. 14, 2026, pp. 11 910–11 918. [8] W. C. Sun, X. W. Lin, K. Y. Chen, Z. X. Pei, X. Li, Y. N. Shi, and S. F. Zheng, “SparseDriveV2: scoring is all you need for End-to-End autonomous driving,” in Proc. European Conference on Computer Vision (ECCV) , vol. 17049, 2026, pp. 446–463. [9] J. L. Wang, Z. H. Hua, Q. Chen, X. Y. Liu, W. Zhang, D. H. Qian, P. F. Li, J. Y. Han, W. C. Ding, X. Q. Ye, Y. F. Pan, and Q. C. Zhang, “Hammer: Hierarchical attention generation meets Mixture-of-Experts evaluation for End-to-End autonomous driving,” IEEE Robotics and Automation Letters , vol. 11, no. 8, pp. 10 042–10 049, 2026. [10] D. Dauner, M. Hallgarten, T. Li, X. Weng, Z. Huang, Z. Yang, others, and K. Chitta, “NAVSIM: Data-driven non-reactive autonomous vehicle simulation and benchmarking,” in Advances in Neural Information Processing Systems (NeurIPS) , vol. 37, 2024, pp. 28 706–28 719. [11] W. Cao, M. Hallgarten, T. Y. Li, D. Dauner, X. J. Gu, C. J. Wang, Y. Miron, M. Aiello, H. Y. Li, I. Gilitschenski, B. Ivanovic, M. Pavone, A. Geiger, and K. Chitta, “Pseudo-Simulation for autonomous driving,” in Proc. Conference on Robot Learning (CoRL) , vol. 305, 2025, pp. 4709–4722. [12] N. Karnchanachari, D. Geromichalos, K. S. Tan, N. Li, C. Eriksen, S. Yaghoubi, N. Mehdipour, G. Bernasconi, W. K. Fong, Y. L. Guo, and H. Caesar, “Towards learning-based planning: The nuPlan benchmark for real-world autonomous driving,” in Proc. IEEE International Conference on Robotics and Automation (ICRA) , 2024, pp. 629–636. [13] Y. F. Gao, Q. C. Zhang, D. Q. Liu, Z. P. Xia, G. Li, K. Ma, G. Chen, H. J. Ye, L. Chen, D. W. Ding, and D. B. Zhao, “PerlAD: towards enhanced Closed-Loop End-to-End autonomous driving with Pseudo-Simulation-Based reinforcement learning,” IEEE Robotics and Automation Letters ,vol. 11, no. 5, pp. 5821–5828, 2026. [14] H. Y. Kang, J. G. Lu, Z. J. Ma, Q. H. Zhang, Z. Zhu, and Y. F. Wang, “Closed-Loop adaptive reinforcement learning Fine-Tune for Diffusion-Based End-to-End trajectory planning,” IEEE Transactions on Vehicular Technology , vol. 75, no. 10, pp. 22 520–22 534, 2026. [15] D. Li, Q. C. Zhang, D. F. Yang, Z. Wang, F. Ren, and D. B. Zhao, “IP3: integrated Path-Guided prediction and planning for safe autonomous driving,” IEEE Transactions on Vehicular Technology , vol. 74, no. 11, pp. 16 729–16 742, 2025. [16] L. H. Yin, R. K. Ju, G. D. Guo, and E. K. Cheng, “DiffRefiner: coarse to fine trajectory planning via diffusion refinement with semantic inter-action for end to end autonomous driving,” in Proc. AAAI Conference on Artificial Intelligence , 2026, pp. 12 009–12 017. [17] C. Sima, K. Chitta, Z. Yu, S. Lan, P. Luo, A. Geiger, H. Li, and J. M. Alvarez, “Centaur: Robust end-to-end autonomous driving with test-time training,” arXiv preprint arXiv:2503.11650 , 2025. [18] H. Liu, T. Li, H. Yang, L. Chen, C. Wang, K. Guo, H. Tian, H. Li, H. Li, and C. Lv, “Reinforced refinement with self-aware expansion for end-to-end autonomous driving,” IEEE Transactions on Pattern Analysis and Machine Intelligence , vol. 48, no. 5, pp. 5774–5792, 2026. [19] S. Ang, Y. Yang, C. Chen, and Y. Wang, “CLOVER: Closed-loop value estimation and ranking for end-to-end autonomous driving planning,” 
+
+arXiv preprint arXiv:2605.15120 , 2026. [20] J. Pei, M. Lu, S. Ang, Y. Zhao, Z. Hu, M. Xu, others, and Y. Wang, “World4Scorer: Outcome-grounded world modeling for autonomous driving,” arXiv preprint arXiv:2609.36438 , 2026. [21] Y. X. Fan, Y. L. Li, and S. J. Wang, “Consequence learning for trajec-tory planning in autonomous driving,” IEEE Robotics and Automation Letters , vol. 11, no. 11, pp. 12 368–12 375, 2026. [22] Y. Zhao, H. Duan, M. Yin, H. Zhang, F. Yang, H. Wang, and X. Liang, “RiSE-Drive: Risk-sensitive long-horizon candidate evaluation for end-to-end autonomous driving,” in Proc. 34th ACM Int. Conf. Multimedia (MM) , Rio de Janeiro, Brazil, 2026, pp. 15 482–15 491. [23] J. Kim, J. Oh, S. Yu, H. Shin, D. Kwak, and J. W. Choi, “SafeDrive: Fine-grained safety reasoning for end-to-end driving in a sparse world,” in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR) , 2026, pp. 24 854–24 864. [24] Z. W. Zhang, R. C. Yang, K. Wu, Z. J. Xu, J. C. Liu, L. S. Mu, Z. X. Gan, and W. C. Ding, “Drive in corridors: Enhancing the safety of End-to-End autonomous driving via corridor learning and planning,” IEEE Robotics and Automation Letters , vol. 10, no. 7, pp. 6728–6735, 2025. [25] X. H. Hou, M. G. Gan, W. Wu, Y. Ji, S. Y. Zhao, and J. Chen, “Interactive motion planning using Genetic-Enhanced reinforcement learning with backup strategy,” IEEE Transactions on Vehicular Technology , vol. 75, no. 4, pp. 5505–5515, 2026. [26] D. C. Li, Z. J. Huang, Q. Hao, D. Z. Zhao, W. P. Cao, A. Tolba, and J. J. P. C. Rodrigues, “Safe tactical Decision-Making for autonomous vehicles considering uncertainties in deep Learning-Based visual per-ception,” IEEE Transactions on Vehicular Technology , vol. 75, no. 3, pp. 3578–3594, 2026. [27] W. T. Zhou, Z. Cao, N. S. Deng, K. Jiang, and D. Yang, “Identify, estimate and bound the uncertainty of reinforcement learning for au-tonomous driving,” IEEE Transactions on Intelligent Transportation Systems , vol. 24, no. 8, pp. 7932–7942, 2023. [28] B. Sun, B. Zhang, J. Lu, X. Feng, J. Shang, R. Cao, M. Zheng, C. Wang, S. Yang, Y. Cao, and Z. Song, “FocalAD: Local motion planning for End-to-End autonomous driving,” Automotive Innovation , 2026, early access. [29] X. K. Zhai, J. K. Liu, Z. S. Yin, R. Z. Hu, L. Z. Nie, Z. G. Lin, F. Y. Zhao, Y. X. Wang, and L. F. Jiang, “SDT-Planner: leveraging the soft decision tree for interpretable motion planning in autonomous driving,” 
+
+IEEE Transactions on Vehicular Technology , vol. 75, no. 10, pp. 22 490– 22 503, 2026. [30] B. Lakshminarayanan, A. Pritzel, and C. Blundell, “Simple and scalable predictive uncertainty estimation using deep ensembles,” in Advances in Neural Information Processing Systems (NeurIPS) , vol. 30, 2017. [31] M. A. Ganaie, M. H. Hu, A. K. Malik, M. Tanveer, and P. N. Sugan-than, “Ensemble deep learning: A review,” Engineering Applications of Artificial Intelligence , vol. 115, 2022. [32] F. Wintel, S. H. Hoeg, G. Kiss, and F. Lindseth, “Using ensemble diffusion to estimate uncertainty for End-to-End autonomous driving,” in Proc. Northern Lights Deep Learning Conference (NLDL) , vol. 307, 2026, pp. 469–486. PREPRINT SUBMITTED TO IEEE TRANSACTIONS ON INTELLIGENT TRANSPORTATION SYSTEMS 11 
+
+[33] S. R. Kothuri and K. Thaoroijam, “A robust deep ensemble architecture for Safety-Critical Decision-Making in autonomous systems,” Transac-tions on Emerging Telecommunications Technologies , vol. 37, no. 2, 2026. [34] D. H. Wolpert, “Stacked generalization,” Neural Networks , vol. 5, no. 2, pp. 241–259, 1992. [35] K. M. Ting and I. H. Witten, “Issues in stacked generalization,” Journal of Artificial Intelligence Research , vol. 10, pp. 271–289, 1999. [36] A. I. Naimi and L. B. Balzer, “Stacked generalization: an introduction to super learning,” European Journal of Epidemiology , vol. 33, no. 5, pp. 459–464, 2018. [37] B. Zadrozny and C. Elkan, “Transforming classifier scores into accurate multiclass probability estimates,” in Proc. ACM SIGKDD International Conference on Knowledge Discovery and Data Mining , 2002, pp. 694– 699. [38] R. Laroche, P. Trichelair, and R. T. des Combes, “Safe policy improve-ment with baseline bootstrapping,” in Proc. International Conference on Machine Learning (ICML) , vol. 97, 2019. [39] P. Wienh¨ oft, M. Suilen, T. D. Simao, C. Dubslaff, C. Baier, and N. Jansen, “More for less: Safe policy improvement with stronger performance guarantees,” in Proc. International Joint Conference on Artificial Intelligence (IJCAI) , 2023, pp. 4406–4415. [40] Y. Geifman and R. El-Yaniv, “Selective classification for deep neural networks,” in Advances in Neural Information Processing Systems (NeurIPS) , vol. 30, 2017. [41] V. Franc, D. Prusa, and V. Voracek, “Optimal strategies for reject option classifiers,” Journal of Machine Learning Research , vol. 24, 2023. [42] M. M. Hasan, M. Abdar, A. Khosravi, U. Aickelin, P. Lio, I. Hossain, A. Rahman, and S. Nahavandi, “Survey on leveraging uncertainty estimation toward trustworthy deep neural networks: The case of reject option and Post-Training processing,” ACM Computing Surveys , vol. 57, no. 9, 2025. [43] A. Varsh, A. Anand, and A. M. Joshi, “Not all errors are equal: Improving Worst-Group accuracy with Disagreement-Based selective prediction a Post-Hoc abstention mechanism for reliable prediction under biased training data,” in Proc. Intelligent Systems Conference (IntelliSys) , vol. 2146, 2027, pp. 22–38. [44] A. Aich, A. Kulkarni, and E. Ohn-Bar, “Scalable offline metrics for autonomous driving,” in Proc. IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS) , 2025, pp. 13 682–13 689. [45] Z. Q. Li, Z. D. Yu, S. Y. Lane, J. H. Li, J. Kautz, T. Lu, and J. M. Alvarez, “Is ego status all you need for Open-Loop End-to-End autonomous driving?” in Proc. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , 2024, pp. 14 864–14 873. [46] J. Guo, J. Yang, J. Ye, Y. Sun, S. Xin, K. Zhang, and H. Yang, “When an evaluation rule writes training labels: Measuring human-reference forgiveness in NAVSIM,” arXiv preprint arXiv:2609.33189 , 2026. [47] Z. Wei, M. Yu, Z. Lai, M. Pang, and W. Li, “When shared rollouts fail in defensive driving evaluation: A NAVSIM score basis audit,” arXiv preprint arXiv:2608.04896 , 2026. [48] M. Treiber, A. Hennecke, and D. Helbing, “Congested traffic states in empirical observations and microscopic simulations,” Physical Review E, vol. 62, no. 2, pp. 1805–1824, 2000. [49] Z. Li, W. Yao, Z. Wang, X. Sun, J. Chen, N. Chang, M. Shen, J. Song, Z. Wu, S. Lan, and J. M. Alvarez, “ZTRS: Zero-imitation end-to-end autonomous driving with trajectory scoring,” arXiv preprint arXiv:2510.24108 , 2025. 
+
+Xinyu Wang (Student Member, IEEE) received the B.S. and M.S. degrees in vehicle engineering from Hefei University of Technology, Hefei, China, where she is currently pursuing the Ph.D. degree. From 2025 to 2026, she is a Visiting Ph.D. Student with the James Watt School of Engineering, University of Glasgow, Glasgow, U.K. Her research interests include end-to-end autonomous driving, analytical frameworks for intelligent transportation systems, and vision-language models for driving. 
+
+Bingli Zhang received the B.S., M.S., and Ph.D. degrees from Hefei University of Technology, Hefei, China. From 2007 to 2008, he was a Visiting Scholar with the University of Michigan, Ann Arbor, MI, USA. He is currently a Professor and the Head of the Department of Vehicle Engineering, Hefei University of Technology, and the Director of the Anhui Provincial Intelligent Automotive Engineer-ing Research Center. His research interests include intelligent connected vehicle technology, chassis dy-namics and control, and autonomous driving. 
+
+Can Xu received the Ph.D. degree in vehicle en-gineering from Nanjing University of Aeronautics and Astronautics, Nanjing, China, in 2022. He is currently a Lecturer with the School of Automo-tive and Transportation Engineering, Hefei Uni-versity of Technology, Hefei, China. His research interests include decision-making and control of intelligent vehicles. 
+
+Xiaomin Zhao (Member, IEEE) received the Ph.D. degree in vehicle engineering from Hefei University of Technology, Hefei, China, in 2017. From 2013 to 2015, she was a Visiting Ph.D. Student with the Georgia Institute of Technology, Atlanta, GA, USA. She is currently an Associate Professor and the Head of the Intelligent Vehicle Engineering Department, Hefei University of Technology. Her research in-terests include chassis dynamics and control, au-tonomous driving, and multi-vehicle coordination. 
+
+Yafei Wang (Member, IEEE) received the B.S. degree from Jilin University, Changchun, China, in 2005, the M.S. degree from Shanghai Jiao Tong University, Shanghai, China, in 2008, and the Ph.D. degree from The University of Tokyo, Tokyo, Japan, in 2013. He is currently a Profes-sor with the School of Mechanical Engineering, Shanghai Jiao Tong University. His research interests include state estimation and control for connected and automated vehicles. 
+
+Chongfeng Wei (Senior Member, IEEE) received the Ph.D. degree in mechanical engineering from the University of Birmingham, Birmingham, U.K., in 2015. He is currently a Senior Lecturer (Associate Professor) with the University of Glasgow, Glasgow, U.K. His research interests include system dynamics and control, intelligent vehicles, and robotics. He serves as an Associate Editor of IEEE T-ITS, IEEE T-IV, IEEE T-VT, and Frontiers in Robotics and AI.

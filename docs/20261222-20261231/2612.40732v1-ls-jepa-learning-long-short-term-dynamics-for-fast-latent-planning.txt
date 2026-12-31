@@ -1,0 +1,992 @@
+Title: LS-JEPA: Learning Long Short-Term Dynamics for Fast Latent Planning
+
+URL Source: https://arxiv.org/pdf/2612.40732v1
+
+Published Time: Fri, 25 Dec 2026 02:53:29 GMT
+
+Number of Pages: 27
+
+Markdown Content:
+Preprint 
+
+# LS-JEPA: L EARNING LONG SHORT -T ERM DYNAMICS FOR FAST LATENT PLANNING 
+
+Sihai Liu Jiangliu Wang Shenzhen Technology University, Shenzhen, China 
+
+sihailiu379@outlook.com wangjiangliu@sztu.edu.cn 
+
+ABSTRACT 
+
+Joint-Embedding Predictive Architecture (JEPA) offers a promising route to model-based control by predicting future latent dynamics. Current approaches mainly adopt one-step prediction objectives, which fail to capture the long-term latent transitions for action recovery. In this work, we introduce LS-JEPA, an end-to-end latent world model that jointly learns forward and inverse dynam-ics across Long Short-term temporal scales. Specifically, LS-JEPA combines one-step prediction with fixed-horizon autoregressive rollout, while an endpoint-conditioned action decoder reconstructs both individual actions and multi-step action sequences from latent displacements. These complementary objectives encourage predictive, action-relevant representations and directly connect latent transitions to control. Furthermore, the learned one-step and multi-step inverse mappings can be naturally used for fast latent planning during the inference time. We propose a Test-Time Replanning (TTR) strategy in which a goal-directed ac-tion sequence is decoded and then a one-step correction from a fresh observation is applied to refine the action. Extensive experiments are conducted to validate our proposed approach. The results show that LS-JEPA achieves the state-of-the-art results with 96.00%, 100.00%, 99.67%, and 100.00% on Push-T, OGBench-Cube, Reacher, and Two-Room, respectively, yielding a macro-average of 98.92% with only 11 ms of planning time per decision. These results suggest that jointly learning Long Short-Term forward and inverse dynamics with our proposed TTR strategy enjoys both the accuracy and efficiency for latent planning. Project is available at https://github.com/danmo497/LS-JEPA .
+
+1 INTRODUCTION 
+
+World models provide a framework for planning and control by learning how an environment evolves under actions. Early approaches coupled latent dynamics with observation reconstruction (Ha & Schmidhuber, 2018; Hafner et al., 2019; 2020), whereas more recent methods increasingly model dynamics directly in representation space, thereby avoiding the need to reproduce task-irrelevant visual detail (Hansen et al., 2024; Zhou et al., 2025). World models of Joint-Embedding Predic-tive Architecture (JEPA) (LeCun, 2022) style extend this principle by learning predictive repre-sentations without reconstructing observations: an encoder maps observations to latent states, and an action-conditioned predictor models their evolution by predicting future representations rather than future pixels. This shifts the objective from reproducing appearance towards capturing the aspects of the environment that are most relevant to dynamics and control. Within this paradigm, DINO-WM (Zhou et al., 2025) models dynamics over pretrained visual features, LeWorldModel (LeWM) (Maes et al., 2026) enables stable end-to-end learning of representations and latent dy-namics, and Delta-JEPA (Zhang et al., 2026b) introduces inverse-dynamics supervision to retain action-relevant information in latent transitions. Yet three limitations remain. First, learning control-relevant representations from dynamics alone is challenging to optimize. Since the learned latent space is ultimately used for planning, it is desir-able to shape the representation through action-conditioned transitions rather than through generic statistical regularizers that are not explicitly tied to controllable dynamics. However, local dynamics supervision alone leaves substantial freedom in how the latent space is organized. Second, plan-ning requires repeated prediction beyond local transitions, allowing small errors to accumulate and 1arXiv:2612.40732v1 [cs.LG] 24 Dec 2026 Preprint distort imagined futures. Third, forward prediction need not expose the inverse mapping from tran-sitions to actions. Action selection is then left to test-time optimization, where planners such as the cross-entropy method (CEM) repeatedly sample and evaluate candidate sequences. N = 0 N = 32 N = 384 N = 9,000     
+
+> LS-JEPA TTR INTACT-GD Direct LS-JEPA Single-Pass LS-JEPA Decoder-Guided CEM INTACT-GD Guarded Fast-LeWM + SC Qantara DINO-WM INTACT-GD Pure CEM PLDM LeWM
+> 10 010 110 210 310 4
+> 70 75 80 85 90 95 100
+> Number of searched action sequences Macro success rate (%)
+
+Figure 1. Comparison of performance and the number of searched sequences between LS-JEPA and other methods. Macro-average success is plotted against worst-task success across the four benchmark environments. Numbers in brackets denote the deployment search budget, measured as the number of sampled action sequences. The upper-right region therefore corresponds to meth-ods with high average and worst-task success on the evaluated tasks. LS-JEPA variants expose the effect of different deployment strategies, with TTR attaining the strongest overall trade-off while using zero candidate-sequence sampling. 
+
+To tackle these problems, we introduce LS-JEPA, an end-to-end latent world model designed to learn forward and inverse dynamics across Long and Short-Term temporal scales. LS-JEPA constrains forward dynamics through both one-step prediction and fixed-horizon autoregressive rollout, requiring the same predictor to remain consistent under re-cursive application. In parallel, a long short-term action decoder (LSAD) recovers both one-step and multi-step action sequences from latent endpoint transitions. Forward and inverse supervision there-fore act on complementary aspects of the same latent dynamics: the former promotes temporally consistent prediction, whereas the latter encourages transitions to retain action information associated with state change. The resulting representation is intended not only to predict future latent states, but also to make the actions underlying those transi-tions directly recoverable. This joint formulation changes the role of the world model at test time. Rather than relying on in-creasingly expensive search to compensate for im-perfect latent dynamics, LS-JEPA shifts more of the computational burden into representation learn-ing itself. Across Two-Room, Push-T, Reacher and OGBench-Cube, LS-JEPA exhibits markedly smaller raw model-space rollout drift and slower one-step-normalized relative error accumulation than LeWM, while supporting accurate control with markedly reduced search. Combined with lightweight Test-Time Replanning (TTR), it achieves a 98.92% macro-average success rate with zero candidate-sequence sampling and only 11 ms of planning time per decision in the no-rendering setting. Under the matched 25-step goal-offset protocol, these results demonstrate effective control without candidate-sequence sampling as shown in Fig. 1. The rollout diagnostics show smaller na-tive latent drift and slower one-step-normalized relative error growth, not representation-independent gains in physical prediction accuracy. Our contributions are threefold: (1) We propose LS-JEPA, which jointly learns long- and short-term forward prediction and inverse action recovery for better latent representation learning and planning. (2) We propose a strategy of TTR, combining goal-directed sequence decoding with one observation-based correction, which improves the efficiency of inference by avoiding candidate-sequence sampling. (3) We achieve state-of-the-art performances on four environments with accu-racy of 96.00%, 100.00%, 99.67%, and 100.00% on Push-T, OGBench-Cube, Reacher, and Two-Room, and a 98.92% macro success at 11 ms per decision with TTR. 
+
+2 RELATED WORK 
+
+2.1 WORLD MODELS 
+
+World Models (Ha & Schmidhuber, 2018), PlaNet (Hafner et al., 2019), and Dreamer (Hafner et al., 2020) learn latent dynamics with an observation model; DreamerV3 (Hafner et al., 2023) and Day-Dreamer (Wu et al., 2022) extend this approach across control tasks. TD-MPC (Hansen et al., 2022) and TD-MPC2 (Hansen et al., 2024) remove observation reconstruction but retain reward and value supervision. Among reconstruction-free approaches, DINO-WM (Zhou et al., 2025) predicts frozen visual features, while PLDM (Sobal et al., 2025) studies reward-free offline planning. LeWM (Maes et al., 2026) jointly learns representations and dynamics, while Sub-JEPA (Zhao et al., 2026) adds 2Preprint subspace regularization. LS-JEPA couples this latent modeling approach with forward and inverse supervision at two temporal scales. 2.2 ACTION -S ENSITIVE AND MULTI -T IMESCALE LATENT DYNAMICS 
+
+Learning to predict future representations does not ensure that those representations distinguish the effects of different actions. CLOUD (Wang et al., 2021) couples forward and inverse dynamics to learn representations that retain information relevant to interaction. Sensorimotor World Mod-els (SMWM) (Ivashkov et al., 2026) and World-Action Model (WAM) (Han & Yilmaz, 2026) use inverse dynamics to preserve action information in latent transitions. World Models as Group Ac-tions (Wang et al., 2026b) takes a different approach, constraining how actions correspond to trans-formations in latent space. A related question is how to retain action information in both short-term and long-term predictions. PSG-JEPA (Yan et al., 2026) grounds latent states in propriocep-tion and uses physical-state changes over different time intervals to supervise latent transitions. ActSWM (Gan et al., 2026) likewise encourages action sensitivity over multi-step rollouts. Three prior works are particularly relevant to LS-JEPA: Delta-JEPA (Zhang et al., 2026b), V-JEPA 2-AC (Assran et al., 2025), and HWM (Zhang et al., 2026a). Delta-JEPA (Zhang et al., 2026b) recovers actions from adjacent latent states without multi-step or long-horizon training. V-JEPA 2-AC (Ass-ran et al., 2025) trains its predictor with a two-step rollout loss in practical settings. HWM (Zhang et al., 2026a) guides planning with intermediate latent subgoals. In contrast, LS-JEPA jointly learns multi-step forward rollouts and inverse dynamics at two time scales, using one decoder to recover action chunks and longer sequences from latent displacements. The same action decoder is directly used to generate future action sequences during execution, while TTR further refines the final action chunk based on updated observations. 2.3 SEARCH -E FFICIENT CONTROL WITH LATENT WORLD MODELS 
+
+Planning with a latent world model often requires evaluating many candidate action sequences at test time. A common choice is the Cross-Entropy Method (CEM) (Rubinstein, 1999), with iCEM (Pin-neri et al., 2021) improving sampling efficiency. Other approaches use model structure to guide the search, including hierarchical latent planning (Zhang et al., 2026a) and inverse-dynamics-based trajectory evaluation (Seo et al., 2026). Several recent methods seek to reduce the need for online search. Latent Geometry Beyond Search (Nguyen et al., 2026) amortizes planning through goal-conditioned inverse dynamics. TD-JEPA (Bai & Xiong, 2026) learns a latent geometry informed by temporal distance, while INTACT (Sun et al., 2026) maps latent goal displacement directly to actions. In LS-JEPA, long and short-term inverse dynamics are learned alongside the corresponding forward dynamics, allowing actions to be decoded directly from latent transitions. We use this action decoding to reduce reliance on sampling-based planning at test time. 
+
+3 METHOD 
+
+3.1 OVERVIEW 
+
+Given offline trajectories of RGB observations ot and continuous actions at, we propose LS-JEPA, which learns both long and short-term forward and inverse dynamics as shown in Fig. 2. Our goal is to learn latent transitions that support both prediction and action recovery. A shared encoder maps observations to latent states zt = Eθ (ot). An action-conditioned predictor Pϕ predicts sub-sequent latent states, while a long short-term action decoder (LSAD) Dψ recovers actions from the displacement between two encoded observations. We train both mappings over one step and a longer horizon, sharing their parameters across the two scales. At inference time, LSAD decodes a sequence from the current-to-goal latent displacement. Its one-step mapping can update the final action from a fresh observation. 3Preprint 3.2 TRAINING FORWARD AND INVERSE DYNAMICS 
+
+Given latent states zt extracted from Encoder Eθ , we then train forward and inverse dynamics, i.e., forward latent prediction and inverse action recovery at Long and Short-Term temporal scales, including a single transition and a horizon of H steps. Latent Representation  Forward Dynamics         
+
+> Inverse Dynamics
+> ot
+> ot+ 1
+> ot+H
+> ⋮⋮
+> Encoder
+> Eθ
+> zt
+> zt+ 1
+> zt+H
+> ⋮
+> zt
+> Predictor
+> Pφ
+> Predictor
+> Pφ
+> Ƹ𝑧 t+ 1⋯ẑ t+H
+> atat+H zt+ 1zt+H
+> ℒsp MSE MSE
+> ℒlp
+> zt+ 1
+> zt
+> zt+H
+
+−
+
+−         
+
+> dt, 1
+> dt,H
+> LSAD
+> Dψâ
+> t
+> MSE at
+> ℒsa
+> ℒla â
+> tâ t+ 1⋯â t+H −1atat+ 1⋯at+H −1
+> MSE MSE
+> MSE
+> Avg
+> Avg
+
+Figure 2. Overview of LS-JEPA. A shared encoder maps observations to latent states (top left), and the forward predictor rolls these states forward under recorded actions (top right). Given the displacement zt+h − zt and horizon h ∈ { 1, H }, LSAD recovers a single action block or the intervening sequence of blocks (bottom). 
+
+Forward dynamics. We train the action-conditioned predictor using both single-step and multi-step supervision. Starting from the encoded observation ˆzt = zt, the predictor recursively generates future latent states: 
+
+ˆzt+h = Pϕ(ˆ zt+h−1, a t+h−1), h = 1 , . . . , H. (1) The first prediction uses the encoded state zt; subsequent predictions use the preceding model output. Recorded actions are provided throughout the rollout. For the first transition, we minimize the mean squared error between the predicted state ˆzt+1 and the encoded observation zt+1 :
+
+Lsp = 1
+
+D ∥ˆzt+1 − zt+1 ∥22 , (2) where D is the latent dimension. This objective directly supervises local transition accuracy. To also supervise predictions made from the model’s own outputs, we average the latent prediction error over the full rollout: 
+
+Llp = 1
+
+HD 
+
+> H
+
+∑︂ 
+
+> h=1
+
+∥ˆzt+h − zt+h∥22 . (3) The two objectives therefore emphasize local accuracy and accuracy across recursive predictions, respectively. Although Llp includes the first step, the separate Lsp term provides additional control over its weight. Cross-encoder comparisons of these representation-dependent errors are discussed in A.10. 
+
+Inverse dynamics. We complement forward prediction with action recovery, encouraging latent transitions to preserve information about the actions connecting their endpoints. Given two encoded observations separated by h steps, LSAD predicts the intervening actions from their displacement: 
+
+dt,h = zt+h − zt, ˆa(h) 
+
+> t:t+h−1
+
+= Dψ (dt,h , h ), h ∈ { 1, H }. (4) The decoder uses shared action queries to attend to the transition representation, with a horizon embedding distinguishing the two scales. It receives no intermediate states, consistent with the current–goal input available at deployment. 4Preprint At the single-step scale, LSAD predicts the action connecting consecutive states, supervised by 
+
+Lsa = ∥ˆa(1)  
+
+> t
+
+− at∥22. (5) At the long-term scale, the same decoder predicts H actions from the endpoint displacement dt,H .We compare each prediction with the recorded action at the corresponding position: 
+
+Lla = 1
+
+H
+
+> H−1
+
+∑︂ 
+
+> k=0
+
+∥ˆa(H) 
+
+> t+k
+
+− at+k∥22. (6) Together, these losses supervise action recovery from both local and long-horizon displacements. Since different action sequences can connect the same endpoints, the recorded sequence provides a training target rather than a unique inverse solution. We jointly train the encoder, predictor and LSAD with the weighted objective as follows: 
+
+L = λsp Lsp + λlp Llp 
+
+⏞ ⏟⏟ ⏞
+
+> Long Short-Term Forward Dynamics
+
++ λsa Lsa + λla Lla 
+
+⏞ ⏟⏟ ⏞
+
+> Long Short-Term Inverse Dynamics
+
+. (7) Training begins with the two local objectives, followed by the long-term losses. When long-term action recovery is first introduced, we detach its input displacement from the encoder, then enable that gradient path in the next stage. The local objectives remain active throughout this schedule. A.1 gives the architecture, loss weights and complete training procedure. 3.3 INFERENCE STRATEGIES 
+
+At inference time, we consider two search-based strategies, Pure CEM (Maes et al., 2026) and Decoder-Guided CEM, and three strategies without candidate sampling, Single-Pass, One-Step Re-finement, and Test-Time Replanning (TTR). We describe the latter three below and provide the search-based alternatives in A.2. Given an initial observation o1 and a goal observation og , we en-code them as z1 = Eθ (o1) and zg = Eθ (og ). The planning horizon comprises H action blocks, indexed from 1 to H.
+
+Single-Pass. We use the goal representation as the target endpoint and decode an initial action sequence from the current-to-goal displacement: 
+
+ˆa1: H = Dψ (zg − z1, H ). (8) Single-Pass executes this sequence open-loop. It requires one encoding pass for each endpoint and one decoding pass, without candidate sampling or forward-model rollout. The predictor is used during training but is not called during Single-Pass inference. 
+
+One-Step Refinement. We train the action decoder on horizons of H ∈ { 1, 2, 3, 4, 5} action blocks. At block h of an H-block plan, we encode the current observation as zh = Eθ (oh) and decode the remaining H − h + 1 blocks from the displacement to the goal zg :
+
+(ˆ ah|h, . . . , ˆaH|h) = Dψ (zg − zh, H − h + 1) , aexec  
+
+> h
+
+= ˆ ah|h. (9) We execute only the first block of this sequence. If blocks remain, we observe oh+1 and replan from the new state. 
+
+Decoder-Guided One-Step Refinement. At block h, the decoder proposes a plan for the remain-ing k = H −h+1 blocks. We use this plan to initialize CEM, which samples 16 candidate sequences per iteration for two iterations. Let Ch denote the sampled sequences and Rollout Pϕ (zh, a) the ter-minal latent state predicted from zh under sequence a.
+
+ˆah:H = Dψ (zg − zh, k ),
+
+a∗ 
+
+> h:H
+
+= arg min 
+
+> a∈C h
+
+dz(︁ Rollout Pϕ (zh, a), z g)︁ ,aexec  
+
+> h
+
+= a∗ 
+
+> h:H
+
+[1] .
+
+(10) We execute the first block of the selected sequence, observe oh+1 , and repeat the search if blocks remain. 5Preprint 
+
+Test-Time Replanning (TTR). TTR executes the first H − 1 blocks of the initial sequence un-changed and uses observation feedback only for the final block. After observing oH , we replace the final planned action with 
+
+aexec  
+
+> H
+
+= Dψ (zg − Eθ (oH ), 1) . (11) This correction preserves the H-block execution horizon and adds one encoding and decoding pass relative to Single-Pass. It requires no forward-model rollout, candidate sampling, or parameter updates in A.3. 
+
+4 EXPERIMENTS 
+
+In this section, we first compare our proposed LS-JEPA with existing methods on four visual control tasks: Push-T, Cube, Reacher, and Two-Room. We then conduct experiments to validate the effec-tiveness of long-term training objectives and different inference strategies. We finally analyze the robustness of LeWM and our method from different perspectives in details. 4.1 EXPERIMENTAL SETUP 
+
+We evaluate offline RGB-to-action control on Push-T, OGBench-Cube, Reacher, and Two-Room using the LeWorldModel benchmark. Each goal is an observation sampled 25 simulator steps af-ter the initial state, corresponding to H = 5 with five simulator steps per action block. We use the benchmark success criterion for each task. Models are trained separately from scratch for 10 epochs, without rewards, goal labels, or online interaction. For LS-JEPA, we use three random seeds 
+
+{0, 1, 42 } and evaluate 100 episodes per seed. Encoder, optimizer, compute, and objective-schedule details are given in A.1. 4.2 COMPARISON WITH STATE -OF -THE -A RT RESULTS 
+
+We compare our method with other methods as shown in Table 1. It can be seen that LS-JEPA with TTR achieves the state-of-the-art results on four individual environments. It achieves 96 .00% on Push-T, 100 .00% on Cube, 99 .67% on Reacher, and 100 .00% on Two-Room. Averaged over three training seeds, its macro success is 98 .92 ± 0.76% , exceeding the strongest listed INTACT variant (96 .86 ± 0.38% ) by 2.06 percentage points. TTR uses no sampled candidate action sequences, whereas that INTACT variant uses 384. Within LS-JEPA, TTR improves macro success over single-pass decoding ( 93 .08% ) and decoder-guided CEM ( 96 .25% ) by 5.84 and 2.67 percentage points, respectively. The matched-start example in Fig. 3 illustrates the corresponding behavioral difference: LS-JEPA with TTR reaches the goal, whereas LeWM with CEM diverges from the matched starting state. This example complements the aggregate success rates; further trajectories are provided in A.6.             
+
+> Table 2. Latent planning latency (ms) of dif-ferent inference methods. Method Time
+> INTACT
+> Guarded A ( 128 ×3)148.5 Direct 22.5
+> LS-JEPA (Ours)
+> Decoder-Guided One-Step Refinement 139 One-Step Refinement 31 Decoder-Guided CEM (16 ×2)25 TTR 11
+> Single-Pass 6
+
+Planning cost. Table 2 shows that LS-JEPA supports efficient planning. Single-Pass takes only 6 ms per de-cision, compared with 22 .5 ms for INTACT Direct and 
+
+148 .5 ms for INTACT Guarded A. TTR takes 11 ms while improving macro success from 93 .08% to 98 .92% , and remains cheaper than Decoder-Guided CEM. Thus, feed-back improves success with modest additional planning cost and no extensive candidate sampling. 4.3 ABLATION STUDIES 
+
+Effectiveness of long-term objectives. Table 3 shows the effectiveness of long-term forward and inverse ob-jectives. Under Pure CEM, the short-term-only base-line reaches 83 .25% macro success. Adding long-term forward supervision raises this to 86 .83% , and adding long-term inverse supervision gives 86 .92% . Using both reaches 90 .17% , a gain of 6.92 percentage points under 6Preprint 
+
+Table 1. Comparison with other methods on Push-T, Cube, Reacher and Two-Room environments (Maes et al., 2026). Prior results are taken from INTACT and Delta-JEPA. LS-JEPA follows the matched task protocol. We report mean ± sample standard deviation over three training seeds {0, 1, 42 }, with 100 episodes per seed. Seq. denotes the number of sampled candidate sequences, while Macro is the mean success rate across the four tasks. 
+
+Method / objective Deployment Seq. Push-T Cube Reacher Two-Room Macro DINO-WM (Zhou et al., 2025) CEM (published) 9k 74 .0±4.5 86 .0±4.7 79 .0±5.1 100 .0±.0 84.75 LeWM (Maes et al., 2026) CEM 300 ×(30 /10) 9k/3k 96 .0±4.0 74 .0±3.0 86 .0±5.0 87 .0±2.5 85.75 Fast-LeWM (Gao & Xu, 2026) matched CEM 9k 96.0 80.0 88.0 98.0 90.50 Fast-LeWM + SC (Gao & Xu, 2026) CEM + score 9k 98.0 82.0 90.0 98.0 92.00 Qantara (Rakhimov et al., 2026) CEM 300 ×30 , K = 4 9k 90 .1±1.1 93 .7±.7 80 .9±1.8 100 .0±.0 91.18 PLDM (Sobal et al., 2025) Pure CEM 300 ×30 9k 76 .13 ±1.70 57 .27 ±1.53 64 .33 ±2.14 93 .73 ±1.03 72.87 Sub-JEPA (Zhao et al., 2026) Pure CEM 300 ×30 9k 63 .73 ±.12 62 .67 ±1.45 81 .00 ±2.40 90 .60 ±.53 74.50 Delta-JEPA (Zhang et al., 2026b) Pure CEM 300 ×30 9k 89 .07 ±1.90 79 .27 ±1.81 81 .33 ±.50 100 .00 ±.00 87.42 GC-IDM (Nguyen et al., 2026) Direct 0 84 .7±5.0 99 .3±1.2 100 .0±.0 100 .0±.0 96.00 PRISM (Wang et al., 2026a) MPPI 128 ×30 3,840 89 ±4 79 ±6 – – –C-JEPA (Nam et al., 2026) CEM 300 ×30 9k 88.67 – – – –GC-IDM (Nguyen et al., 2026) Direct 0 9.33 ±2.31 69 .33 ±7.02 84 .33 ±2.08 99 .33 ±.58 65.58 PRISM (Wang et al., 2026a) PoG-MPPI 128 ×30 3,840 18 .67 ±5.51 86 .67 ±1.15 66 .33 ±1.15 88 .33 ±1.53 65.00 INTACT, goal displacement (Sun et al., 2026) Direct 0 85 .78 ±1.54 100 .00 ±.00 97 .67 ±.00 97 .89 ±1.26 95 .33 ±.58 
+
+Pure CEM 300 ×30 9k 88 .44 ±1.17 68 .44 ±.77 83 .67 ±.67 82 .89 ±.84 80 .86 ±.51 
+
+Actor-on CEM 300 ×30 9k 93 .56 ±.96 96 .89 ±.19 86 .67 ±.88 98 .00 ±1.15 93 .78 ±.77 
+
+Guarded A 128 ×3 384 92 .22 ±.69 99 .78 ±.19 97 .44 ±.77 98 .00 ±1.15 96 .86 ±.38 
+
+LS-JEPA (Ours) Single-Pass 0 92 .33 ±3.21 100 .00 ±.00 80 .00 ±5.29 100 .00 ±.00 93 .08 ±1.88 
+
+Pure CEM 300 ×30 9k 94 .00 ±2.00 80 .67 ±3.06 86 .00 ±6.00 100 .00 ±.00 90 .17 ±.58 
+
+One-Step Refinement 0 95 .00 ±1.00 100 .00 ±.00 99 .67 ±.58 100 .00 ±.00 98 .67 ±.14 
+
+Decoder-Guided CEM 16 ×2 32 94 .33 ±2.31 100 .00 ±.00 90 .67 ±3.06 100 .00 ±.00 96 .25 ±.50 
+
+TTR 0 96 .00 ±3.00 100 .00 ±.00 99 .67 ±.58 100 .00 ±.00 98 .92 ±.76 
+
+Decoder-Guided One-Step Refinement 32 99 .00 ±1.00 100 .00 ±.00 100 .00 ±.00 100 .00 ±.00 99 .75 ±.25 Start Goal 
+
+> Expert LeWM Ours
+
+t=0 t=3 t=6 t=8 t=11 t=14 t=17 t=19 t=22 t=25 
+
+Figure 3. Visualization of OGBench-Cube trajectories of LeWM and our LS-JEPA. Green frames mark the successful endpoints and red frames mark the failure cases. 65 70 80 90 100 Success rate (%)     
+
+> 92.3 94.0 95.0 94.3 96.0 99.0
+
+Push-T    
+
+> 100.0 80.7 100.0 100.0 100.0 100.0
+
+OGBench-Cube  
+
+> 80.0 86.0 99.3 90.7 99.7 100.0
+
+Reacher      
+
+> 100.0 100.0 100.0 100.0 100.0 100.0
+
+Two-Room 
+
+> Single-Pass (0 seq.) Pure CEM 300×30 (9k seq.) One-Step Refinement (0 seq.) Decoder-Guided CEM 16×2 (32 seq.) TTR (0 seq.) Decoder-Guided One-Step Refinement (32 seq.)
+
+Figure 4. Comparison of different inference strategies on Push-T, OGBench-Cube, Reacher, and Two-Room environments. 
+
+the same inference strategy. The benefit depends on how the model is deployed. Adding the long-term forward objective to inverse supervision lowers Single-Pass macro success from 95 .25% to 
+
+93 .08% , but raises TTR success from 96 .50% to 98 .92% . Additional representation diagnostics are provided in A.9. 
+
+Forward and inverse dynamics ablation. To assess how forward and inverse dynamics supervi-sion contribute to goal-reaching, we compare models trained with forward dynamics alone, inverse dynamics alone, or both objectives, as shown in Table 4. The inverse objective requires the decoder to recover actions from latent transitions, encouraging the encoder to preserve action information. Forward prediction provides additional supervision: adding it to inverse dynamics improves TTR success on Push-T, Reacher, and Two-Room, while Cube remains at 100% .7Preprint 
+
+Table 3. Effectiveness of long-term forward and inverse objectives. Checkmarks and crosses indicate whether each long-term objective is used during training. The short-term objectives Lsp and Lsa are active in every configuration and are omitted from the table. The first row is the baseline. Other rows report success rates (%) and differences from this baseline in percentage points. Without Lla , the decoder conditioned on the sequence endpoints is not trained, so these models are evaluated only with Pure CEM.                                                                                
+
+> Long-term objectives Deployment PushT Cube Reacher TwoRoom Macro
+> Llp Lla
+> ××Pure CEM 300 ×30 76.00 77.33 79.67 100.00 83.25
+> ✓×Pure CEM 300 ×30 87.00 (+11.00) 77.67 (+0.34) 82.67 (+3.00) 100.00 (0.00) 86.83 (+3.58)
+> ×✓
+> Single-Pass 89.67 (+13.67) 100.00 (+22.67) 92.33 (+12.66) 99.00 (-1.00) 95.25 (+12.00) Pure CEM 300 ×30 83.00 (+7.00) 76.70 (-0.63) 88.00 (+8.33) 100.00 (0.00) 86.92 (+3.67) One-Step Refinement 93.00 (+17.00) 100.00 (+22.67) 99.00 (+19.33) 100.00 (0.00) 98.00 (+14.75) Decoder-Guided CEM 16 ×292.00 (+16.00) 100.00 (+22.67) 93.33 (+13.66) 99.00 (-1.00) 96.08 (+12.83) TTR 92.67 (+16.67) 100.00 (+22.67) 94.33 (+14.66) 99.00 (-1.00) 96.50 (+13.25)
+> ✓✓
+> Single-Pass 92.33 (+16.33) 100.00 (+22.67) 80.00 (+0.33) 100.00 (0.00) 93.08 (+9.83) Pure CEM 300 ×30 94.00 (+18.00) 80.67 (+3.34) 86.00 (+6.33) 100.00 (0.00) 90.17 (+6.92) One-Step Refinement 95.00 (+19.00) 100.00 (+22.67) 99.67 (+20.00) 100.00 (0.00) 98.67 (+15.42) Decoder-Guided CEM 16 ×294.33 (+18.33) 100.00 (+22.67) 90.67 (+11.00) 100.00 (0.00) 96.25 (+13.00)
+> TTR 96.00 (+20.00) 100.00 (+22.67) 99.67 (+20.00) 100.00 (0.00) 98.92 (+15.67)
+
+Table 4. Goal-reaching success rates (%) on 25-step goals under different training objectives. The ID-only and joint FD + ID models both use TTR. Results are reported as mean ± standard deviation. Macro is the unweighted average across the four tasks, with its standard deviation estimated assuming independence across tasks. Bold indicates the best result in each column. 
+
+Training objective Push-T Cube Reacher Two-Room Macro 
+
+FD only 3.00 ± 0.82 47 .00 ± 2.45 11 .00 ± 0.82 32 .00 ± 3.27 23 .25 ± 1.06 
+
+ID only (TTR) 92 .33 ± 2.16 100 .00 ± 0.00 97 .33 ± 0.47 95 .33 ± 0.47 96 .25 ± 0.56 
+
+FD + ID (TTR) 96 .00 ± 3.00 100 .00 ± 0.00 99 .67 ± 0.58 100 .00 ± 0.00 98 .92 ± 0.76 19 20 21 22 23 24 25 
+
+Environment step        
+
+> 0.00 0.05 0.10 0.15 0.20 0.25 0.30
+> Joint 1 error (rad)  Replan Single-Pass TTR
+> 19 20 21 22 23 24 25
+
+Environment step  
+
+> 0.00 0.05 0.10 0.15
+> Joint 2 error (rad)  Replan Single-Pass TTR
+
+(a) Overlap Current Goal 
+
+T = 20 T = 21 T = 22 T = 23 T = 24 T = 25 
+
+Single-Pass TTR 
+
+(b) 
+
+Figure 5. Effectiveness of TTR on the Reacher environment. (a) Goal alignment of Single-Pass and TTR from environment steps 20 to 25. (b) Joint errors during execution. The vertical dashed line marks replanning at step 20, and the horizontal dashed lines indicate the 0.05 rad threshold. 
+
+Control success. As shown in Fig. 4, Single-Pass reaches 93 .08% macro success without sam-pling, exceeding Pure CEM’s 90 .17% with 9k sequences. Decoder-Guided CEM reaches 96 .25% 
+
+with 32 samples; TTR reaches 98 .92% without sampling. Single-Pass already saturates on Cube and Two-Room. TTR improves Reacher from 80 .00% to 99 .67% and Push-T from 92 .33% to 96 .00% ,where open-loop control remains imperfect. 8Preprint 
+
+Effectiveness of test-time replanning. As reported in Table 1, TTR raises success from 80 .00% 
+
+to 99 .67% with the same Reacher model. Fig. 5 illustrates how replanning at step 20 improves alignment and reduces final joint errors without candidate sampling. 
+
+Table 5. Goal-reaching success rates (%) on 50-step goals. Values are means ± sample standard deviations over three seeds. For each seed, Macro is the unweighted mean across the four tasks. Parentheses give the gain over LeWM in percentage points, computed before rounding.                                                   
+
+> Method Push-T Cube Reacher Two-Room Macro
+> Pure CEM ( 300 ×30 )
+> LeWM 36 .00 ±5.57 48 .33 ±3.51 89 .67 ±1.53 63 .33 ±8.33 59 .33 ±4.19
+> LS-JEPA 52 .00 ±2.00 (+16.00) 58 .67 ±3.06 (+10.33) 92 .67 ±1.15 (+3.00) 100 .00 ±0.00 (+36.67) 75 .83 ±1.26 (+16.50)
+> LS-JEPA with TTR
+> 25-step training horizon 21 .33 ±1.15 65 .33 ±1.15 99 .67 ±0.58 96 .00 ±0.00 70 .58 ±0.38
+> 50-step training horizon 78 .00 ±1.73 100 .00 ±0.00 95 .67 ±1.53 100 .00 ±0.00 93 .42 ±0.76 010 20 30 40 50
+> Environment step
+> 0246810
+> Native latent error
+> Push-T
+> LeWM LS-JEPA (ours)
+> 010 20 30 40 50
+> Environment step
+> 0.0 0.5 1.0 1.5 2.0 2.5 3.0
+> Native latent error
+> Reacher
+> LeWM LS-JEPA (ours)
+> 010 20 30 40 50
+> Environment step
+> 012345
+> Native latent error
+> Cube
+> LeWM LS-JEPA (ours)
+> 010 20 30 40 50
+> Environment step
+> 0246810
+> Native latent error
+> TwoRoom
+> LeWM LS-JEPA (ours)
+
+Figure 6. Latent prediction errors of LS-JEPA and LeWM. Both models roll out from matched contexts using identical recorded actions, without observation updates. Native errors compare predicted and encoded future states in each model’s latent space. One-step-normalized errors divide these errors by the corresponding one-step error. 
+
+Native latent drift. We compare LS-JEPA and LeWM in open-loop rollouts from matched con-texts using identical recorded actions. Fig. 6 shows lower native latent error and slower relative error growth for LS-JEPA. Its one-step-normalized error is lower by 21 .14% , 42 .59% , and 54 .08% at 10, 25, and 50 steps, respectively. This comparison is representation-dependent, however; variance-normalized MSE favors LeWM on Reacher, as detailed in A.10. 
+
+Long-horizon planning and robustness. To assess planning beyond the original 25-step training horizon, we evaluate all methods on the same 50-step goals and report results over three random seeds as shown in Table 5. We first compare LeWM and LS-JEPA using the same Pure CEM planner (300 ×30 ). Fixing the planner and its search budget allows us to compare the learned world models under the same action-selection procedure. LS-JEPA achieves higher success on all four tasks, with macro success of 75 .83% versus 59 .33% for LeWM. We then test how the training horizon affects LS-JEPA with TTR while keeping the evaluation goals fixed at 50 steps. With the original training horizon of T = 5 action blocks (25 steps), TTR achieves 70 .58% macro success. Retraining LS-JEPA with T = 10 blocks (50 steps) raises macro success to 93 .42% .9Preprint 
+
+Prediction horizon. To test whether learning dy-namics beyond a single transition improves goal-reaching, we vary the training horizon H on Push-T and evaluate all models with the same Pure CEM planner. As shown in Fig. 7, success rises from 
+
+69 .33 ± 6.35% at H = 1 to 88 .3% at H = 3 and peaks at 94 .00 ±2.00% at H = 5 . Thus, most of the improvement over single-step training occurs within the first three steps, with a further gain of about 5.7 percentage points from H = 3 to H = 5 . Beyond five steps, success falls to 87 .00 ± 4.00% at H = 7 
+
+and 77 .67 ±2.52% at H = 10 . Among the horizons tested, H = 5 therefore gives the best planning per-formance on Push-T. Push-T 
+
+> 60 70 80 90 100
+> Success rate (%)
+> 69.3
+> 1
+> 88.3
+> 3
+> 94.0
+> 5
+> 87.0
+> 7
+> 77.7
+> 10
+> H
+
+Figure 7. Effect of prediction length H on Push-T success. All models use the same Pure CEM planner. 
+
+4.4 GENERALIZATION TO LIBERO AND LIBERO-P LUS 
+
+Table 6. Success rates (%) on LIBERO. P.T. denotes embodied pretraining. Params is the inference-time parameter count; Latency is the per-action-chunk inference time (ms) reported by each paper (hardware not unified). 
+
+Method P.T. Params Latency (ms) Spatial Object Goal Long Avg. 
+
+π0.5 ✓ 3.3B 485 98.8 98.2 98.0 92.4 96.9 LingBot-VA ✓ ∼5B – 98.5 99.6 97.2 98.5 98.5 Motus ✓ – – 96.8 99.8 96.6 97.6 97.7 X-VLA ✓ 0.9B – 98.2 98.6 97.8 97.6 98.1 VLA-JEPA ✓ – – 96.2 99.6 97.2 95.8 97.2 OpenVLA-OFT ✓ 7B 112 97.6 98.4 97.9 94.5 97.1 UniVLA ✓ ∼7B – 96.5 96.8 95.6 92.0 95.2 
+
+π0 ✓ 3.3B – 96.8 98.8 95.8 85.2 94.2 SmolVLA × 0.45B 245 90.0 96.0 92.0 71.0 87.3 WorldVLA ✓ 7B – 87.6 96.2 83.4 60.0 81.8 OpenVLA ✓ 7B 240 84.7 88.4 79.2 53.7 76.5 Octo-Base ✓ 93M – 78.9 85.7 84.6 51.1 75.1 Fast-WAM × 6B 190 98.2 100.0 97.0 95.2 97.6 Joint-WAM × 6B – 99.6 99.4 98.2 96.8 98.5 Faster-WAM × ∼5B 66.5 99.6 99.8 98.2 98.2 99.0 
+
+LS-JEPA (Ours) × 0.03B 8.6 99.6 98.2 97.4 97.0 98.05 
+
+Evaluation on LIBERO. To evaluate LS-JEPA on a broader set of manipulation tasks, we report success rates on all 40 tasks in the four LIBERO suites in Table 6. LS-JEPA achieves an average success rate of 98 .05% , with 99 .6% on Spatial, 98 .2% on Object, 97 .4% on Goal, and 97 .0% on LIBERO-Long, which requires the policy to complete longer action sequences. With only 0.03B in-ference parameters, its diffusion-free policy generates the entire action sequence in a single forward pass in 8.6 ms on an RTX 4090, substantially cheaper than the strongest baselines. Additional trans-fer experiments evaluating our inverse dynamics module on LeWAM (Fu et al., 2026) are reported in Appendix Table 11. 
+
+Evaluation on LIBERO-Plus. To further assess generalization under distribution shift, we evalu-ate the LIBERO-trained LS-JEPA model zero-shot on LIBERO-Plus, which introduces seven types of perturbation (camera view, robot embodiment, language instruction, lighting, background, visual noise, and layout). As reported in Table 7, LS-JEPA achieves an average success rate of 76 .13% ,substantially outperforming strong world-action baselines such as Fast-WAM ( 49 .1% ), Joint-WAM (66 .3% ), and Faster-WAM ( 73 .6% ) under the same zero-shot setting, while using only 0.03B infer-ence parameters and 8.6 ms per action chunk. The largest gains appear on the language ( 97 .3% ) and 10 Preprint lighting ( 88 .1% ) shifts, indicating that the action-relevant latent representation transfers robustly beyond the training distribution without any fine-tuning. 
+
+Table 7. Success rates (%) on LIBERO-Plus across seven distribution shifts (zero-shot, trained on LIBERO). P.T. denotes embodied pretraining.                                                                                                                                                
+
+> Method P.T. Params Latency (ms) Camera Robot Lang. Light Backg. Noise Layout Avg.
+> UniVLA ✓∼7B –1.8 46.2 69.6 69.0 81.0 21.2 31.9 42.9 OpenVLA-OFT ✓7B 112 56.4 31.9 79.5 88.7 93.3 75.8 74.2 69.6
+> π0✓3.3B –13.8 6.0 58.8 85.0 81.4 79.0 68.9 53.6
+> π0-Fast ✓3.3B –65.1 21.6 61.0 73.2 73.2 74.4 68.8 61.6 WorldVLA ✓7B –0.1 27.9 41.6 43.7 17.1 10.9 38.0 25.0 OpenVLA ✓7B 240 0.8 3.5 23.0 8.1 34.8 15.2 28.5 15.6 VLA-JEPA ✓––63.3 67.1 85.4 95.6 93.6 66.3 85.1 79.5
+> π0.5 ✓3.3B 485 75.4 77.5 85.6 96.9 94.6 89.7 85.7 85.7 Fast-WAM ×6B 190 18.8 45.7 70.1 83.2 45.7 29.8 62.7 49.1 Joint-WAM ×6B –37.5 64.5 93.0 95.0 55.9 47.3 79.6 66.3 Faster-WAM ×∼5B 66.5 53.8 71.6 94.7 96.3 61.3 63.6 79.1 73.6
+> LS-JEPA (Ours) ×0.03B 8.6 79.4 69.7 97.3 88.1 54.0 68.6 72.5 76.13
+
+5 CONCLUSION 
+
+In this paper, we proposed LS-JEPA, which jointly learns forward and inverse dynamics at Long and Short-term temporal scales. We further proposed a TTR strategy for fast latent planning during inference time. The proposed approach achieved the state-of-the-art results of 96.00%, 100.00%, 99.67%, and 100.00% on Push-T, OGBench-Cube, Reacher, and Two-Room and a macro success of 98 .92% with 11 ms per decision without candidate-sequence sampling. Beyond these low-dimensional control benchmarks, LS-JEPA further attains a 98 .05% average success rate across the four LIBERO manipulation suites with only 0.03B inference parameters and 8.6 ms per ac-tion chunk, and a 76 .13% average success rate under the seven distribution shifts of LIBERO-Plus, demonstrating strong generalization with markedly reduced inference cost. 
+
+Limitation. LS-JEPA relies on forward and inverse dynamics objectives to organize the latent space, without an explicit distributional regularizer or direct supervision of task-relevant state vari-ables. Incorporating latent regularization or auxiliary state-aware objectives might help improve representation coverage while preserving action sensitivity. 
+
+AI USE STATEMENT 
+
+In this work, we used generative AI tools to improve the clarity and readability of the manuscript, assist with literature retrieval and discovery, support algorithm implementation execution, and draft portions of the manuscript. We have not used generative AI tools for generating synthetic datasets and proving mathematical claims. We have reviewed all AI-assisted work. We examined the re-trieved paper, verified the LLM-generated code by 2 of the authors and revised the generated content to achieve accurate illustration by all the authors. We take responsibility for the final content of this work, including text, claims, or artifacts produced with the aid of generative AI. 
+
+REFERENCES 
+
+Mido Assran, Adrien Bardes, David Fan, Quentin Garrido, Russell Howes, Mojtaba Komeili, Matthew Muckley, Ammar Rizvi, Claire Roberts, Koustuv Sinha, Artem Zholus, Sergio Arnaud, Abha Gejji, Ada Martin, Francois Robert Hogan, Daniel Dugas, Piotr Bojanowski, Vasil Khali-dov, Patrick Labatut, Francisco Massa, Marc Szafraniec, Kapil Krishnakumar, Yong Li, Xiaodong Ma, Sarath Chandar, Franziska Meier, Yann LeCun, Michael Rabbat, and Nicolas Ballas. V-JEPA 2: Self-supervised video models enable understanding, prediction and planning. arXiv preprint arXiv:2506.09985 , 2025. Jiaxin Bai and Jiaxuan Xiong. Temporal-Distance JEPA: Plan-aware representation learning for latent world model predictive control. arXiv preprint arXiv:2607.25337 , 2026. 11 Preprint Minghao Fu, Tavis Siebert, Eryk Halicki, and Randall Balestriero. LeWAM: End-to-end world and action modeling with JEPAs. arXiv preprint arXiv:2610.12818 , 2026. URL https://arxiv. org/abs/2610.12818 .Zhenfeng Gan, ZiTong Zeng, Jiajun Cheng, Yeke Song, Yongyi Tang, and Xueqian Wang. ActSWM: Action-sensitive world models for long-horizon planning in open-world games. 
+
+arXiv:2607.26712 , 2026. Yuntian Gao and Xiangyu Xu. Fast LeWorldModel. arXiv preprint arXiv:2606.26217 , 2026. David Ha and J¨ urgen Schmidhuber. World models. arXiv preprint arXiv:1803.10122 , 2018. Danijar Hafner, Timothy Lillicrap, Ian Fischer, Ruben Villegas, David Ha, Honglak Lee, and James Davidson. Learning latent dynamics for planning from pixels. In ICML , 2019. Danijar Hafner, Timothy Lillicrap, Jimmy Ba, and Mohammad Norouzi. Dream to control: Learning behaviors by latent imagination. In ICLR , 2020. Danijar Hafner, Jurgis Pasukonis, Jimmy Ba, and Timothy Lillicrap. Mastering diverse domains through world models. arXiv preprint arXiv:2301.04104 , 2023. Yuci Han and Alper Yilmaz. Enhancing policy learning with world-action model. arXiv preprint arXiv:2603.28955 , 2026. Nicklas Hansen, Xiaolong Wang, and Hao Su. Temporal difference learning for model predictive control. In ICML , 2022. Nicklas Hansen, Hao Su, and Xiaolong Wang. TD-MPC2: Scalable, robust world models for con-tinuous control. In ICLR , 2024. Petr Ivashkov, Randall Balestriero, and Bernhard Sch¨ olkopf. Sensorimotor world models: Percep-tion for action via inverse dynamics. arXiv:2606.20104 , 2026. Yann LeCun. A path towards autonomous machine intelligence, 2022. URL https:// openreview.net/forum?id=BZ5a1r-kVsf . Position paper. Lucas Maes, Quentin Le Lidec, Damien Scieur, Yann LeCun, and Randall Balestriero. LeWorldModel: Stable end-to-end joint-embedding predictive architecture from pixels. 
+
+arXiv:2603.19312 , 2026. Heejeong Nam, Quentin Le Lidec, Lucas Maes, Yann LeCun, and Randall Balestriero. Causal-JEPA: Learning world models through object-level latent interventions. arXiv preprint arXiv:2602.11389 , 2026. Hoang Nguyen, Xiaohao Xu, and Xiaonan Huang. Latent geometry beyond search: Amortizing planning in world models. arXiv:2605.08732 , 2026. Cristina Pinneri, Shambhuraj Sawant, Sebastian Blaes, Jan Achterhold, Joerg Stueckler, Michal Rolinek, and Georg Martius. Sample-efficient cross-entropy method for real-time planning. In 
+
+CoRL , 2021. Ruslan Rakhimov, George Bredis, Yuriy Maksyuta, and Daniil Gavrilov. Qantara: Bridge-flow training for multi-paradigm JEPA control. arXiv preprint arXiv:2607.04978 , 2026. Reuven Y. Rubinstein. The cross-entropy method for combinatorial and continuous optimization. 
+
+Methodology and Computing in Applied Probability , 1(2):127–190, 1999. Gawon Seo, Dongwon Kim, and Suha Kwak. ACID: Action consistency via inverse dynamics for planning with world models. arXiv:2607.02403 , 2026. Vlad Sobal, Wancong Zhang, Kyunghyun Cho, Randall Balestriero, Tim G. J. Rudner, and Yann LeCun. Learning from reward-free offline data: A case for planning with latent dynamics models. In NeurIPS , 2025. 12 Preprint Junhan Sun, Hao Zhao, and Guofeng Zhang. INTACT: Isomorphic intent-to-action learning for search-free world models. arXiv preprint arXiv:2607.26056 , 2026. Jianren Wang, Yujie Lu, and Hang Zhao. CLOUD: Contrastive learning of unsupervised dynamics. In Conference on Robot Learning , 2021. Yuhai Wang, Jiawei Xia, Rongxuan Zhou, Xiao Hu, Yongliang Shi, Jing Du, and Yang Ye. PRISM: Prior-guided imagination sampling in world models. arXiv preprint arXiv:2606.07974 , 2026a. Zijie Wang, Wei Zhang, Weiming Zhang, Fanqi Zhang, Xiao Tan, Yipeng Qin, and Guanbin Li. World models as group actions. arXiv preprint arXiv:2605.24578 , 2026b. Philipp Wu, Alejandro Escontrela, Danijar Hafner, Ken Goldberg, and Pieter Abbeel. Daydreamer: World models for physical robot learning. arXiv preprint arXiv:2206.14176 , 2022. Haodong Yan, Jiaguan Zhu, Mingyuan Jia, Ruiqing Yin, Junjie He, Zhide Zhong, Junfeng Li, Jinx-uan Lu, Hengtao Li, Tianran Zhang, Jiayi Chen, Wenxuan Song, Wen Chen, Yuxiang Gao, and Haoang Li. Is forward prediction enough? physical state grounding for JEPA world models. 
+
+arXiv:2608.06799 , 2026. Wancong Zhang, Basile Terver, Artem Zholus, Soham Chitnis, Harsh Sutaria, Mido Assran, Randall Balestriero, Amir Bar, Adrien Bardes, Yann LeCun, and Nicolas Ballas. Hierarchical planning with latent world models. arXiv:2604.03208 , 2026a. Zhenghao Zhang, Yuanxiang Wang, Zhenyu Guan, Yujia Yang, Bingkang Shi, Tianyu Zong, Hongzhu Yi, Guoqing Chao, Xingchen Chen, Tiankun Yang, Chenxi Bao, Tao Yu, Jingjing Zhou, and Jungang Xu. Delta-JEPA: Learning action-sensitive world models via latent difference de-coding. arXiv:2606.31232 , 2026b. Kai Zhao, Dongliang Nie, Yuchen Lin, Zhehan Luo, Yixiao Gu, Deng-Ping Fan, and Dan Zeng. Sub-JEPA: Subspace Gaussian regularization for stable end-to-end world models. arXiv:2605.09241 ,2026. Gaoyue Zhou, Hengkai Pan, Yann LeCun, and Lerrel Pinto. DINO-WM: World models on pre-trained visual features enable zero-shot planning. In ICML , 2025. 
+
+A SUPPLEMENTARY MATERIALS 
+
+A.1 IMPLEMENTATION AND REPRODUCIBILITY DETAILS 
+
+Training procedure. Algorithm 1 gives the training procedure, including the temporary stop-gradient on the long-horizon inverse objective. The schedule and numerical settings are specified below for all experiments. 
+
+LSAD architecture. LSAD is a three-layer non-causal cross-attention Transformer shared across temporal scales. Each MultiScaleDecoderBlock contains self-attention, cross-attention and a feed-forward module. An MLP projects the 192-dimensional endpoint displacement dt,k into a 512-dimensional transition memory, which is combined with an embedding of horizon k. Learnable ac-tion queries attend to this memory through eight heads, each with 64 dimensions. The feed-forward width is 512, dropout is zero, and the maximum action horizon is five. With action dimension 10, LSAD has 8,268,170 parameters ( ∼8.27M); this count changes slightly with the task-specific action head. We use the same decoder for k = 1 and k = H, so both objectives train the shared inverse-dynamics model. For fixed-horizon supervision, sliding windows provide endpoint transitions at different positions within each trajectory. 13 Preprint 
+
+Algorithm 1 Progressive Training of LS-JEPA Require: Trajectory window (ot:t+H , a t:t+H−1), horizon H 
+
+> 1:
+
+Encode observations: zt:t+H ← Eθ (ot:t+H ) 
+
+> 2:
+
+Predict ˆzt+1 ← Pϕ(zt, a t) and compute Lsp  
+
+> 3:
+
+Decode ˆat ← Dψ (zt+1 − zt, 1) and compute Lsa  
+
+> 4:
+
+L ← λsp Lsp + λsa Lsa  
+
+> 5:
+
+if long-horizon objectives are active then  
+
+> 6:
+
+Recursively roll out Pϕ for H steps and compute Llp  
+
+> 7:
+
+dt,H ← zt+H − zt 
+
+> 8:
+
+if before full joint optimization then  
+
+> 9:
+
+˜dt,H ← sg( dt,H ) 
+
+> 10:
+
+else  
+
+> 11:
+
+˜dt,H ← dt,H  
+
+> 12:
+
+end if  
+
+> 13:
+
+Decode ˆat:t+H−1 ← Dψ ( ˜dt,H , H ) and compute Lla  
+
+> 14:
+
+L ← L + λlp Llp + λla Lla  
+
+> 15:
+
+end if  
+
+> 16:
+
+Update Eθ , Pϕ, and Dψ by minimizing L
+
+Progressive objective schedule. We start with local prediction and action recovery, then introduce the long-horizon objectives. The loss weights (λsp , λ sa , λ lp , λ la ) are (1 .0, 10 .0, 0, 0) in epoch 1 and 
+
+(1 .0, 10 .0, 0.5, 1.0) in epoch 2. During epoch 2, we detach the endpoint displacement passed to the long-horizon action decoder, blocking gradients from that loss to the encoder. In epoch 3, we restore this gradient path and use weights (1 .0, 10 .0, 1.0, 1.0) . Epochs 4–10 use (1 .0, 10 .0, 1.0, 2.0) , with the local objectives active throughout training. 
+
+Optimization and compute. We train a separate model from scratch for each environment. The encoder is a ViT-Tiny/14 with a 192-dimensional representation, three context observations ( C = 3 ), and a default horizon of H = 5 . Images are resized to 224 × 224 and normalized with ImageNet statistics. All environments use frame skip five, so H = 5 spans 25 simulator steps and matches the downstream goal interval. The complete model has approximately 26.3M trainable parameters and is trained on a single NVIDIA RTX 4090 GPU. We train for 10 epochs using AdamW, a learning rate of 10 −4, weight decay of 10 −3, and batch size 98 on every task. We use BF16 mixed precision, gradient clipping at 
+
+1.0, and linear learning-rate warmup followed by cosine decay. An epoch takes approximately 1.8 hours on Push-T, OGBench-Cube and Reacher, and 0.7 hours on Two-Room. A.2 ALTERNATIVE INFERENCE STRATEGIES 
+
+We describe three alternatives to Single-Pass decoding and TTR: Pure CEM, One-Step Refinement, and Decoder-Guided CEM. Given an initial observation o1 and a goal observation og , we define 
+
+z1 = Eθ (o1) and zg = Eθ (og ). At the default horizon, a plan contains H = 5 action blocks, each spanning five environment steps. Indices below refer to action blocks rather than individual environment steps. 
+
+Pure CEM planning. CEM samples candidate action sequences a1: H and evaluates them through recursive forward prediction, starting from ˆz1 = z1:
+
+ˆzh+1 = Pϕ(ˆ zh, a h), h = 1 , . . . , H. (12) Each sequence is scored by the discrepancy between its predicted terminal state and the goal, 
+
+J(a1: H ) = dz (ˆ zH+1 (a1: H ), z g ) , (13) where lower scores indicate closer predicted endpoints. At each iteration, the lowest-scoring can-didates are used to update the sampling distribution. We use 300 candidates per iteration and 30 iterations, for a total of 9,000 candidate sequence evaluations. Pure CEM uses the encoder and forward predictor without calling LSAD. 14 Preprint 
+
+Algorithm 2 Decoder-Guided CEM 
+
+Require: Initial observation o1, goal observation og , horizon H 
+
+> 1:
+
+z1 ← Eθ (o1) 
+
+> 2:
+
+zg ← Eθ (og ) 
+
+> 3:
+
+ˆa1: H ← Dψ (zg − z1, H ) 
+
+> 4:
+
+Execute ˆa1, . . . , ˆaH−1 open-loop  
+
+> 5:
+
+Observe oH and encode zH ← Eθ (oH ) 
+
+> 6:
+
+Initialize the CEM distribution, optionally using ˆaH 
+
+> 7:
+
+for j = 1 , . . . , 2 do  
+
+> 8:
+
+Sample 16 candidate action blocks  
+
+> 9:
+
+Evaluate each candidate using J(a) = dz (Pϕ(zH , a ), z g ) 
+
+> 10:
+
+Update the sampling distribution using the lowest-scoring candidates  
+
+> 11:
+
+end for  
+
+> 12:
+
+Select the best candidate a∗ 
+
+> 13:
+
+Execute the final action block a∗
+
+Algorithm 3 Test-Time Replanning 
+
+Require: Initial observation o1, goal observation og , horizon H 
+
+> 1:
+
+z1 ← Eθ (o1) 
+
+> 2:
+
+zg ← Eθ (og ) 
+
+> 3:
+
+ˆa1: H ← Dψ (zg − z1, H ) 
+
+> 4:
+
+Execute ˆa1, . . . , ˆaH−1 open-loop  
+
+> 5:
+
+Observe oH and encode zH ← Eθ (oH ) 
+
+> 6:
+
+aexec  
+
+> H
+
+← Dψ (zg − zH , 1)  
+
+> 7:
+
+Execute the corrected final action block aexec 
+
+> H
+
+One-Step Refinement. We first decode an initial plan ˆa1: H = Dψ (zg − z1, H ). Before each of the first H − 1 blocks, we encode the current observation and predict the next latent state under the corresponding initial action. LSAD then decodes the predicted displacement with horizon one, and the resulting action block is executed. For the final block, we decode directly from the observed current-to-goal displacement. 
+
+Decoder-Guided CEM. We decode ˆa1: H = Dψ (zg − z1, H ) and execute its first H − 1 blocks open-loop. We then encode the new observation as zH = Eθ (oH ) and use CEM to optimize only the final action block: 
+
+J(a) = dz (Pϕ(zH , a ), z g ) . (14) The search uses 16 candidates per iteration over two iterations, with optional initialization from the original final action ˆaH . This requires 32 candidate block evaluations, each covering the final five environment steps. Algorithm 2 gives the procedure; deployment results and planning costs are reported in Sec. 4.2. A.3 TEST -T IME REPLANNING PROCEDURE 
+
+TTR uses a fresh observation to replace the last block of the decoded plan. With H = 5 , we execute the first four blocks, re-encode the observed state, and decode one final block towards the goal. The procedure uses neither the forward predictor nor candidate search at inference, as detailed in Algorithm 3. A.4 ADDITIONAL ROLLOUT DIAGNOSTICS 
+
+Fig. 6 includes Two-Room alongside the other three environments. Under the same recorded ac-tions, LS-JEPA has smaller prediction errors in its own latent space than LeWM has in its latent space. Sec. 4.3 discusses these results alongside the separate goal-offset planning experiment. A.10 provides absolute statistics and examines how representation scale affects the comparison. 15 Preprint A.5 ATTENTION ROLLOUT ON MATCHED OBSERVATIONS 
+
+We use residual attention rollout to inspect which image regions receive attention in the learned encoders. Both models receive identical frames, and we aggregate CLS-to-patch attention across all ViT layers. Each map is normalized independently, so we compare spatial patterns rather than absolute attention values. LeWM rollout 
+
+> high attn low attn
+> Ours rollout
+> high attn low attn
+> LeWM rollout
+> high attn low attn
+> Ours rollout
+> high attn low attn
+> LeWM rollout
+> high attn low attn
+> Ours rollout
+> high attn low attn
+> LeWM rollout
+> high attn low attn
+> Ours rollout
+> high attn low attn
+
+Figure 8. Attention rollout on matched frames. Rows show OGBench-Cube, Push-T, Reacher and Two-Room, with residual CLS-to-patch attention aggregated over all ViT layers for each model. In the manipulation and articulated-control examples, LS-JEPA attends to contact regions and moving structures, while LeWM often highlights larger salient regions. Each map is normalized independently, so colours can be compared spatially within a map but not in magnitude across maps. 
+
+On OGBench-Cube, LS-JEPA attention extends along the gripper–object interaction, while LeWM highlights more localized salient regions. On Push-T, LeWM attends to much of the T-shaped object; LS-JEPA focuses more on the pusher and nearby contact regions. Both encoders attend to the arm on Reacher, with LS-JEPA responses more concentrated along the links and near the end effector. These examples suggest that LS-JEPA’s attention is more closely associated with the parts involved in motion and contact. The difference is less clear on Two-Room, where LS-JEPA attends to the agent and several separated regions of the scene. Those responses alone do not reveal a route or a planned trajectory. More generally, attention rollout cannot establish which visual features cause a control decision. The patterns are compatible with learning to predict transitions and recover actions, but they do not explain the performance difference between the models. 16 Preprint A.6 MATCHED QUALITATIVE CONTROL TRAJECTORIES 
+
+We compare trajectories from identical start states to identical goals on Push-T, Reacher and Two-Room. OGBench-Cube is shown in Fig. 3. The three trajectories use expert actions, LeWM with Pure CEM 300 ×30 , and LS-JEPA with TTR, respectively. Red boxes mark LeWM frames after visible divergence; green boxes mark successful terminal states. Start Goal                            
+
+> Expert LeWM Ours
+> t=0 t=3 t=6 t=8 t=11 t=14 t=17 t=19 t=22 t=25
+> Start Goal
+> Expert LeWM Ours
+> t=0 t=3 t=6 t=8 t=11 t=14 t=17 t=19 t=22 t=25
+> Start Goal
+> Expert LeWM Ours
+> t=0 t=3 t=6 t=8 t=11 t=14 t=17 t=19 t=22 t=25
+
+Figure 9. Matched control trajectories on Push-T, Reacher and Two-Room. The expert, LeWM with Pure CEM 300 ×30 , and LS-JEPA with TTR share each start–goal pair and run for 25 simulator steps. LeWM diverges late in these examples, while LS-JEPA reaches the goal. Displayed trajectory times for LS-JEPA and LeWM are 0.5 s and 2.1 s on Push-T, respectively. The corresponding times are 0.8 s and 2.9 s on Reacher, and 
+
+0.4 s and 2.1 s on Two-Room. Red boxes mark LeWM frames after divergence; green boxes mark successful terminal states. 
+
+In these examples, the methods remain close early in execution and separate later. On Push-T, LeWM begins to deviate around t = 14 , after which the pusher and object no longer follow the expert progression. LeWM gradually reaches an incorrect arm configuration on Reacher and departs from the successful path after the midpoint on Two-Room. LS-JEPA with TTR stays closer to the expert progression and reaches the goal in all three examples. CEM ranks action sequences using the learned predictor, so more samples need not resolve errors in that predictor. Here, LeWM uses 9k sampled sequences, whereas LS-JEPA uses a decoded plan and one feedback correction without candidate sampling. These selected trajectories show how the methods can differ during execution; they neither identify the cause of failure nor estimate its frequency. We assess performance across runs using the multi-seed success rates and report prediction errors separately. 17 Preprint A.7 ADDITIONAL MATCHED CEM T RAJECTORIES 
+
+Fig. 10 shows a second set of matched start–goal comparisons on OGBench-Cube, Push-T and Reacher. The Cube and Push-T sequences span 25 simulator steps; the Reacher sequence extends to 38. Start Goal Start Goal Start Goal                            
+
+> Expert CEM Ours Expert CEM Ours Expert CEM Ours
+> t=0 t=3 t=6 t=8 t=11 t=14 t=17 t=19 t=22 t=25 t=0 t=3 t=6 t=8 t=11 t=14 t=17 t=19 t=22 t=25 t=0 t=3 t=6 t=8 t=11 t=14 t=17 t=19 t=22 t=25
+
+Figure 10. Further examples of late divergence under CEM. Rows show matched expert, CEM and LS-JEPA trajectories on OGBench-Cube, Push-T and Reacher. Cube and Push-T span 25 simulator steps; Reacher spans 38. The CEM trajectories initially approach the goal but depart later in execution. Red boxes mark frames after divergence; green boxes mark successful expert and LS-JEPA terminal states. 
+
+The CEM trajectories initially look plausible, with visible divergence around t = 22 –25 on Cube and t = 14 on Push-T. On Reacher, the discrepancy becomes visible around t = 21 and persists through t = 38 . LS-JEPA reaches the target in each of these examples, as do the expert trajectories. The longer Reacher sequence makes the distinction between early progress and eventual success particularly clear. An initially small discrepancy can persist through later decisions until the target is missed. The frames cannot separate prediction error from search or execution error, so we use them to illustrate failure timing rather than diagnose its cause. A.8 ACTION -C ONDITIONED LATENT TRANSITION GEOMETRY 
+
+We examine how the latent response changes when we vary the action on Push-T. The 17 categories comprise zero action and eight planar directions at magnitudes 0.5 and 1.0. Both models use the same action labels, and their responses are projected onto two principal components. LS-JEPA’s action representatives are more separated in the displayed projection, while LeWM’s overlap more strongly near the centre. Several direction–magnitude pairs occupy nearby but distinct 18 Preprint 0: Zero 1: Right (0.5) 2: Up-right (0.5) 3: Up (0.5) 4: Up-left (0.5) 5: Left (0.5) 6: Down-left (0.5) 7: Down (0.5) 8: Down-right (0.5) 9: Right (1) 10: Up-right (1) 11: Up (1) 12: Up-left (1) 13: Left (1) 14: Down-left (1) 15: Down (1) 16: Down-right (1)             
+
+> −3 −2 −1 0123
+> PC1
+> −3 −2 −1 0123
+> PC2
+> −3 −2 −1 0123
+> PC1
+
+LeWM LS-JEPA 
+
+Figure 11. Action-conditioned latent responses on Push-T. Both models are evaluated with 17 action cat-egories: zero action and eight planar directions at magnitudes 0.5 and 1.0. Numbered markers identify cate-gories; background points show the projected response distribution. LS-JEPA responses are more separated in the displayed principal components, whereas LeWM responses overlap more near the centre. The PCA axes do not define physical directions or calibrated distances. 
+
+Table 8. Effective rank and non-degeneracy diagnostics. LS-JEPA uses a 192-dimensional embedding and rank utilization is reff (zt)/192 . Low effective rank indicates spectral concentration, while the feature-spread, cosine, and dead-dimension diagnostics test against trivial constant collapse. 
+
+reff (zt) reff (∆ z) LS-JEPA diagnostics 
+
+Task LS-JEPA LeWM LS-JEPA LeWM Rank util. Feat. std Mean cos. Dead dims 
+
+Push-T 4.85 85.67 7.52 74.43 2.5% 0.3699 0.068 0.0% Cube 4.98 100.25 7.72 75.05 2.6% 0.4614 0.049 0.0% Reacher 6.51 71.95 12.19 68.62 3.4% 0.1461 0.113 0.0% Two-Room 2.60 79.53 3.54 81.97 1.4% 0.1692 0.060 0.0% 
+
+regions, and the zero-action response is separated from many non-zero actions. This is compatible with a displacement-based decoder: different actions need to produce distinguishable transitions for inverse recovery to be possible. The projection does not test separability in the full representation or define physical action coordi-nates. A.9 SPECTRAL CONCENTRATION OF THE LEARNED REPRESENTATION 
+
+Protocol. We examine whether variance is spread across the embedding or concentrated in a few directions. For each task, we freeze the encoder and sample 2,000 offline windows, analysing both zt
+
+and ∆z = zt+H − zt. We summarize each covariance spectrum with its participation-ratio effective rank, 
+
+reff (Σ) = (∑︁ i λi)2∑︁ 
+
+i λ2
+
+i
+
+, (15) where {λi} are the covariance eigenvalues. We also measure feature standard deviation, mean pair-wise cosine similarity, dead dimensions and cumulative variance, and inspect low-dimensional pro-jections. 19 Preprint 
+
+A concentrated spectrum. LS-JEPA’s state effective rank ranges from 2.60 to 6.51 in a 192-dimensional embedding, compared with 71 .95 –100 .25 for LeWM. For endpoint displacements, the ranges are 3.54 –12 .19 and 68 .62 –81 .97 , respectively. The leading two LS-JEPA components ex-plain approximately 62% , 53% , 51% and 87% of variance on Push-T, Cube, Reacher and Two-Room. The corresponding LeWM projections explain only about 4–6% . The Cube example in Fig. 12 and the cross-task projections in Fig. 13 show this concentration directly. PCA var 32%+30% 
+
+100 200 300 400 500 600 
+
+Push-T · LeWM PCA var 2%+2% 
+
+100 200 300 400 500 600 
+
+Cube · LeWM PCA var 2%+2% 
+
+−0.75 −0.50 −0.25 0.00 0.25 0.50 0.75 1.00 
+
+PCA va 
+
+−0.10 −0.07 −0.05 −0.02 0.000 0.025 0.050 0.075 0.100 
+
+Reacher · LeWM PCA var 2%+2% 
+
+−0.100 −0.075 −0.050 −0.025 0.000 0.025 0.050 0.075 0.100 
+
+PCA var 47%+40% 
+
+20 40 60 80 
+
+Two-Room · LeWM PCA var 3%+3% 
+
+20 40 60 80 100 Push-T Cube Reacher Two-Room 020 40 60 80 100 Effective rank 
+
+LeWM 
+
+Push-T Cube Reacher Two-Room 020 40 60 80 Effective rank 
+
+LeWM 
+
+Spect tion and effective-rank geometry (4 tasks) 
+
+C Effective rank of z_start (higher = broader spectral utilization) D Effective rank of latent displacement (z_g - z_t) PCA var 32%+30% 
+
+100 200 300 400 500 600 
+
+LeWM 2% 
+
+100 200 300 400 500 600 
+
+PCA var 39%+14% 
+
+−0.75 −0.50 −0.25 0.00 0.25 0.50 0.75 
+
+PCA var 29%+22% 
+
+−0.100 −0.075 −0.050 −0.025 0.000 0.025 0.050 0.075 0.100 
+
+Reacher · LeWM PCA var 2%+2% 
+
+−0.100 −0.075 −0.050 −0.025 0.000 0.025 0.050 0.075 0.100 
+
+Push-T Cube Reacher Two-Room 020 40 60 80 100 Effective rank 
+
+LeWM 
+
+Push-T Cube Reac 020 40 60 80 Effective rank 
+
+Spectral concentration and effective-rank geometry (4 tasks) 
+
+C Effective rank of z_start (higher = broader spectral utilization) D Effective rank of latent displacemen PCA var 39%+14% 
+
+−0.75 −0.50 −0.25 0.00 0.25 0.50 0.75 
+
+Cube · LeWM PCA var 2%+2% 
+
+−0.75 −0.50 −0.25 0.00 0.25 0.50 0.75 1.00 
+
+Cube · LS-JEPA 
+
+Figure 12. Leading principal components on OGBench-Cube. The first two components explain 39% + 14% = 53% of LS-JEPA variance and 2% + 2% = 4% of LeWM variance. PCA var 32%+30% 
+
+> 100 200 300 400 500 600
+
+Push-T · LeWM 
+
+PCA var 2%+2% 
+
+> 100 200 300 400 500 600
+
+PCA var 39%+14% 
+
+> −0.75 −0.50 −0.25 0.00 0.25 0.50 0.75
+
+Cube · LeWM 
+
+PCA var 2%+2% 
+
+> −0.75 −0.50 −0.25 0.00 0.25 0.50 0.75 1.00
+
+PCA var 29%+22% 
+
+Reacher · LeWM 
+
+PCA var 2%+2% PCA var 47%+40% 
+
+> 20 40 60 80
+
+Two-Room · LeWM 
+
+PCA var 3%+3%       
+
+> 20 40 60 80 100 Push-T Cube Reacher Two-Room 020 40 60 80 100
+> Effective rank
+> LeWM
+> Push-T Cube Reacher Two-Room 020 40 60 80
+> Effective rank
+> LeWM
+
+Spectral concentration and effective-rank geometry (4 tasks)    
+
+> C Effective rank of z_start (higher = broader spectral utilization) D Effective rank of latent displacement (z_g - z_t)
+> Top: PCA; middle: LeWM PCA (color = physical progress). Low effective rank indicates a concentrated covariance spectrum, not necessarily complete representational degeneration. Effective rank uses the participation-ratio definition over covariance eigenvalues.
+> LS-JEPA LS-JEPA
+> LS-JEPA
+> 4.0 3.5 3.0 2.5 2.0 1.5 1.0 0.5 20 15 10 5
+
+Push-T · LS-JEPA Cube · LS-JEPA Reacher · LS-JEPA Two-Room · LS-JEPA 
+
+Figure 13. PCA projections and effective rank. LS-JEPA (top) and LeWM (middle) projections are coloured by physical progress. The lower panels report effective ranks for states zt and endpoint displacements ∆z.LS-JEPA places more variance in its leading components than LeWM. 
+
+Low effective rank raises a reasonable concern about loss of information. It does not, on its own, mean that the encoder maps every input to the same point. Here, feature standard deviations remain non-zero, mean pairwise cosine similarities are low ( 0.049 –0.113 ), and no dead dimensions are detected. These checks rule against a trivial constant representation, while leaving open whether useful information has been lost in low-variance directions. 20 Preprint 
+
+Table 9. Reduction in rollout error relative to LeWM at matched environment steps. Positive values indicate lower error for LS-JEPA. Raw L2 is measured in each model’s native latent space and is retained for its operational relevance to model-space prediction. Relative error normalizes by each model’s one-step error, whereas Var.-norm. MSE divides per-dimension squared error by ground-truth feature variance, without one-step normalization. None of these metrics removes dependence on representation geometry.                                                 
+
+> Task Metric 10 steps 25 steps 50 steps
+> Push-T Raw L2 +48 .80% +71 .40% +81 .28%
+> Relative ek/e 1+28 .22% +59 .91% +73 .76%
+> Var.-norm. MSE −32 .01% +62 .69% +81 .22%
+> Cube Raw L2 +54 .15% +72 .35% +78 .16%
+> Relative ek/e 1+24 .96% +54 .75% +64 .26%
+> Var.-norm. MSE +31 .57% +78 .77% +85 .84%
+> Reacher Raw L2 +65 .38% +72 .27% +77 .82%
+> Relative ek/e 1+20 .76% +36 .53% +49 .22%
+> Var.-norm. MSE −342 .42% −202 .87% −80 .38%
+> Two-Room Raw L2 +88 .92% +89 .99% +91 .21%
+> Relative ek/e 1+10 .61% +19 .18% +29 .08%
+> Var.-norm. MSE +65 .62% +72 .37% +76 .55%
+
+What low rank tells us about control. Effective rank measures how variance is distributed, not what that variance represents. Cube is a useful example: LS-JEPA’s displacement rank is 7.72 ,compared with 75 .05 for LeWM, yet its action probe is better. The probe rises from R2 = 0 .105 to 
+
+0.369 , and Direct and TTR both reach 100% success. PCA and UMAP make this structure visible but do not identify a unique physical coordinate system. The other tasks show why rank alone is an incomplete diagnostic. Push-T combines low rank with a positive action probe and success rates of 92 .3% for Direct and 96 .0% for TTR. Reacher has feature standard deviation 0.1461 and weak linear probing; Direct reaches 80% , but TTR raises success to 
+
+99 .7% . Two-Room has the lowest state effective rank and weak probing, yet Direct, Pure CEM and TTR all reach 100% . The relation between the spectrum, action reconstruction and goal reaching differs across tasks. 
+
+Interpretation. We describe LS-JEPA’s representation as spectrally concentrated and anisotropic. LeWM’s anti-collapse regularization favours broader spectral use, whereas LS-JEPA also trains end-point displacements to recover actions while remaining predictive. That combination may concen-trate control-related variation in fewer directions, but the present diagnostics do not test this explana-tion directly. They also do not establish low intrinsic dimensionality or show that every suppressed direction is irrelevant. A more direct test would project onto the top-k components and measure how control performance changes with k.A.10 CROSS -M ODEL ROLLOUT COMPARABILITY 
+
+Protocol and error measures. We initialize both models from the same ground-truth context and roll them forward autoregressively under the recorded offline actions. This measures recursive prediction without changes in action selection from closed-loop feedback. Table 9 reports error reductions at matched environment steps using three normalizations. Raw L2 measures each predictor’s error in its own latent coordinates. For temporal growth, we use 
+
+˜ek = ek/(e1 + ϵ), which expresses later error relative to each model’s one-step error. Variance-normalized MSE instead divides per-dimension squared errors by ground-truth feature variance. We use the one-step ratio as the primary comparison of error growth, while retaining the other two measures to expose their different behaviour. None of these normalizations creates a shared physical-state metric across encoders. 
+
+Absolute errors and representation scale. Table 10 gives the absolute quantities behind the nor-malized results in Sec. 4.3. The feature variances differ substantially, especially on Reacher: 0.026 
+
+for LS-JEPA and 0.987 for LeWM. Smaller raw distances can therefore reflect a smaller represen-tation scale as well as prediction quality. On Reacher, LS-JEPA has lower raw error and slower 21 Preprint 
+
+Table 10. Absolute open-loop rollout statistics. ek is raw Euclidean model-space error, ˜ek = ek /e 1, and evar 
+
+> k
+
+is variance-normalized per-dimension MSE. With frame skip five, k = 5 and k = 10 correspond to 25 and 50 environment steps.                                                                              
+
+> Task Model Feat. var. e1e25 e50 ˜e25 ˜e50 evar 25 evar 50
+> Push-T LS-JEPA 0.148 0.768 0.910 1.084 1.185 1.413 0.0326 0.0508 LeWM 0.996 1.076 3.181 5.794 2.956 5.384 0.0874 0.2704 Cube LS-JEPA 0.269 0.531 0.577 0.636 1.087 1.197 0.0068 0.0082 LeWM 1.005 0.869 2.087 2.910 2.402 3.350 0.0318 0.0582 Reacher LS-JEPA 0.026 0.486 0.503 0.505 1.036 1.040 0.0569 0.0550 LeWM 0.987 1.111 1.814 2.277 1.632 2.049 0.0188 0.0305 Two-Room LS-JEPA 0.034 0.428 0.485 0.542 1.133 1.267 0.0421 0.0660 LeWM 0.954 3.454 4.844 6.172 1.402 1.787 0.1523 0.2816
+
+relative growth, but LeWM has lower variance-normalized MSE at all three reported horizons. This disagreement limits what we can conclude from the raw rollout curves. 
+
+Attempted alignment to LeWM coordinates. We also tried evaluating LS-JEPA predictions af-ter mapping them into the frozen LeWM space with a batch-fitted ridge regression. This is a post-hoc alignment of separately learned embeddings, rather than an evaluation through a shared frozen encoder. Mapped LS-JEPA errors were larger than LeWM’s at every reported horizon. At 10/25/50 environment steps, the reductions were −276 .94 / − 103 .29 / − 38 .19% on Push-T and 
+
+−575 .14 / − 294 .38 / − 199 .16% on Cube. They were −457 .58 / − 335 .32 / − 270 .21% on Reacher and −197 .43 / − 132 .54 / − 96 .55% on Two-Room. The map already has a large reconstruction residual when applied to ground-truth embeddings, be-fore any predicted rollout is introduced. Mapped errors consequently combine prediction error with the error of the coordinate alignment. We could not use this map to obtain a clean comparison of prediction quality. The spectral differences in A.9 offer one possible explanation for the alignment difficulty. LS-JEPA and LeWM have markedly different effective ranks and anisotropy, which a single fitted linear map must accommodate. The failed alignment alone does not establish which differences cause the residual. 
+
+What the rollout comparison supports. Under recorded actions, LS-JEPA has less drift in its own latent space and slower error growth relative to its one-step error. Variance normalization sup-ports this comparison on some tasks but favours LeWM on Reacher. We therefore do not interpret the rollout results as uniformly better physical-state prediction accuracy. Whether the learned mod-els support successful goal reaching is assessed separately in the closed-loop experiments. A.11 TRANSFERABILITY TO LEWAM To further evaluate the transferability of our proposed inverse dynamics module, we added our in-verse dynamics module to LeWAM and conducted additional experiments on the LIBERO bench-mark. As shown in Table 11, adding our inverse dynamics module consistently improves success rates across all four task suites. Specifically, performance increases by 6.30, 2.30, 3.00, and 7.80 per-centage points on Spatial, Object, Goal, and Long, respectively, resulting in an overall improvement of 4.85 percentage points in mean success rate (from 80.40% to 85.25%). These results demonstrate that our inverse dynamics module can improve performance when applied to another world model, supporting its transferability. 
+
+Table 11. Transfer of our proposed inverse dynamics module to LeWAM on the LIBERO benchmark. Success rates (%) are reported across four task suites. Mean is the unweighted average across the four suites.                     
+
+> Method Spatial Object Goal Long Mean
+> LeWAM (Fu et al., 2026) (our evaluation) 78.20 81.80 88.00 73.60 80.40 LeWAM + our inverse dynamics module 84.50 (+6 .30 )84.10 (+2 .30 )91.00 (+3 .00 )81.40 (+7 .80 )85.25 (+4 .85 )
+
+22 Preprint A.12 VISUAL FIDELITY AND FUTURE -PREDICTION QUALITY 
+
+We train a pixel decoder on frozen CLS representations. At each horizon, the decoder reconstructs the predicted latent representation, and the resulting image is evaluated against the corresponding observed frame using PSNR (dB). Gap 50 denotes the difference between oracle reconstruction PSNR and rollout prediction PSNR at environment step 50. A smaller gap indicates that the rollout retains more of the reconstruction quality available from the observed latent. 
+
+Table 12. Pixel prediction quality at matched environment steps. Pred. 5, Pred. 25, and Pred. 50 report rollout prediction PSNR (dB) at the corresponding steps. Gap 50 measures the oracle-to-rollout PSNR drop at step 50 (dB). Higher prediction PSNR and lower Gap 50 indicate better performance. Values in parentheses indicate the difference between LS-JEPA and LeWM. Task Model Pred. 5 ↑ Pred. 25 ↑ Pred. 50 ↑ Gap 50 ↓
+
+Two-Room LeWM 23.09 21.63 20.52 26.01 Two-Room LS-JEPA 41.01 (+17.92) 40.60 (+18.97) 39.07 (+18.55) 5.51 (-20.50) Push-T LeWM 31.01 27.88 25.23 7.16 Push-T LS-JEPA 29.86 (-1.15) 27.95 (+0.07) 25.72 (+0.49) 5.51 (-1.65) Cube LeWM 28.28 27.68 26.42 1.76 Cube LS-JEPA 29.29 (+1.01) 29.24 (+1.56) 28.76 (+2.34) 0.28 (-1.48) Reacher LeWM 38.72 34.34 32.14 9.39 Reacher LS-JEPA 37.27 (-1.45) 36.03 (+1.69) 34.67 (+2.53) 5.94 (-3.45) 
+
+At step 50, LS-JEPA achieves higher rollout PSNR and smaller oracle-to-rollout gaps on all four tasks. The largest rollout PSNR improvement occurs on Two-Room (+18.55 dB), while the smallest occurs on Push-T (+0.49 dB), as shown in Table 12. 23 Preprint A Decoder training on Two-Room     
+
+> PSNR (dB) 010 20 30 40
+> 5.3 022.0 31.3 512 35.0 36.7 1024 38.2 38.9 1536 39.9 40.3 2048 41.0 41.0 2560
+
+Decoder training steps 
+
+B Reconstructions at selected training steps      
+
+> Ground truth 0 steps 256 steps 768 steps 1536 steps 2560 steps
+
+Figure 14. Two-Room reconstruction during decoder training. With the encoder frozen, PSNR rises from 5.3 to 41.0 dB in 2,560 updates. 
+
+24 Preprint Push-T / Open Loop Prediction      
+
+> Real Imagined
+> 010 20 30 40 50
+
+OGBench-Cube / Open Loop Prediction      
+
+> Real Imagined
+> 010 20 30 40 50
+
+Reacher / Open Loop Prediction      
+
+> Real Imagined
+> 010 20 30 40 50
+
+Two-Room / Open Loop Prediction      
+
+> Real Imagined
+> 010 20 30 40 50
+
+Figure 15. Open-loop trajectories on Push-T, OGBench-Cube, Reacher and Two-Room. Columns show envi-ronment steps 0, 10, 20, 30, 40 and 50. The Cube rollout captures gripper motion but blurs the small object. Real and Imagined show observed and decoded open-loop frames at the same environment steps. 
+
+25 Preprint Cube / trajectory 1 / Open Loop Prediction      
+
+> Real Imagined
+> 010 20 30 40 50
+
+Cube / trajectory 2 / Open Loop Prediction      
+
+> Real Imagined
+> 010 20 30 40 50
+
+Cube / trajectory 3 / Open Loop Prediction      
+
+> Real Imagined
+> 010 20 30 40 50
+
+Cube / trajectory 4 / Open Loop Prediction      
+
+> Real Imagined
+> 010 20 30 40 50
+
+Figure 16. Four Cube trajectories. Real and Imagined show observed and decoded open-loop frames at the same environment steps. 
+
+26 Preprint Reacher / trajectory 1 / Open Loop Prediction      
+
+> Real Imagined
+> 010 20 30 40 50
+
+Reacher / trajectory 2 / Open Loop Prediction      
+
+> Real Imagined
+> 010 20 30 40 50
+
+Reacher / trajectory 3 / Open Loop Prediction      
+
+> Real Imagined
+> 010 20 30 40 50
+
+Reacher / trajectory 4 / Open Loop Prediction      
+
+> Real Imagined
+> 010 20 30 40 50
+
+Figure 17. Four Reacher trajectories. Real and Imagined show observed and decoded open-loop frames at the same environment steps. 
+
+27

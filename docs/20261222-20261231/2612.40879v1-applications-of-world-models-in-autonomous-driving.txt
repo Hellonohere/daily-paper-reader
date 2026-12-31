@@ -1,0 +1,1005 @@
+Title: Applications of world models in autonomous driving
+
+URL Source: https://arxiv.org/pdf/2612.40879v1
+
+Published Time: Fri, 25 Dec 2026 03:06:46 GMT
+
+Number of Pages: 23
+
+Markdown Content:
+REVIEW PREPRINT 
+
+# Applications of world models in autonomous driving 
+
+Zhengxian Chen 1, Pengyi Xiao 1, Boqi Li 2,* , Jiwei Yang 1, Lechen Hu 2, Wenfeng Guo 3, Jiapeng Li 1,Qizhang Wu 1, Yikai Zhang 1, Yanbiao Ma 4, Xiaoshuai Hao 5, Xiaoxi Hu 1, Chaosheng Huang 1,*  
+
+> 1
+
+School of Vehicle and Mobility, Tsinghua University, Beijing, China.  
+
+> 2
+
+School of Transportation Science and Engineering, Beihang University, Beijing, China.  
+
+> 3
+
+College of Automotive and Energy Engineering, Tongji University, Shanghai, China.  
+
+> 4
+
+Gaoling School of Artificial Intelligence, Renmin University of China, Beijing, China.  
+
+> 5
+
+Li Auto Inc., Beijing, China. 
+
+> *
+
+Correspondence to Boqi Li (boqili@buaa.edu.cn) or Chaosheng Huang (huangchaosheng@tsinghua.edu.cn). 
+
+Abstract 
+
+World models for autonomous driving predict how traffic scenes evolve and are increasingly used for data generation, representation learning, simulation and planning. The requirements for these applications vary considerably. A simulated driving sequence may provide useful training data yet offer little insight into how surrounding traffic would respond to an alternative manoeuvre. In this Review, we examine driving world models in terms of their future-state representations, rollout mechanisms and roles in the driving system. The choice between sensor observations, structured scene states and latent states affects which prediction errors are observable and how readily they can be assessed. How these errors accumulate depends in part on the rollout mechanism, whereas their consequences depend on the intended application. We examine the evidence for action-conditioned prediction and recursive rollout, two capabilities that require separate evaluation. Existing benchmarks reveal discrepancies between visual fidelity, trajectory adherence and closed-loop performance. To assess how long predictions remain useful for a particular task, we propose reporting the credible rollout horizon. We also consider how computational constraints and prediction reliability affect the use of world models in real-time driving systems. 
+
+Key points 
+
+• Driving world models can predict future sensor observations, structured scene states or latent states. The choice of representation affects which errors are observable and how they can be measured. • Following a prescribed ego trajectory and predicting how other road users respond to it are distinct capabilities of a driving world model. • A model can predict several future states in one pass. Recursive rollout requires feeding predicted states back into the model without new observations. • Visual fidelity alone cannot establish whether a simulated vehicle follows a prescribed trajectory or whether a planner can complete a route in closed-loop simulation. • We define the credible rollout horizon as the longest tested interval during which all task-specific measures stay within predefined limits. It depends on the evaluation protocol and reference data. • Onboard world models share computing resources with perception, planning and control. Testing the full system reveals whether predictions arrive before the control deadline. 
+
+1arXiv:2612.40879v1 [cs.RO] 24 Dec 2026 Applications of world models in autonomous driving Preprint 
+
+# 1 Introduction 
+
+Choosing a manoeuvre in traffic requires anticipating how other road users might respond. Conventional autonomous-driving systems address this problem through separate perception, prediction, planning and control modules 1. Some end-to-end models learn to map egocentric observations directly to control com-mands 2, whereas planning-oriented approaches such as UniAD jointly optimise perception and prediction for planning 3. A further question is whether these systems can predict how the same traffic scene would evolve under different manoeuvres. In DriveWAM, a world–action model, predicted video features guide action generation 4. Selecting an appropriate moment to brake, however, tells us little about how well a model predicts the response of a following vehicle. This response may be visible in a video, an occupancy grid or a vehicle trajectory, whereas latent predictions may require a separate readout. Previous reviews have examined driving world models from several perspectives 5–13 , including video generation, future-state representation and planning (Table 1c). Classifying models by what they predict helps clarify what information each representation preserves and how predictions can be evaluated. The accuracy required of a prediction and the length of time for which it must remain reliable depend on its intended use. In this Review, we examine how driving world models represent future states, how they predict the evo-lution of a traffic scene and how their predictions are used in autonomous driving (Fig. 1). We discuss how the choice of representation affects which prediction errors can be detected and how different rollout mechanisms influence their accumulation over time. We distinguish two capabilities that require separate evaluation, namely predicting how the environment responds to alternative actions and continuing a roll-out from previously predicted states without new observations. Finally, we consider the implications of these capabilities for simulation, planning and real-time deployment. 
+
+# 2 Definition, components and capability criteria of driving world models 
+
+A driving world model uses past observations to predict how a traffic scene will evolve. In model-based reinforcement learning, agents use predicted outcomes to plan or learn a policy 14, 15 (Fig. 1a). In Ha and Schmidhuber’s World Models 16 , the vision module (V) encodes each image as a vector zt and the memory module (M) summarises past experience in a recurrent state ht. The controller (C) uses (zt, h t)
+
+to select an action. Given this state and action, M predicts a distribution over zt+1 . PlaNet uses learned latent dynamics for online planning, whereas Dreamer learns a policy from trajectories imagined in latent space 17, 18 .Driving can be modelled as a partially observable Markov decision process (POMDP) 1. For example, a lorry may obscure part of a queue from the camera on an approaching vehicle. Let st denote the state of the ego vehicle and its surroundings, at the action taken and ot the sensor observation. With additive noise, the state transition and observation equations take the form 17, 19 
+
+st+1 = f (st, a t) + wt, (1) 
+
+ot = h(st) + vt. (2) In equation (1), f describes how the scene evolves and wt represents process noise. In equation (2), h
+
+maps the scene to the quantities measured by the sensors and vt represents measurement noise. A model can infer a predictive state from observations and past actions. Some models also accept a candidate ego action (Fig. 1b). For these models, an encoder E, learned transition F and readout Rℓ at level ℓ give 
+
+ˆst = E(o≤t, a <t ), ˆst+1 = F (ˆ st, a t), ˆy(ℓ) 
+
+> t+1
+
+= Rℓ(ˆ st+1 ). (3) 
+
+> 2
+
+Applications of world models in autonomous driving Preprint World models for autonomous driving: lineage, definition and analytical framework 
+
+## a Parallel research lineages 
+
+1990s  2000s  2010s  2020s  future 
+
+> Autonomous -driving
+> architectures  World  models
+
+Modular systems  End -to -end driving  Planning -oriented  end -to -end  Vision -language -action 
+
+Internal models in MBRL 
+
+internal dynamics  → latent dynamics  → recurrent imagination  → generative simulation 
+
+Latent world models  Latent imagination  Driving world models 
+
+> DARPA Urban Challenge
+> rule -based
+> explicit interfaces
+> Bojarski et al.
+> CNNs
+> direct mapping
+> UniAD
+> transformers
+> Joint optimization
+> DriveVLM
+> Multimodal LLMs
+> reasoning
+> (Schmidhuber,1990),(Sutton,1991)
+> Internal transition models dynamics learning
+> Ha & Schmidhuber
+> VAEs compressed states
+> PlaNet/Dreamer
+> RSSM policy learning
+> GAIA-1/OccWorld/Drive-WM
+> Diffusion/transformers driving simulation
+
+What will the world become after an action 
+
+is taken? 
+
+hand -designed interfaces  → jointly learned representations  → foundation models & reasoning 
+
+## b Formal definition 
+
+## c Representational levels and validation paths 
+
+## d Orthogonal taxonomy and review navigation 
+
+2026 
+
+2020s 1990s  2000s  2010s  future 2026 
+
+Action‑conditioned prediction 
+
+ˆst =
+
+E(o≤t , a <t )ˆst+1 =
+
+F (ˆ st , a t )
+
+Action conditioning 
+
+Some models take an ego action as input. Others predict ego motion jointly with the scene. 
+
+Fig. 1. Driving world models and the three axes of this Review. a , A driving policy selects an action. A world model predicts how the scene will evolve. b, In this action-conditioned example, an encoder estimates the current state, a transition predicts the next state and a readout produces the output. Action conditioning and recursive rollout can be tested separately. c, The three levels of representation comprise observations, scene states (entities and geometry) and latent states. d, Drive-OccWorld illustrates how representation, rollout and system role are related. It recursively updates a latent bird’s-eye-view state and decodes occupancy to compare candidate trajectories. 
+
+3Applications of world models in autonomous driving Preprint 
+
+In equation (3), ˆst represents what the model can infer about st from the available history. For example, it may encode the likely length of a partly hidden queue. The readout Rℓ maps the predicted state to a future sensor observation, a structured scene state or a latent feature. MILE reconstructs a semantic bird’s-eye view from a latent state 20 . GAIA-1 predicts discrete image tokens and decodes them into video 21 . Future features can also be predicted directly (Box 1). For a given ego action, other road users may respond in several ways. A model can represent this un-certainty by predicting a distribution over future states. Models that predict ego motion jointly with the scene can omit the candidate action. Each prediction-unit call returns K successive states. For call m, let c(m) denote the input context, a(m)
+
+the action sequence, if supplied, and ˆs(m) = (ˆ stm+1 , . . . , ˆstm+K ) the predicted states. Successive calls start S steps apart, so tm = t + ( m − 1) S. A rollout of M calls is then written as 
+
+ˆs(m) ∼ pθ( · | c(m), a(m)), 1 ≤ m ≤ M, c(m+1) = US
+
+(
+
+c(m), ˆs(m))
+
+, 1 ≤ m < M. (4) Equation (4) helps distinguish two capabilities (Fig. 1b). Action conditioning is the ability to predict a physically plausible change in the scene when only the ego action or trajectory varies. Supplying an action as input does not establish that the model predicts an appropriate response. 
+
+Recursive closure is the ability to continue a rollout from the model’s own predicted states without new observations. In a recursive rollout, M > 1 and US uses those states to form the context for the next call. Predicting several future states in a single call does not test this feedback. The role of the ego trajectory illustrates this distinction (Table 1a). Drive-WM generates a multiview video clip for each candidate trajectory 22 . Comparing these clips can reveal how the predicted scene changes with the manoeuvre. OccWorld feeds predicted scene tokens back into the model to forecast both occupancy and ego motion 23 . The trajectory is itself a prediction, so the response to alternative ego actions remains untested in this setting. How we check a prediction depends on its representation (Fig. 1c). A speed profile can show when a vehicle slows down. In video, this may require tracking the vehicle across frames. A latent prediction usually requires a separate readout or a downstream task. 
+
+Box 1 | Driving world models and related research areas 
+
+Spatial intelligence. Spatial intelligence enables a driving system to understand the spatial relationships among road users and their surroundings. Bird’s-eye-view (BEV) representations and three-dimensional oc-cupancy grids encode the geometry of a traffic scene 24, 25 . Neural radiance fields and 3D Gaussian splatting (3DGS) enable scene reconstruction and novel view synthesis 26, 27 , whereas 4D Gaussian splatting (4DGS) extends this capability to dynamic scenes 28 . Atlas unifies scene reconstruction and generation through view synthesis, with independent control over camera pose and time 29 . Martel builds on this approach to gener-ate persistent 3D scenes from a single image 30 . In driving, a further question is how the scene evolves in response to a vehicle’s manoeuvre. Drive-OccWorld, for example, predicts future occupancy and motion given a candidate ego trajectory 31 .
+
+Time-series forecasting. Time-series forecasting uses historical observations to estimate the future values of one or more variables. In automotive applications, these variables include traffic flow, vehicle speed and power demand 32, 33 . State-space models provide a classical framework for representing temporal depen-dencies 34 . Driving world models share many of the underlying principles, including the estimation of the current state from past observations and the prediction of its subsequent evolution 20 . The prediction targets can extend to video frames, vehicle trajectories and spatial occupancy 35–37 . Many forecasting methods ex-trapolate from recorded driving behaviour, although some trajectory predictors also account for how other road users might respond to a proposed ego trajectory 38 . Both forecasting and world modelling can involve direct multi-horizon prediction or recursive rollout 39 .
+
+> 4
+
+Applications of world models in autonomous driving Preprint 
+
+Box 1 | Driving world models and related research areas (continued) 
+
+End-to-end driving and world–action models. End-to-end driving systems learn to map egocentric ob-servations to control commands or planned trajectories 2, 3, 40 . Vision–language models can further support decision-making through scene interpretation and reasoning about possible manoeuvres 41 . A world model can contribute to this process by predicting the consequences of a driving action. How these predictions inform planning varies across systems. Drive-WM evaluates candidate trajectories using predicted videos 
+
+> 22
+
+, whereas LAW uses the prediction of future scene features as a training signal for an end-to-end planner 
+
+> 42
+
+. World–action models such as DriveWAM learn to generate video and actions jointly 4. A single driving system can therefore learn both to select actions and to predict how the environment evolves. 
+
+Driving simulators. Driving simulators provide interactive and resettable environments for training and evaluating autonomous driving systems. The evolution of a simulated scene can be governed by physical models, traffic rules, learned dynamics or a combination of these approaches. Platforms such as CARLA incorporate engineered models of vehicle dynamics and traffic behaviour 43, 44 . OASim uses neural rendering to reconstruct recorded driving scenes and supports trajectory editing 45 . In DriveArena, a traffic manager updates the scene in response to the ego trajectory, and a generative model renders the corresponding camera views 46 . Within such systems, a world model can predict how the environment evolves in response to successive actions. A learned model may also be used solely for rendering, leaving the evolution of traffic to other components of the simulator. 
+
+# 3 Three levels of future‑state representation 
+
+Driving world models differ in how they represent the future driving environment. Some predict sensor ob-servations, others describe the motion of traffic participants or the spatial occupancy of the scene, and oth-ers predict the evolution of learned latent states. We distinguish these three levels according to the model’s primary readout (equation (3)), which may differ from the state propagated during rollout (Table 1a). 
+
+3.1 Observation‑level prediction 
+
+Observation-level world models use past sensor data to predict future measurements 7. For cameras and LiDAR, the readout in equation (3) can take the form 
+
+ˆot+1 = Robs (ˆ st+1 ) = 
+
+
+
+ˆIt+1 , camera ,
+
+{ˆq(j)
+
+> t+1
+
+}Nt+1  
+
+> j=1
+
+, LiDAR .
+
+Here, ˆIt+1 is a predicted image and ˆq(j) 
+
+> t+1
+
+∈ R3 is the jth of Nt+1 predicted LiDAR points. Succes-sive predictions yield videos or point-cloud sequences. Some models also take the ego vehicle’s actions or planned trajectory as input. These predictions retain much of the visual and geometric detail of the driving environment and can serve as sensor inputs in simulation. However, directly modelling these high-dimensional and often redundant observations can be computationally demanding 21, 47 .
+
+Future image and video prediction 
+
+Image and video prediction captures the appearance and motion of objects in a driving scene. Pre-dicted videos need to preserve spatial relationships among road users over time and across camera views. Delphi 48 , for example, shares noise across camera views and aligns features over time to improve spatial and temporal consistency. Autoregressive models differ in the sequences they predict. GAIA-1 21 predicts visual tokens and uses a diffusion decoder to generate video. DrivingGPT 49 interleaves visual and action tokens to learn scene dynamics and trajectory planning jointly. The conditions supplied to a video model determine which aspects of a driving scenario can be varied. These include scene geometry, specified through road layouts and three-dimensional bounding boxes in DriveDreamer 50 , and ego motion, specified through driving commands, steering angles or speeds in Vista 51 . GAIA-2 52 combines information about ego motion, other road users and environmental attributes. 
+
+5Applications of world models in autonomous driving Preprint 
+
+Conditioning video generation on candidate trajectories also enables their comparison during planning, as in Drive-WM 22 .Although video prediction preserves rich visual information, recovering three-dimensional geometry and object motion from the generated images requires accounting for camera motion and perspective. LiDAR provides a complementary source of geometric information through direct range measurements. 
+
+Future point-cloud prediction 
+
+Future point-cloud prediction estimates the three-dimensional measurements that a LiDAR sensor will acquire at subsequent time steps. Unlike images, point clouds provide explicit depth information. Their sparsity, irregular spatial distribution and lack of point-to-point correspondence across successive scans make modelling scene dynamics challenging. Point-cloud generation and forecasting serve several purposes in autonomous driving. LiDARGen 53 
+
+learns the distribution of LiDAR observations to generate realistic scans. Copilot4D 54 encodes past scans as discrete tokens and uses conditional discrete diffusion to predict future point clouds. ViDAR 55 uses point-cloud forecasting as a self-supervised pretraining task. By predicting future point clouds from past camera images, its visual encoder learns features that capture scene geometry and motion and support downstream detection, prediction and planning. The point cloud recorded at any given time depends on the geometry of the scene, the sensor pose and the sampling pattern. Khurana et al. 37 exploit this relationship by rendering future point clouds from predicted four-dimensional occupancy fields. Their approach illustrates how sensor observations can provide supervision for learning the underlying spatial and temporal structure of a driving scene. 
+
+3.2 Scene‑level prediction 
+
+Scene-level models describe the future driving environment in terms of individual road users or the space they occupy. At a road junction, for example, an entity-level model can predict the trajectory of each approaching vehicle. A geometry-level model can estimate which parts of the junction are likely to be occupied at successive time steps. 
+
+Entity-level prediction. 
+
+The state of an individual road user can be described by its position, velocity and heading. For a scene containing multiple road users, the predicted states at time t + 1 can be expressed as 
+
+ˆXt+1 = Rent (ˆ st+1 ) = {ˆx(i)
+
+> t+1
+
+} 
+
+> i∈I t+1
+
+,
+
+ˆx(i) 
+
+> t+1
+
+= (ˆp(i)
+
+> t+1
+
+, ˆv(i)
+
+> t+1
+
+, ˆψ(i)
+
+> t+1
+
+).
+
+Here, It+1 indexes the road users present in the predicted scene, and p, v and ψ denote position, ve-locity and heading, respectively. The sequence of predicted positions for each road user defines its future trajectory. A road user may follow several plausible trajectories from the same initial state. Wayformer combines map information and the motion histories of multiple road users through an attention mechanism to predict these alternatives 56 . MTR uses learned motion queries to identify possible intentions and progressively refine the corresponding trajectories 57 .The motion of one road user often depends on that of others. A trajectory that appears plausible for an individual vehicle may conflict with the predicted trajectory of another. MTR++ accounts for interac-tions among road users through a shared scene representation and mutually guided intention queries 58 .MotionLM models the joint distribution of future trajectories by autoregressively generating interleaved sequences of discrete motion tokens 59 .In interactive traffic simulation, road users can adjust their behaviour as the scene evolves. TrafficBots con-ditions each agent’s policy on its destination and a latent variable representing driving style 60 . TrafficSim  
+
+> 6Applications of world models in autonomous driving Preprint
+
+repeatedly applies a joint policy to the evolving traffic scene during simulation 61 . At the city scale, SceneDiffuser++ also models traffic signals and the arrival and departure of road users 62 .Interactive simulation also enables the generation of safety-critical scenarios that are rarely encountered in recorded driving data. CCDiff uses a graph of interactions among road users to guide the diffusion process 63 . Adv-BMT starts from a specified hazardous state and simulates backwards to reconstruct the sequence of events that could have led to it 64 .
+
+Geometry-level prediction. 
+
+Collision avoidance and motion planning depend on the spatial extent of obstacles and the free space between them. A common representation of this spatial information is a probabilistic occupancy field, 
+
+ˆOt+1 = Rgeo (ˆ st+1 ),
+
+ˆOt+1 : Ω → [0 , 1] .
+
+For a location r in the spatial domain Ω ⊆ R3, ˆOt+1 (r) gives the probability that this location will be occupied at time t + 1 . Semantic labels and motion vectors can further describe what occupies the region and how it moves. LiDAR measurements provide a means of learning occupancy fields without requiring individual object annotations. Differentiable raycasting allows predicted occupancy to be rendered into LiDAR ranges and compared with recorded measurements 65 . UnO uses the free space along each laser ray and the occupied region near its return to learn a continuous field that can be queried at arbitrary locations in space and time 66 . Occ4cast extends occupancy prediction to regions occluded from the sensor and forecasts how occupancy evolves 67 . DIO further decomposes a continuous 4D occupancy–flow field into scene-level and instance-level components, linking occupied regions to individual objects 68 .In an ego-centred grid, even a stationary roadside barrier changes position as the vehicle advances. A shared coordinate frame helps distinguish ego motion from object motion. Occupancy Flow Fields asso-ciates an occupancy probability with a motion vector in each grid cell to describe the movement of road users 69 . COME separates the evolution of the surrounding scene from changes in viewpoint caused by ego motion 70 .Much of the driving environment remains unchanged between successive observations. I 2-World exploits this property by separately encoding spatial structure within each frame and temporal changes across frames 71 . ResWorld uses differences between successive bird’s-eye-view (BEV) features to predict the future spatial distribution of moving objects 72 . In streaming occupancy estimation, GaussianWorld up-dates a scene represented by 3D Gaussians as new observations become available, accounting for static structures, moving objects and newly visible regions 73 .Occupancy prediction and trajectory planning can inform one another. DynamicCity generates 4D oc-cupancy sequences conditioned on driving commands or trajectories 74 , and SparseWorld-TC predicts occupancy from planned ego motion using a sparse spatial representation 75 . These predictions can also guide trajectory selection and refinement. Drive-OccWorld uses predicted occupancy to evaluate candi-date trajectories 31 . OccDriver refines each candidate using its predicted occupancy flow 76 , and SeerDrive iteratively updates both future BEV representations and planned trajectories 77 .The distinction between entity-level and geometry-level predictions becomes apparent when considering prediction errors. At a road junction, exchanging the identities of two vehicles during prediction could leave the occupied regions unchanged while producing incorrect trajectories for both vehicles. Conversely, an occupancy field can represent an obstacle even when it has not been identified and tracked as a separate object. How accurately its boundaries can be resolved depends in part on the spatial resolution of the field.  
+
+> 7Applications of world models in autonomous driving Preprint
+
+3.3 Latent‑level prediction 
+
+A driving world model can predict the features that a visual encoder would extract from a future image. LAW, for example, uses the current scene representation and the planned ego trajectory to predict these features. During training, it compares them with features extracted from the next recorded frame 42 .In latent-level prediction, the target is itself a learned representation. Two common forms are a continuous feature vector and a sequence of discrete tokens, 
+
+ˆzt+1 = Rlat (ˆ st+1 ),
+
+ˆzt+1 ∈
+
+
+
+Rd, continuous features ,
+
+VL, discrete tokens .
+
+Here, d is the feature dimension, V the token vocabulary and L the sequence length. When the state propagated during rollout is itself the prediction target, Rlat can be the identity map. Features or tokens arranged on a grid can preserve the spatial layout of a scene. A recurrent state can also retain information about how the scene has evolved. MILE and Think2Drive combine recurrent memory with a stochastic component that allows the model to represent several possible futures for a given history and ego action 20, 78 .Compression can limit the model’s ability to distinguish between driving situations. A latent state may preserve a vehicle’s distance from a junction while losing information about its approach speed. This loss can impair the prediction of when the vehicle will reach the junction. The training objective influences which information the model retains. MILE uses the same latent state to imitate expert driving and reconstruct a semantic bird’s-eye view 20 . Think2Drive trains a driv-ing policy on imagined trajectories using predicted rewards and episode termination signals 78 . Latent predictions can also help a planner evaluate action sequences 79 , refine a proposed action 80 or retrieve candidate trajectories 81 .Decoding serves different purposes. In DriveWorld, predicting occupancy and ego actions helps the model learn a representation for downstream tasks 82 . In other models, the decoded observations or scene states are the primary outputs 23, 47, 54 . Table 1a therefore classifies Copilot4D by its predicted point clouds and OccWorld by its predicted occupancy, although both use discrete tokens internally. Accurate reconstruction of road geometry can coexist with errors in predicted vehicle motion. Discrepan-cies between decoded and recorded trajectories may arise during encoding, state prediction or decoding. 
+
+3.4 Trade‑offs across the three levels 
+
+The choice of representation affects both the information available to a driving system and how readily prediction errors can be identified. Predicted images and LiDAR scans preserve rich sensory detail and can be compared directly with recorded observations 21, 51, 54 . Extracting the motion of individual vehi-cles or the space available for driving, however, requires further processing. Trajectories and occupancy maps provide this information more directly 31, 60 , although their accuracy is constrained by the spatial resolution, object categories and quality of the reference annotations 23, 90 .Latent representations allow a world model to predict future states without reconstructing the full sensor observations at every step 78 . This can reduce the computational cost of prediction, although the infor-mation retained in the latent state is more difficult to assess independently 20, 42 . In practice, these rep-resentations are often combined. Drive-OccWorld, for example, propagates a latent BEV representation and decodes future occupancy to evaluate candidate trajectories 31 . The representation used to describe a future scene can therefore differ from the state used to predict its subsequent evolution. 
+
+> 8
+
+Applications of world models in autonomous driving Preprint 
+
+Table 1. Representations, rollout mechanisms and system roles of driving world models. 
+
+a | Predictions, ego actions and rollout mechanisms in 21 driving world models. 
+
+Model and dataset Primary output Internal state Ego-action input Action-response test Rollout mechanism Prediction horizon Observation level — images and video GAIA-1 21 
+
+Wayve 
+
+Video frames Discrete image tokens Speed and curvature (optional) Q Autoregressive tokens, diffusion decoder Minutes in free generation 
+
+DriveDreamer 50 
+
+nuScenes 
+
+Video and driving actions Road and object features Velocity and yaw angle Q Recurrent layout prediction, then diffusion 16 video frames 
+
+Drive-WM 22 
+
+nuScenes 
+
+Multiview video Multiview video latents Candidate trajectory Q Direct clip prediction 8-frame training clips 
+
+Vista 51 
+
+OpenDV, nuScenes, Waymo 
+
+Video frames Continuous video latents Command, goal, trajectory or controls T + Q Blockwise recursive rollout 2.5 s clips, 15 s example 
+
+DrivingWorld 83 
+
+nuPlan, nuScenes, private data 
+
+Video and ego poses Image and pose tokens Optional ego trajectory Q Autoregression across frames and tokens Over 40 s in examples 
+
+ReSim 84 
+
+OpenDV, NAVSIM, CARLA, Waymo 
+
+Video frames Video latents Waypoints and optional command T + I Clips with policy feedback 4 s clips, 30 s example 
+
+Observation level — point clouds Copilot4D 54 
+
+nuScenes, KITTI, Argoverse 2 
+
+LiDAR scans Discrete BEV tokens Future ego poses Q Autoregressive scans via discrete diffusion 1 and 3 s 
+
+HERMES 85 
+
+nuScenes, OmniDrive 
+
+Point clouds and text BEV features and world queries Planned positions and headings Q Direct prediction at multiple times 3 s 
+
+LiDARCrafter 86 
+
+nuScenes 
+
+LiDAR sequences Range images and 3D layouts Ego poses for warping NR Iterated warping and diffusion 5 frames for object motion 
+
+Scene level — entities and interactions TrafficBots 60 
+
+WOMD 
+
+Agent trajectories Agent histories, goals and driving styles Ego state in shared scene NR Recurrent policies and vehicle dynamics 8 s 
+
+GUMP 87 
+
+WOMD, nuPlan 
+
+Agent states Discrete agent tokens Policy-generated ego states I Autoregressive state prediction 8 s simulation, 4 s planning 
+
+SceneDiffuser++ 62 
+
+WOMD-XLMap 
+
+Agent motion, entry, exit and signal states Agent and signal tensors, validity masks Motion from a planner I Joint diffusion with replanning 60 s simulation 
+
+Scene level — occupancy and geometry OccWorld 23 
+
+Occ3D-nuScenes 
+
+Occupancy and ego trajectory Scene and ego tokens None (ego motion predicted) N/A Autoregressive scene and ego tokens 3 s 
+
+Drive-OccWorld 31 
+
+nuScenes, nuScenes-Occupancy, Lyft Level 5 
+
+Occupancy, flow and ego trajectory BEV memory queue Velocity, steering, trajectory or command Q Recursive BEV prediction 2 s (nuScenes), 0.8 s (Lyft), 3 s planning 
+
+OccSim 88 
+
+Occ3D-nuScenes, UniOcc 
+
+Static occupancy and vehicle layouts Spatial occupancy latents Velocity and yaw rate NR Motion-compensated occupancy rollout 3,000 frames (static map) 
+
+Latent-level prediction MILE 20 
+
+CARLA 
+
+Latent states and controls Recurrent and stochastic states Acceleration and steering NR Recursive latent prediction 8 s example 
+
+Think2Drive 78 
+
+CARLA Leaderboard v2 
+
+Latent states, rewards and termination Recurrent and stochastic states Discrete controls NR Latent rollouts for policy learning 15-step returns, 50-step example 
+
+DriveWorld 82 
+
+nuScenes, OpenScene 
+
+Scene features for downstream tasks Dynamic memory and static features Predicted velocity and steering NR Recursive latent prediction in pretraining 4 steps (2 s) 
+
+LAW 42 
+
+nuScenes, NAVSIM, CARLA 
+
+Future scene features Image or BEV features Predicted trajectory NR Direct or two-step recursive prediction 0.5, 1.5 or 3 s (direct), 1.5 → 3 s (recursive) 
+
+DLWM 89 
+
+nuScenes, SurroundOcc 
+
+Future BEV features 3D Gaussians and scene queries Ego motion or predicted trajectory NR Direct latent and recursive occupancy prediction Next frame, 3 s for occupancy 
+
+Auto-JEPA 81 
+
+NAVSIM v1 and v2 
+
+Latent driving intent Trajectory embeddings Motion history and route command N/A Intent prediction, trajectory retrieval 4 s ego trajectory 
+
+b | System roles of driving world models and how their predictions are used. 
+
+System role Use of predictions Representative models Key evaluation question Data generation Generate scenes and sensor data GAIA-1, Vista, LiDARCrafter Do samples cover the target scenarios and retain their key features? Augment training data DriveDreamer, OccSim Do synthetic data improve performance on real test data? 
+
+Interactive simulation Simulate other road users TrafficBots, GUMP, SceneDiffuser++ Do other road users respond plausibly to a change in ego action? Feed images back to the policy ReSim Can the policy follow a route in closed loop using generated images? 
+
+Planning and policy learning 
+
+Predict or retrieve ego trajectories DriveDreamer, DrivingWorld, OccWorld, ReSim, Auto-JEPA, SceneDiffuser++ Are the trajectories consistent with the traffic scene and the intended route? Score or select candidate actions Drive-WM, Vista, ReSim, GUMP, Drive-OccWorld Can the model distinguish the effects of different manoeuvres? Learn a policy by imitation or from simulated experience MILE, Think2Drive, GUMP How well does the policy perform in an independent closed-loop test? 
+
+Predictive representation learning 
+
+Transfer predictive features DriveWorld, DLWM Does pretraining help perception, prediction or planning in matched tests? Use future-state prediction as an auxiliary task when training a planner LAW, DLWM Does the auxiliary task improve the same planner’s performance? 
+
+c | Previous reviews of driving world models and questions addressed in this Review. 
+
+Previous reviews Main focus Questions addressed in this Review 
+
+Fu et al. 5 Video generation and world modelling How can we test action conditioning and recursive rollout separately in video models? Guan et al. 7 , Tu et al. 10 Future-state representations and their applications Which prediction errors can we detect using sensor measurements, annotations or reconstructed scenes? Feng et al. 6 , Huang et al. 11 Future generation, planning and their interaction How do tests of ego trajectory prediction differ from tests of manoeuvre selection? Jia et al. 9 Robustness of driving world models How long do predictions remain reliable for a given task and evaluation protocol? Zeng and Dong 12 Latent representations and their evaluation How can we assess whether latent predictions retain the information needed for driving decisions? Chen and Liu 8 , Hu et al. 13 Connected driving and shared world models Can an onboard world model deliver the predictions needed for a driving decision before the control deadline? 
+
+a, Q, qualitative intervention. T, trajectory adherence. I, interactive simulation. NR, no direct test reported. N/A, not applicable (no candidate ego action for scene prediction). Re-ported horizons describe tasks or examples, without establishing reliability. 
+
+b, Models may serve several roles. Vista scores actions offline. We assign no downstream role here to Copilot4D or HERMES. BEV, bird’s-eye view. LiDAR, light detection and ranging. WOMD, Waymo Open Motion Dataset. 
+
+9Applications of world models in autonomous driving Preprint 
+
+# 4 Future rollout mechanisms of driving world models 
+
+4.1 Single‑call prediction and recursive rollout 
+
+Driving world models can predict several future states in a single call or use their own predictions to extend the rollout 39 . Following equation (4), we denote the number of states predicted per call by K and the number of calls by M . A single call ( M = 1 ) produces either a single-step prediction ( K = 1 ) or a direct multi-horizon prediction ( K > 1) (Fig. 2a). Recursive rollout requires multiple calls ( M > 1)in which predicted states provide the context for subsequent predictions without new observations. The rollout can proceed state by state ( K = 1 ) or in blocks ( K > 1). Let ∆τ denote the time between successive states and S the stride between calls. For 1 ≤ S ≤ K, the rollout spans H time steps and covers a prediction horizon T given by 
+
+H = K + ( M − 1) S, T = H∆τ. 
+
+Successive blocks overlap when S < K and cover KM consecutive steps when S = K.MILE and Think2Drive recursively predict latent states 20, 78 (Fig. 2b). Vista uses the last three frames of each predicted video clip to condition the next 51 , whereas GAIA-2 extends its predictions through overlap-ping temporal windows 52 . In both cases, errors in earlier predictions can propagate to subsequent clips. Recursive rollout can use a fixed action sequence ( open loop ) or a policy that selects actions from predicted states ( closed loop ). During free-running prediction, the model uses its own outputs as inputs, whereas 
+
+teacher forcing provides ground-truth states. In receding-horizon control, as in PlaNet 17 , the controller replans whenever a new observation becomes available. 
+
+4.2 Computational structure within a prediction unit 
+
+Dependencies between outputs constrain parallel computation within a prediction unit. GAIA-1 predicts image tokens sequentially 21 , whereas Drive-WM first generates reference-view videos and then synthe-sises intermediate views 22 . In GAIA-2, the network jointly estimates the latent velocity field across the prediction window at each solver step, although successive steps depend on one another 52, 91 .Predicting a single future state ( K = 1 ) may require several network evaluations. Epona, for example, uses multiple sampling steps to generate each video frame 92 . Vista uses 50 DDIM steps to generate a single video clip 51, 93 . These steps refine the same clip, whereas feeding its final frames into the next call extends the prediction horizon. In robotic manipulation tasks, DriftWorld generates future frames in a single forward pass 94 . The number of inference steps alone therefore gives little indication of how far ahead a model predicts. 
+
+4.3 Linking successive prediction calls 
+
+A prediction unit can generate one or more future states in a single call. Extending the rollout requires the model to carry information forward and, in action-conditioned models, to align subsequent actions with the predicted states. 
+
+Information passed between calls. Vista uses predicted video frames as context for the next call 51 .Think2Drive instead carries information forward in a recurrent latent state 78 , avoiding the need to decode and re-encode observations at each step. Retaining a longer history can increase memory requirements. DriveWAM limits this cost by storing selected video and action features in a bounded key–value cache 4.
+
+Block length and stride. HorizonDrive predicts a block of K frames from recent latent states and advances its sliding window by the same number of frames ( S = K)95 . When prediction blocks overlap ( S < K ), each subsequent call adds only S new time points, extending the prediction horizon by S∆τ .
+
+Timing of action inputs. Epona uses the action between successive frames to predict the next frame 92 ,whereas HorizonDrive receives a sequence of controls for the entire prediction block 95 . The control inputs can therefore vary from frame to frame even when several frames are predicted in a single call. 
+
+> 10
+
+Applications of world models in autonomous driving Preprint a Form a prediction unit to temporal rollout 
+
+## b Development of driving world models from 2022 to 2026 
+
+From a prediction unit to temporal rollout                  
+
+> Representation Rollout System roles Validation
+> observations ·scene states latent states single‑step ·direct multi‑horizon recursive rollout data generation ·interactive simulation planning and policy learning ·predictive representation learning appearance ·geometry ·action response uncertainty ·closed‑loop safety
+
+Fig. 2. Temporal rollout mechanisms and development of driving world models, 2022–2026. a , A prediction unit returns K states per call. One call ( M = 1 ) produces a single-step or direct multi-horizon prediction. With feedback of generated states, multiple calls ( M > 1) yield state-wise ( K = 1 ) or blockwise ( K > 1) recursive rollout. The stride S sets the spacing between calls. The diagrams illustrate possible error propagation. b, The timeline groups selected methods by emergence (2022–2023), diversification of representations and roles (2024), planning integration (2025) and joint world–action modelling (2026). Dates refer to publication or, where unavail-able, the first public preprint. 
+
+4.4 Error propagation and detection in long‑horizon rollouts 
+
+The same feedback that extends a rollout can also propagate prediction errors. When a model uses a pre-dicted state as input to the next call, errors in that state may persist over subsequent steps ( state feedback ). In closed-loop simulation, an inaccurate prediction may also influence the action selected by the planner, which in turn affects subsequent predictions ( action feedback ). As errors accumulate, the states encountered during rollout may increasingly differ from those observed 
+
+11 Applications of world models in autonomous driving Preprint 
+
+during training. HorizonDrive addresses this discrepancy through scheduled rollout recovery 95 . During training, it replaces parts of the observed history with model predictions while retaining the recorded future frames as targets. Assessing whether such training reduces drift requires measures that can detect errors as they emerge. A vehicle may briefly disappear, change identity or respond too late while the overall scene remains visually plausible. Fréchet Video Distance (FVD) can be more sensitive to the visual quality of individual frames than to inconsistencies between them 96 .The errors that can be detected depend on the model’s outputs. In Genesis, for example, vehicle positions can be compared across jointly generated video and LiDAR sequences 97 . Agreement between the two modalities, however, cannot rule out a shared error. For latent predictions, discrepancies observed after decoding may arise from the learned state transition, the decoder or both 12 .Where reference data are available, prediction accuracy can be tracked over time. On Occ3D, OccWorld-O uses reference 3D occupancy as input and achieves a mean intersection over union (mIoU) of 25.78% at 1 s, 15.14% at 2 s and 10.51% at 3 s 23, 90 . How long these predictions remain useful depends on the accuracy required for the task. The prediction horizon T describes how far ahead a model predicts. We define the credible rollout horizon 
+
+as the longest tested interval from the start of a rollout during which all task-specific measures remain within predefined limits, given a specified evaluation protocol and reference data. The first violation of any limit bounds this horizon. If all measures remain within their limits, the evidence extends only to the end of the test. 
+
+# 5 Evaluation framework and system roles of driving world models 
+
+The same prediction can be useful for one task and inadequate for another. A video of a braking manoeuvre may supply a training example. To test a planner in an interactive simulator, we also need to know how surrounding traffic responds when the planner brakes earlier or later. The data define the encounters available for study. The protocol specifies which actions can vary. The metric and its reference determine which errors the test can detect. 
+
+5.1 Benchmark data and evaluation protocols 
+
+A recorded driving scene can provide several kinds of reference data (Table 2a). Predicted images and LiDAR scans can be compared with subsequent observations in KITTI, KITTI-360 and nuScenes 98–100 .For the braking manoeuvre described above, vehicle trajectories reveal how soon the following vehicle began to slow down. Such trajectories are available in nuScenes, the Waymo Open Motion Dataset, Argoverse 2 and Lyft Level 5 100–103 .Evaluating the space occupied by a vehicle requires a geometric reference. Occ3D and OpenScene provide voxel-level occupancy annotations reconstructed from sensor observations 90, 104 . In one of the Cam4DOcc tasks, occupied space is approximated by annotated 3D bounding boxes 105 . UniOcc addition-ally provides voxel-level flow annotations to capture how occupied regions move over time 106 . The way these labels are constructed affects which geometric errors can be measured. WorldSimBench, DrivingGen and WorldLens assess the visual quality of generated videos alongside adherence to instructions or trajectories 107–109 . ACT-Bench estimates ego motion from generated videos to check whether the requested action was followed 110 . A prescribed trajectory provides a reference for ego motion. If it differs from the recorded trajectory, however, the responses of other road users to that manoeuvre remain unobserved. WOSAC assesses the realism of simulated traffic 111 , whereas ReactSim-Bench examines how surrounding vehicles respond when the ego vehicle deviates from its recorded trajectory 112 .When a world model supports planning, evaluation also extends to the decisions made from its predic- 
+
+> 12 Applications of world models in autonomous driving Preprint
+
+tions. NAVSIM v1 evaluates planned trajectories over 4 s while surrounding vehicles follow their recorded paths 113 . NAVSIM v2 incorporates precomputed follow-up scenes to approximate the effects of earlier decisions 114 . The CARLA Leaderboard and Bench2Drive evaluate driving over successive planning and control cycles in simulation 115, 116 . In both closed-loop settings of nuPlan, the planner can respond to sur-rounding traffic. The two settings differ in whether other vehicles follow recorded trajectories or respond to the ego vehicle’s actions 117 .
+
+5.2 Metrics, reference evidence and judges 
+
+In closed-loop simulation, the planner’s actions influence subsequent observations. Driving performance therefore depends on both the planner and the world model. Route completion measures the fraction of the planned route travelled. In WorldLens, mean route completion ranged from 6.89% to 13.51% across the five world models evaluated. The Arena Driving Score further accounts for driving quality by weighting route completion according to the safety and comfort of the planned motion 109 .The interpretation of a trajectory error depends on which trajectories are compared (Table 2a). In open loop, WorldLens compares the trajectories a planner produces from recorded and generated videos to as-sess planning consistency 109 . ACT-Bench compares the prescribed ego trajectory with the one estimated from the generated video to assess action following. Average displacement error (ADE) measures the mean distance between corresponding waypoints and can capture deviations that final displacement error (FDE) alone may miss 110 .Accurate prediction of ego motion can coexist with errors in the surrounding scene. In occupancy fore-casting, geometric intersection over union (IoU) measures the overlap between predicted and annotated occupied regions. An incorrect semantic label can leave this overlap unchanged. Mean IoU (mIoU) ac-counts for such errors by averaging IoU across semantic classes 105, 106 .For generated videos, peak signal-to-noise ratio (PSNR) measures pixel-level agreement between cor-responding frames 109 , whereas FVD compares distributions of video features 108 . Neither directly measures how realistic an individual video appears to a human observer. Automated judges such as WorldLens-Agent are trained to approximate human assessments 109 . In WorldSimBench, the Pearson correlation with human ratings of driving videos was 0.60 for the Human Preference Evaluator (HPE) and 0.28 for GPT-4o 107 .Within a benchmark, model rankings can vary with the metric (Table 2b). On DrivingGen’s ego-conditioned track, Wan2.2-I2V achieved the lowest FVD, whereas Vista achieved the lowest ADE 108 .In WorldLens, MagicDrive-V2 had the highest open-loop planning score and RLGF the highest mean route completion in closed loop 109 . Neither ranking establishes the credible rollout horizon . For a brak-ing manoeuvre, this would require tracking errors in the gap and relative speed over time against limits set for the task. 
+
+5.3 System roles of driving world models 
+
+How a driving system uses a prediction determines which errors matter most. We distinguish four roles (Table 1b and Fig. 3a). Each places different demands on what the model represents and how it predicts the evolution of a scene. A model can serve several roles. 
+
+Data generation. World models can generate samples for offline training and testing. For object detection in individual images, objects need to appear at their annotated locations. SimWorld uses bounding boxes and segmentation masks from a simulator to generate such images 120 . For a planner that infers motion from video, the relative movement of objects across frames also matters. Drive & Gen generates videos conditioned on the road layout, surrounding traffic and ego motion. Fine-tuning a planner on generated videos and then on real footage reduced its 5-s ADE on real driving data relative to fine-tuning on real footage alone 121 .
+
+> 13
+
+Applications of world models in autonomous driving Preprint 
+
+Table 2. Benchmarks and metrics for driving world models. 
+
+a | Tasks and evaluation protocols. 
+
+Evaluation task Dataset or benchmark Reference data or feedback Selected metrics Prediction from recorded driving scenes 
+
+LiDAR forecasting KITTI 98 , KITTI-360 99 , nuScenes 100 ,WOD 118 
+
+Predicted and recorded LiDAR scans at the same time Chamfer distance ↓37, 54 
+
+Motion forecasting WOMD 101 , Argoverse 2 102 ,Lyft Level 5 103 , nuScenes Predicted trajectories and recorded tracks of individual road users minADE ↓, minFDE ↓ (WOMD) Occupancy forecasting Occ3D 90 , OpenScene 104 , UniOcc 106 Voxel occupancy and semantic labels reconstructed from sensor data IoU ↑, mIoU ↑
+
+Instance prediction Cam4DOcc 105 Occupied voxels and instance identities tracked across successive frames Video panoptic quality ↑119 
+
+Video generation, action following and traffic simulation 
+
+Frame reconstruction WorldLens 109 Matched input and re-rendered frames PSNR ↑
+
+Video generation DrivingGen 108 Feature distributions of generated and recorded videos FVD ↓
+
+Video quality ratings WorldSimBench 107 (driving) HPE and human ratings of the same clips Pearson’s r ↑
+
+Action following ACT-Bench 110 , DrivingGen Prescribed ego trajectory and motion estimated from generated video ADE ↓ (both), FDE ↓ (ACT-Bench) Traffic realism WOSAC 111 Recorded speeds and accelerations compared with simulated distributions Likelihood scores ↑
+
+Traffic response ReactSim-Bench 112 Simulated responses of other vehicles to a change in the ego trajectory Collision count ↓,off-road rate ↓
+
+Planning and closed-loop driving 
+
+Plan consistency WorldLens (open loop) Trajectories from the same planner using recorded and generated videos Displacement error ↓
+
+Plan quality WorldLens (open loop) Plans from generated videos evaluated in non-reactive traffic Open-loop PDMS ↑
+
+NAVSIM v1 113 Recorded traffic during a 4-s simulation of the planned trajectory PDMS ↑
+
+NAVSIM v2 114 Follow-up scenes weighted by distance to the simulated ego endpoint EPDMS ↑
+
+Closed-loop planning nuPlan 117 Repeated planning with recorded or reactive traffic Route progress ↑,at-fault collisions ↓
+
+Route following CARLA Leaderboard 2.0 115 Successive observations as the policy drives a simulated route Route completion ↑,driving score ↑
+
+Bench2Drive 116 Short CARLA routes designed to test individual driving skills Success rate ↑,driving score ↑
+
+WorldLens (closed loop) New video generated after each planning decision Route completion ↑,Arena Driving Score ↑
+
+Training strategy Study Training condition Downstream metric 
+
+Synthetic data SimWorld 120 Pretraining with synthetic images Detection mAP ↑
+
+Drive & Gen 121 Fine-tuning with generated videos Planning ADE at 5 s ↓
+
+Predictive learning DriveWorld 82 Predictive pretraining of the encoder Detection mAP ↑
+
+LAW 42 Auxiliary prediction of future features Planning L2 error ↓
+
+b | Model comparisons within two benchmarks. 
+
+DrivingGen 108 Ego-conditioned video 
+
+Model 
+
+Video fidelity 
+
+FVD ↓
+
+Action following 
+
+ADE ↓
+
+Wan2.2-I2V 194.4 27.39 Cosmos-Predict2 260.5 22.38 CogVideoX 307.1 32.67 Vista 392.8 19.70 
+
+UniFuture 654.6 20.21 
+
+WorldLens 109 Planning from generated video 
+
+Model 
+
+Open loop 
+
+PDMS (%) ↑
+
+Closed loop 
+
+Route completion (%) ↑
+
+MagicDrive-V2 78.91 12.31 RLGF 78.45 13.51 
+
+DrivingSphere 76.02 11.02 DreamForge 75.51 10.23 MagicDrive 71.23 6.89 
+
+a, Arrows indicate whether higher ( ↑) or lower ( ↓) values are preferred. b, Values come from Table 3 of DrivingGen and Table 2 of WorldLens. We include all DrivingGen models in the top three for FVD or ADE (5 of 14) and all five WorldLens models tested in closed loop. Bold indicates the best reported value in each column. ADE, average displacement error. FDE, final displacement error. The prefix min indicates the minimum over candidate trajectories. FVD, Fréchet Video Distance. HPE, Human Preference Evaluator. IoU, intersection over union. mIoU, mean IoU. mAP, mean average precision. PDMS, Predictive Driver Model Score. EPDMS, Extended PDMS. PSNR, peak signal-to-noise ratio. LiDAR, light detection and ranging. WOD, Waymo Open Dataset. WOMD, Waymo Open Motion Dataset. WOSAC, Waymo Open Sim Agents Challenge. 
+
+14 Applications of world models in autonomous driving Preprint 
+
+Interactive simulation. A driving policy tested on a fixed video cannot alter the sequence of events. In closed-loop simulation, its actions influence what it observes next. For a policy π that selects an action from the history of simulated observations ˆo≤t, the learned transition and readout in equation (3) form a feedback loop with the policy, 
+
+at = π(ˆ o≤t),
+
+ˆst+1 = F (ˆ st, a t),
+
+ˆot+1 = Robs (ˆ st+1 ).
+
+(5) The predicted observation ˆot+1 in equation (5) informs the next action. ReSim provides this feedback in blocks, generating a video clip for each successive ego trajectory 84 . GUMP models the interaction at the level of individual road users, updating their motion as the policy controls the ego vehicle 87 . In either case, the ego vehicle’s own motion can change what the policy observes. Whether other road users respond plausibly to that motion requires separate evaluation 112 .
+
+Planning and policy learning. A world model can help a planner anticipate the consequences of a manoeuvre before committing to it. The ego trajectory can itself be a prediction, as in OccWorld, which forecasts ego motion jointly with future occupancy 23 . To compare alternative manoeuvres, a planner can supply candidate trajectories as inputs to the world model. ReSim generates a video for each candidate 84 ,whereas WoTE predicts the corresponding BEV states 122 . Given N candidate action sequences ai from the same initial scene, a planner can select the candidate with the highest score, 
+
+i⋆ ∈ arg max 
+
+> 1≤i≤N
+
+J
+
+(
+
+ai, ˆy(ℓ) 
+
+> t+1: t+H
+
+(ai)
+
+)
+
+. (6) In equation (6), J scores each candidate using the predicted sequence over H steps at representation level ℓ. The number of alternatives N and the number of model calls M along each rollout can vary independently. A planner can therefore compare several manoeuvres even when each future is predicted in a single call. How the model predicts each future can affect the choice of trajectory. In WoTE, predicting an interme-diate BEV state at 2 s and using it to forecast the state at 4 s raised the NAVSIM planning score from 84.0 to 85.6 compared with predicting the 4-s state directly 122 . The final choice also depends on how the planner ranks the candidates. In 30.7% of the NAVSIM training scenes examined in AutoRSI 123 , at least one trajectory rejected by DriveSTA scored higher in simulation than the selected trajectory. AutoRSI uses these discrepancies to correct candidate scores in subsequent training rounds. World models can also help train a driving policy. MILE and Think2Drive both model the evolution of latent states, although their policies learn from different sources. MILE jointly learns scene dynamics and a driving policy from expert demonstrations 20 . In Think2Drive, the policy selects actions in a learned environment, and the rewards predicted along the resulting trajectories guide policy updates 78 . Errors that accumulate during latent rollout can therefore affect the estimated return on which the policy is trained. 
+
+Predictive representation learning. Predicting how a scene will evolve can help an encoder learn which aspects of the current scene to retain. ViDAR pretrains a visual encoder by forecasting future point clouds from camera images 55 , whereas DriveWorld uses future occupancy and ego actions as prediction targets 82 .Both transfer the resulting representations to perception and planning tasks. Future prediction can also be incorporated directly into planner training. In LAW, the planned ego trajectory conditions the prediction of future scene features. The discrepancy between the predicted features and those extracted from subse-quent observations provides an additional learning signal for the planner. On nuScenes, LAW achieved a lower average planning error when trained to predict features 1.5 s ahead than when the prediction interval was 0.5, 3 or 10 s 42 . The most useful prediction interval for learning a representation can therefore be shorter than the planning horizon. 
+
+> 15
+
+Applications of world models in autonomous driving Preprint 
+
+The consequences of a prediction error become clearer when considering the braking manoeuvre intro-duced earlier. Suppose a world model predicts that the following vehicle begins to slow down earlier than it actually does. This timing error can be measured from its speed profile or inferred by tracking the vehicle across video frames. As the rollout proceeds, the model may increasingly overestimate the distance between the two vehicles. In simulation, the driving policy then responds to an exaggerated gap. In planning, the same error may make abrupt braking appear safer than it is. An onboard planner also needs this information in time to act. Data engine Interactive simulator Planning and policy learning Predictive representation learning 
+
+Synthetic and counterfactual episodes 
+
+Recorded driving data 
+
+WM 
+
+𝑎 1 , 𝑎 2 , 𝑎 3
+
+Action-conditioned generation Filter Training set Perception 
+
+⋅ prediction 
+
+⋅ planning     
+
+> Representative controllable generators: GAIA-1 ⋅DriveDreamer ⋅Vista
+
+Open-loop rollout Trajectory editing: OASim 
+
+> Initial state
+
++
+
+Fixed actions 
+
+WM 
+
+Fixed-action future 
+
+Policy-closed-loop rollout 
+
+> Current state
+
+Policy 𝑎 𝑡 
+
+Action 
+
+WM 
+
+Predicted next state 
+
+> Reset / intervene
+
+Uses 
+
+Policy training Stress testing Closed-loop evaluation 
+
+> DriveArena: closed loop
+> Training
+
+Imagine 
+
+Policy / value function 
+
+𝑎 WM ↗
+
+Latent rollout 
+
+> Optimise
+> Think2Drive
+
+Transfer 
+
+Privileged WM Sensor WM 
+
+Align / guide Raw-sensor observations 
+
+Driving policy 
+
+> Raw2Drive
+
+Supervise LAW 
+
+> Current feature
+
+𝑎 ego 
+
+WM 
+
+> Predicted feature
+
+Planner backbone 
+
+> Future obs.
+
+Target encoder Target feature 
+
+> Runtime
+
+Predictive state 
+
+> Observations + actions
+
+Recurrent state 
+
+Driving policy 
+
+> MILE
+
+Evaluate candidates Drive-WM 
+
+Planner WM Image reward 𝑎 ∗
+
+Candidate trajectories Predicted futures Selected action 
+
+Pretraining or joint training 
+
+> Past observations
+
+Encoder Predictive head 
+
+Prediction loss  
+
+> Future obs.
+> Latent representation Predicted future Observed target
+
+Deployment 
+
+> New observations
+
+Trained encoder 
+
+Driving tasks Optional predictor May be removed       
+
+> Predictive components may be removed, retained or adapted for downstream tasks
+> UniWorld ⋅DriveWorld ⋅LAW ⋅DLWM
+> Generate Interact
+> Learn & decide Learn features
+
+Action-conditioned world-model core 
+
+history + action 
+
+→ future state         
+
+> World model Policy / planner Action Predicted future Representation Observation / target Loss Forward / rollout Learning signal
+
+Roles may coexist; they do not form a maturity hierarchy. a System Roles 
+
+## b why model-side evidence remains insufficient 
+
+## c From research mechanisms to lifecycle assurance 
+
+Data generation Interactive simulation 
+
+Fig. 3. System roles and evaluation of driving world models. a , The four roles are data generation, interactive simulation, planning and policy learning, and predictive representation learning. The central example shows a world model that accepts actions. b, Computational demands, the lack of an independent reference for latent states and differences between evaluation protocols complicate comparisons. c, A planner could allocate computation according to the decision at hand and cross-check latent predictions against observable outcomes. Comparing predictions with the consequences of executed actions can guide further evaluation and training. 
+
+16 Applications of world models in autonomous driving Preprint 
+
+# 6 Deployment feasibility, safety assurance and future outlook 
+
+6.1 Real‑time constraints and simulation‑based validation 
+
+How many manoeuvres a planner can compare within a control cycle depends partly on which predic-tions it can compute in parallel. Successive calls in a recursive rollout depend on earlier predictions, whereas the futures associated with different candidate trajectories can often be predicted simultaneously. In WoTE, for example, the BEV world model evaluates multiple trajectory candidates in parallel. On an NVIDIA L20 GPU, models trained and tested with 64 and 256 candidates had latencies of 17.2 and 18.7 ms, respectively 122 .The representation used for planning also affects how much computation is required. Adaptive-WAM extracts candidate trajectories from intermediate features of a video diffusion model without generating the future video. The estimated quality of the trajectory determines whether inference proceeds to deeper layers. On NAVSIM v1, lowering the early-exit threshold from 90 to 70 reduced mean planning latency from 170 to 112 ms and PDMS from 90.79 to 88.49 124 . On board, a world model also shares comput-ing resources with perception, planning and control. Whether the planner consistently meets its control deadline therefore depends on the performance of the complete system. Interpreting these scores also requires knowing how the benchmark models traffic. In NAVSIM v1, other vehicles follow their recorded trajectories 113 . This keeps traffic conditions fixed across alternative plans, although in practice an earlier lane change may prompt another driver to brake. A merging scenario in ReactSim-Bench illustrates the consequences 112 . When the ego vehicle merged earlier than recorded, one simulator kept the following vehicle close to its recorded trajectory, resulting in a collision. Another predicted that the driver would slow down enough to avoid it. The recording provides no direct reference for either response. Assessing the reliability of these predictions requires evidence from comparable interactions on the road 125 (Box 2). 
+
+Box 2 | Long‑tail scenarios and safety assessment in autonomous driving 
+
+The long-tail problem. Motorway merges are common. Comparable examples become harder to find when a car enters a narrow gap, the following vehicle is approaching rapidly and the adjacent lane is occupied. The many combinations of driving conditions that individually occur infrequently make up the long tail of driving scenarios 126 . In this example, the limited time and space available to avoid a collision make the encounter safety-critical .
+
+Generating safety-critical scenarios. A single recording can provide the starting point for many related tests. A world model can simulate how surrounding traffic might have responded had the car merged earlier or later. Such counterfactual simulations explore the consequences of manoeuvres that were not executed. Scenarios can also be generated backwards in time. Adv-BMT, for example, starts from a collision and generates plausible sequences of events leading up to it 64 .
+
+Reliability in rare scenarios. The scarcity of observations that motivates the use of simulation can also make simulated behaviour difficult to validate 125, 127 . Even a common manoeuvre may fall outside a model’s training distribution if the traffic conditions are unfamiliar. For comparable gaps and relative speeds, recorded trajectories can reveal how often and how soon following drivers brake. A model that system-atically predicts earlier braking may make a planner that accepts narrow gaps appear safer than it is. 
+
+From simulation to real-world risk. Deliberately testing a planner on merges into narrow gaps can expose weaknesses in its decisions. Estimating the probability of a collision per merge in everyday traffic also re-quires knowledge of how frequently such situations arise. Accelerated testing methods use importance sam-pling to account for differences between the frequencies of scenarios in testing and in natural traffic 128, 129 .The resulting estimate still depends on how accurately the world model reproduces the responses of other road users. 
+
+17 Applications of world models in autonomous driving Preprint 
+
+6.2 Future outlook 
+
+We expect world models to play a greater part in how autonomous vehicles learn to drive. On board, we expect their use to be more selective, particularly when the choice of manoeuvre depends on how other road users respond. 
+
+General-purpose world models for driving. I-JEPA learns visual representations by predicting the features of masked image regions 130 . In V-JEPA 2, representations learnt from video can be adapted using robot trajectories to predict the effects of actions 131 . Knowledge of three-dimensional motion and physical interactions could transfer across vehicles and driving environments. The adaptation of Genie 3 to driving simulation illustrates an early step in this direction 132 . Driving data will remain particularly valuable for learning how vehicles respond to control inputs and how road users interact. Combining these sources of knowledge could reduce the data needed to adapt to unfamiliar roads. 
+
+Hierarchical prediction and decision-making. Driving decisions often depend on events unfolding over different timescales. A world model could anticipate the formation of a queue over tens of seconds while predicting the relative motion of nearby vehicles in finer detail over the next few seconds 133–135 .An emerging queue may prompt the vehicle to slow down, whereas an unexpected lane change may alter the longer-term forecast. Linking these predictions will require identifying which details to retain at each timescale. The credible rollout horizon for traffic flow may differ from that for individual vehicle motion. During training, a policy can learn from simulated encounters that are rare in recorded journeys 64, 78 . If the policy can handle familiar situations directly 134 , the planner could devote more computation to explicit rollouts when the outcome of a manoeuvre is uncertain (Fig. 3c). 
+
+World models for eco-driving. World models could bring traffic prediction, motion planning and energy management closer together. Existing approaches use road gradients, traffic signals and preceding vehi-cles to plan energy-efficient speed profiles 136–138 . An electric vehicle approaching a signalised junction could compare the consequences of coasting, maintaining its speed or braking. The choice depends both on when the queue is likely to disperse and on how neighbouring vehicles respond to each speed profile. Slowing down early may avoid a complete stop, but the resulting gap may attract another vehicle into the lane and require further braking. Coupling traffic predictions with models of vehicle dynamics and the electric powertrain would allow a planner to estimate the net energy required for each manoeuvre, including energy recovered during regenerative braking. Whether anticipating these interactions saves energy without compromising safety, journey time or comfort remains an open question. Controlling the speed of even one vehicle can damp stop-and-go waves in a stream of traffic 139 . Simula-tions also suggest that eco-driving at signalised junctions can reduce urban carbon emissions 140 . World models could help assess how coordinating vehicle speeds with traffic signals affects energy use, conges-tion and throughput across a network. 
+
+Learning from real-world interaction. Discrepancies between predicted and observed behaviour can identify encounters worth reconstructing in simulation. Simulating alternative manoeuvres in these en-counters could guide further training of both the world model and the driving policy 141, 142 (Fig. 3c). Vehicle fleets offer an opportunity to study learning from interaction at scale. Each vehicle’s actions shape the experience it acquires 143 . For example, a vehicle that always waits for a large gap before merging learns little about how other drivers would respond to an earlier merge 144 . Learning to predict the consequences of actions rarely taken remains a fundamental challenge for world models in driving and more broadly in artificial intelligence. Across the studies reviewed here, the representation determines which prediction errors are observable, the rollout mechanism influences how they accumulate and the system role determines their consequences. A model may follow a prescribed trajectory closely yet misjudge when a following vehicle will brake. For planning, the value of a world model ultimately lies in whether it helps a vehicle anticipate the con-sequences of a manoeuvre before committing to it. 
+
+> 18
+
+Applications of world models in autonomous driving Preprint 
+
+Glossary 
+
+Action conditioning The ability to predict a physically plausible change in the scene when the candidate action or trajectory changes and the ini-tial state and other conditions remain fixed. 
+
+Action–time alignment The mapping between an action and the interval of simulated time to which it applies. 
+
+AMLAS Assurance of Ma-chine Learning for Autonomous Systems; a structured process for assembling a safety argu-ment for a learned component from evidence collected across its development lifecycle. 
+
+Autoregressive decoding Gen-eration in which each output element is conditioned on the elements already produced, so that outputs within one call are ordered and sequentially dependent. 
+
+Bird’s-eye view A top-down representation of the scene in which the environment is pro-jected onto the ground plane, commonly used for occupancy grids, maps and planning-relevant state. Abbreviated BEV. 
+
+Blockwise recursive rollout 
+
+Each call returns a block of predicted states that supplies context for a later call. 
+
+Chamfer distance A geo-metric error measure between two point sets, computed as the average distance from each point in one set to its nearest neighbour in the other; used to score predicted point clouds. Lower values indicate closer agreement. 
+
+Codebook quantisation The mapping of a continuous repre-sentation onto a finite dictionary of discrete entries, which con-verts a sensor observation or latent state into tokens that a discrete generative model can predict. 
+
+Conformal prediction Adistribution-free procedure that converts model outputs into prediction sets with a de-clared coverage probability, valid under an exchangeability assumption on the data. 
+
+Credible rollout horizon The longest tested duration over which all properties required for a task stay within their respec-tive thresholds for a specified protocol and reference. 
+
+Denoising diffusion implicit model A deterministic sam-pling procedure for diffusion models that reaches a sample in fewer solver steps than an-cestral sampling; the step count is a property of the inference configuration. 
+
+Diffusion model A generative model that draws a sample by iteratively denoising a noise variable; in latent diffusion the procedure is applied in a learned latent space. 
+
+Direct multi-horizon predic-tion A rollout in which a single prediction-unit call returns more than one indexed future state and no further call is chained. 
+
+Environment time The physi-cal time advanced by one incre-ment of the state index, which need not coincide with one network evaluation, one video frame or one solver step. 
+
+Flow matching A generative procedure that learns a veloc-ity field transporting a simple distribution to the data distri-bution, with samples obtained by numerical integration of that field. 
+
+Fréchet distance metrics 
+
+Distribution-level similarity scores computed between fea-ture statistics of generated and real data: Fréchet Inception Distance (FID) for images and Fréchet Video Distance (FVD) for clips. Lower values indicate closer aggregate similarity, and neither measures per-sample correctness or action following. 
+
+Free-running A rollout con-figuration in which model-generated states supply the conditions for later predictions, as opposed to teacher forcing, which supplies ground-truth states. 
+
+Future-state representation 
+
+The level at which a model’s predicted future is expressed and supervised: raw observa-tions, scene-level entities or geometry, or an undecoded la-tent state. One of the three axes used in this Review. 
+
+Intersection over union The ratio of the overlap to the union of a predicted and a reference region; mean intersection over union (mIoU) averages this ratio over semantic classes. Higher values indicate closer agreement. Abbreviated IoU. 
+
+ISO 21448 The road-vehicle standard addressing the safety of the intended functionality, which concerns hazards arising from performance limitations of a function operating as de-signed. 
+
+ISO 26262 The road-vehicle functional-safety standard, which addresses systematic faults introduced during devel-opment and random hardware faults arising in operation. 
+
+Joint-embedding predictive architecture A self-supervised architecture that predicts the representation of a masked or future input in a shared embed-ding space. Abbreviated JEPA. 
+
+LiDAR Light detection and ranging; an active sensor that returns range measurements as a point cloud, giving explicit scene geometry independently of appearance. 
+
+Mean average precision Adetection score averaging preci-sion over recall levels and object classes; the nuScenes detection score (NDS) combines mAP with errors in translation, scale, orientation, velocity and at-tribute. Higher values are better. Abbreviated mAP. 
+
+Occupancy grid A discreti-sation of space into cells each labelled as free, occupied or unobserved, optionally with a se-mantic class and a motion flow, providing a geometric scene state without object instantia-tion. 
+
+Open-loop rollout A rollout in which the action sequence within an imagined trajectory is fixed in advance, independently of whether predicted states are transferred between calls. 
+
+Operational design domain 
+
+The declared set of operating conditions within which an automated driving function is claimed to perform as specified. 
+
+Peak signal-to-noise ratio Apixel-level reconstruction score derived from the mean squared error between a predicted and a reference frame. Higher values indicate closer pixel agreement, which need not correspond to correct scene dynamics. Abbre-viated PSNR. 
+
+Policy-closed-loop rollout Arollout in which actions are updated from observations or states generated earlier in the same imagined trajectory. 
+
+Prediction unit The part of a model that returns one or more future states in a single call, given the current context and, where applicable, an action segment. 
+
+Readout A function that maps a predictive state to an output at a chosen representation level and can be the identity map for a latent prediction. 
+
+Recurrent state-space model 
+
+A latent dynamics model that carries deterministic and stochastic components in its re-current state and advances them through a learned transition. Abbreviated RSSM. 
+
+Recursive closure The ability to use model-generated states as context for subsequent calls without new observations. Pre-dicting several future states in a single call does not establish this capability. 
+
+Representational collapse The degenerate outcome in which a learned latent state loses the variation needed to distinguish futures, so that predictions become uninformative while remaining numerically well behaved. 
+
+Rollout mechanism The way environment time is advanced across prediction-unit calls, dis-tinct from the procedure used to solve the conditional distri-bution within a call. One of the three axes used in this Review. 
+
+State-wise recursive rollout 
+
+Each call returns a single pre-dicted state that serves as input to the next call. 
+
+System role The purpose a prediction serves in a driving system. The role determines which capabilities need to be tested and what evidence is relevant. 
+
+Teacher forcing A training or evaluation configuration in which ground-truth states supply the conditions for each prediction, so that errors are not propagated between steps. 
+
+Video panoptic quality Ascore combining segmentation accuracy with instance identity consistency over time, penalis-ing a prediction that segments a scene correctly but fails to maintain object identity across frames. Higher values are better. Abbreviated VPQ. 
+
+19 Applications of world models in autonomous driving Preprint 
+
+# References 
+
+[1] Paden, B., Cap, M., Yong, S. Z., Yershov, D. & Frazzoli, E. A survey of motion planning and control techniques for self-driving urban vehicles. IEEE Transactions on Intelligent Vehicles 1, 33–55 (2016). [2] Bojarski, M. et al. End to end learning for self-driving cars (2016). arXiv:1604.07316. [3] Hu, Y. et al. Planning-oriented autonomous driving . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 17853–17862 (2023). [4] Shi, C. et al. DriveWAM: Video generative priors enable scalable world-action modeling for autonomous driving (2026). arXiv:2605.28544. [5] Fu, A. et al. Exploring the interplay between video generation and world models in autonomous driving: A survey (2024). arXiv:2411.02914. [6] Feng, T., Wang, W. & Yang, Y. A survey of world models for autonomous driving (2025). arXiv:2501.11260. [7] Guan, Y. et al. World models for autonomous driving: An initial survey. IEEE Transactions on Intelligent Vehicles 1–17 (2025). [8] Chen, N. & Liu, X. Research on world models for connected automated driving: Advances, challenges, and outlook. Applied Sciences 15 , 8986 (2025). [9] Jia, F. et al. Progressive robustness-aware world models in autonomous driving: A review and outlook. TechRxiv preprint (2025). [10] Tu, S. et al. The role of world models in shaping autonomous driving: A comprehensive survey. Frontiers of Computer Science (2026). [11] Huang, H. et al. World models for autonomous driving: From future generation to decision making. SSRN working paper (2026). [12] Zeng, R. & Dong, Y. Latent world models for automated driving: A unified taxonomy, evaluation framework, and open challenges (2026). arXiv:2603.09086. [13] Hu, S. et al. Multi-agent embodied autonomous driving (MAEAD): From V2X information exchange to shared world models (2026). arXiv:2606.13840. [14] Schmidhuber, J. Making the world differentiable: On using self-supervised fully recurrent neural networks for dynamic reinforcement learning and planning in non-stationary environments. Tech. Rep. FKI-126-90, Technische Universität München (1990). [15] Sutton, R. S. Dyna, an integrated architecture for learning, planning, and reacting. ACM SIGART Bulletin 2, 160–163 (1991). [16] Ha, D. & Schmidhuber, J. World models (2018). arXiv:1803.10122. 
+
+This paper combines compressed visual representations with recurrent latent dynamics and demonstrates that a controller trained within a learned world model can transfer to the original environment. 
+
+[17] Hafner, D. et al. Learning latent dynamics for planning from pixels . Proceedings of the 36th International Conference on Machine Learning, 2555–2565 (2019). 
+
+PlaNet learns dynamics from images and selects actions by online planning in latent space, using a recurrent state-space model with deterministic and stochastic components. 
+
+[18] Hafner, D., Lillicrap, T., Ba, J. & Norouzi, M. Dream to control: Learning behaviors by latent imagination . International Conference on Learning Representations (2020). 
+
+Dreamer learns behaviour by propagating value gradients through imagined latent trajectories, establishing a practi-cal approach to policy learning within a learned world model. 
+
+[19] Särkkä, S. & Svensson, L. Bayesian Filtering and Smoothing 2nd edn (Cambridge University Press, 2023). [20] Hu, A. et al. Model-based imitation learning for urban driving . Advances in Neural Information Processing Systems, Vol. 35, 20703–20716 (2022). 
+
+MILE jointly learns a latent world model and a driving policy from offline expert demonstrations, with bird’s-eye-view readouts that make imagined urban-driving states interpretable. 
+
+[21] Hu, A. et al. GAIA-1: A generative world model for autonomous driving (2023). arXiv:2309.17080. 
+
+GAIA-1 models driving video as a sequence of discrete tokens conditioned on video, text and actions, extending generative world modelling to controllable driving-scene generation. 
+
+[22] Wang, Y. et al. Driving into the future: Multiview visual forecasting and planning with world model for autonomous driving .Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 14749–14759 (2024). 
+
+Drive-WM generates multiview futures under alternative driving manoeuvres and evaluates candidate trajectories using image-based rewards, connecting visual world prediction to planning. 
+
+[23] Zheng, W. et al. OccWorld: Learning a 3D occupancy world model for autonomous driving . Computer Vision – ECCV 2024, 55–72 (2024). 
+
+OccWorld jointly forecasts future 3D occupancy and ego motion through discrete scene tokens, providing a geometric representation of scene evolution for driving prediction and planning. 
+
+[24] Li, Z. et al. BEVFormer: Learning bird’s-eye-view representation from multi-camera images via spatiotemporal transformers .Computer Vision – ECCV 2022, 1–18 (2022). [25] Wei, Y. et al. SurroundOcc: Multi-camera 3D occupancy prediction for autonomous driving . Proceedings of the IEEE/CVF International Conference on Computer Vision, 21729–21740 (2023). [26] Mildenhall, B. et al. NeRF: Representing scenes as neural radiance fields for view synthesis . Computer Vision – ECCV 2020, 405–421 (2020). [27] Kerbl, B., Kopanas, G., Leimkühler, T. & Drettakis, G. 3D Gaussian splatting for real-time radiance field rendering. ACM Transactions on Graphics 42 , 139:1–139:14 (2023). [28] Wu, G. et al. 4D Gaussian splatting for real-time dynamic scene rendering . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 20310–20320 (2024). [29] Atlas Team et al. Atlas: Autoregressive view synthesis from reconstruction to generation (2026). arXiv:2612.12474. [30] Martel Team et al. Martel: A persistent 3D world generator. Tech. Rep., World Labs (2026). URL https://worldlabs.ai/ blog/martel .[31] Yang, Y. et al. Driving in the occupancy world: Vision-centric 4D occupancy forecasting and planning via world models for autonomous driving . Proceedings of the AAAI Conference on Artificial Intelligence, Vol. 39, 9327–9335 (2025). [32] Ma, D., Zhu, J., Song, X. B. & Wang, X. Traffic flow and speed forecasting through a Bayesian deep multi-linear relationship network. Expert Systems with Applications 213 , 119161 (2023). [33] Kim, E., Lee, J. & Shin, K. G. Real-time prediction of battery power requirements for electric vehicles . Proceedings of the ACM/IEEE 4th International Conference on Cyber-Physical Systems, 11–20 (2013). 
+
+20 Applications of world models in autonomous driving Preprint 
+
+[34] Kalman, R. E. A new approach to linear filtering and prediction problems. Journal of Basic Engineering 82 , 35–45 (1960). [35] Finn, C., Goodfellow, I. & Levine, S. Unsupervised learning for physical interaction through video prediction . Advances in Neural Information Processing Systems, Vol. 29 (2016). [36] Hu, A. et al. FIERY: Future instance prediction in bird’s-eye view from surround monocular cameras . Proceedings of the IEEE/CVF International Conference on Computer Vision, 15253–15262 (2021). [37] Khurana, T., Hu, P., Held, D. & Ramanan, D. Point cloud forecasting as a proxy for 4D occupancy forecasting . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 1116–1124 (2023). [38] Tolstaya, E. et al. Identifying driver interactions via conditional behavior prediction . IEEE International Conference on Robotics and Automation, 3473–3479 (2021). [39] Bontempi, G., Ben Taieb, S. & Le Borgne, Y.-A. in Machine learning strategies for time series forecasting Business Intelligence 62–77 (Springer, 2013). [40] Jiang, B. et al. VAD: Vectorized scene representation for efficient autonomous driving . Proceedings of the IEEE/CVF International Conference on Computer Vision, 8340–8350 (2023). [41] Tian, X. et al. DriveVLM: The convergence of autonomous driving and large vision-language models . Proceedings of the 8th Conference on Robot Learning, Vol. 270 of Proceedings of Machine Learning Research , 4698–4726 (2025). [42] Li, Y. et al. Enhancing end-to-end autonomous driving with latent world model . International Conference on Learning Representations, 42942–42959 (2025). [43] Dosovitskiy, A., Ros, G., Codevilla, F., Lopez, A. & Koltun, V. CARLA: An open urban driving simulator . Proceedings of the 1st Annual Conference on Robot Learning, 1–16 (2017). [44] Treiber, M., Hennecke, A. & Helbing, D. Congested traffic states in empirical observations and microscopic simulations. 
+
+Physical Review E 62 , 1805–1824 (2000). [45] Yan, G. et al. OASim: An open and adaptive simulator based on neural rendering for autonomous driving (2024). arXiv:2402.03830. [46] Yang, X. et al. DriveArena: A closed-loop generative simulation platform for autonomous driving . Proceedings of the IEEE/CVF International Conference on Computer Vision, 26933–26943 (2025). [47] Zhang, Y. et al. BEVWorld: A multimodal world simulator for autonomous driving via scene-level BEV latents (2024). arXiv:2407.05679. [48] Ma, E. et al. Unleashing generalization of end-to-end autonomous driving with controllable long video generation (2024). arXiv:2406.01349. [49] Chen, Y., Wang, Y. & Zhang, Z. DrivingGPT: Unifying driving world modeling and planning with multi-modal autoregressive transformers . Proceedings of the IEEE/CVF International Conference on Computer Vision, 26890–26900 (2025). [50] Wang, X. et al. DriveDreamer: Towards real-world-driven world models for autonomous driving . Computer Vision – ECCV 2024, 55–72 (2024). [51] Gao, S. et al. Vista: A generalizable driving world model with high fidelity and versatile controllability . Advances in Neural Information Processing Systems, Vol. 37, 91560–91596 (2024). [52] Russell, L. et al. GAIA-2: A controllable multi-view generative world model for autonomous driving (2025). arXiv:2503.20523. [53] Zyrianov, V., Zhu, X. & Wang, S. Learning to generate realistic LiDAR point clouds . Computer Vision – ECCV 2022, 17–35 (2022). [54] Zhang, L. et al. Copilot4D: Learning unsupervised world models for autonomous driving via discrete diffusion . International Conference on Learning Representations, 7269–7299 (2024). 
+
+Copilot4D tokenizes LiDAR observations and predicts future tokens with discrete diffusion, demonstrating a scalable approach to world modelling from sparse 3D sensor data. 
+
+[55] Yang, Z., Chen, L., Sun, Y. & Li, H. Visual point cloud forecasting enables scalable autonomous driving . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 14673–14684 (2024). [56] Nayakanti, N. et al. Wayformer: Motion forecasting via simple & efficient attention networks . IEEE International Conference on Robotics and Automation, 2980–2987 (2023). [57] Shi, S., Jiang, L., Dai, D. & Schiele, B. Motion transformer with global intention localization and local movement refinement .Advances in Neural Information Processing Systems (2022). [58] Shi, S., Jiang, L., Dai, D. & Schiele, B. MTR++: Multi-agent motion prediction with symmetric scene modeling and guided intention querying. IEEE Transactions on Pattern Analysis and Machine Intelligence 46 , 3955–3971 (2024). [59] Seff, A. et al. MotionLM: Multi-agent motion forecasting as language modeling . Proceedings of the IEEE/CVF International Conference on Computer Vision (2023). [60] Zhang, Z., Liniger, A., Dai, D., Yu, F. & Van Gool, L. TrafficBots: Towards world models for autonomous driving simulation and motion prediction . IEEE International Conference on Robotics and Automation, 1522–1529 (2023). [61] Suo, S., Regalado, S., Casas, S. & Urtasun, R. TrafficSim: Learning to simulate realistic multi-agent behaviors . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 10395–10404 (2021). [62] Tan, S. et al. SceneDiffuser++: City-scale traffic simulation via a generative world model . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 1570–1580 (2025). [63] Lin, H. et al. Causal composition diffusion model for closed-loop traffic generation . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 27542–27552 (2025). [64] Liu, Y., Peng, Z., Cui, X. & Zhou, B. Adv-BMT: Bidirectional motion transformer for safety-critical traffic scenario genera-tion . Advances in Neural Information Processing Systems, 61573–61598 (2025). [65] Khurana, T. et al. Differentiable raycasting for self-supervised occupancy forecasting . Computer Vision – ECCV 2022 (2022). [66] Agro, B., Sykora, Q., Casas, S., Gilles, T. & Urtasun, R. UnO: Unsupervised occupancy fields for perception and forecasting .Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (2024). [67] Liu, X. et al. Lidar-based 4D occupancy completion and forecasting . IEEE/RSJ International Conference on Intelligent Robots and Systems, 11102–11109 (2024). [68] Diehl, C. et al. DIO: Decomposable implicit 4D occupancy-flow world model . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 27456–27466 (2025). [69] Mahjourian, R. et al. Occupancy flow fields for motion forecasting in autonomous driving. IEEE Robotics and Automation Letters 7, 5639–5646 (2022). [70] Shi, Y. et al. COME: Adding scene-centric forecasting control to occupancy world model . Advances in Neural Information Processing Systems, 114–140 (2025). [71] Liao, Z. et al. I 2-World: Intra-inter tokenization for efficient dynamic 4D scene forecasting . Proceedings of the IEEE/CVF International Conference on Computer Vision, 25810–25819 (2025). 
+
+21 Applications of world models in autonomous driving Preprint 
+
+[72] Zhang, J. et al. ResWorld: Temporal residual world model for end-to-end autonomous driving . International Conference on Learning Representations (2026). [73] Zuo, S., Zheng, W., Huang, Y., Zhou, J. & Lu, J. GaussianWorld: Gaussian world model for streaming 3D occupancy prediction . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 6772–6781 (2025). [74] Bian, H. et al. DynamicCity: Large-scale 4D occupancy generation from dynamic scenes . International Conference on Learning Representations (2025). [75] Du, J. et al. SparseWorld-TC: Trajectory-conditioned sparse occupancy world model . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (2026). [76] Liu, H., Huang, Z. & Lv, C. OccDriver: Future occupancy guided dual-branch trajectory planner in autonomous driving .International Conference on Learning Representations (2026). [77] Zhang, B. et al. Future-aware end-to-end driving: Bidirectional modeling of trajectory planning and scene evolution .Advances in Neural Information Processing Systems, 11358–11383 (2025). [78] Li, Q., Jia, X., Wang, S. & Yan, J. Think2Drive: Efficient reinforcement learning by thinking with latent world model for autonomous driving (in CARLA-v2) . Computer Vision – ECCV 2024, Vol. 15103, 142–158 (Springer, 2024). 
+
+Think2Drive uses learned latent dynamics as a neural simulator for training a driving planner, demonstrating model-based reinforcement learning on the complex scenarios of CARLA Leaderboard v2. 
+
+[79] Hansen, N., Su, H. & Wang, X. TD-MPC2: Scalable, robust world models for continuous control . International Conference on Learning Representations, 47376–47405 (2024). [80] Xiao, L. et al. Learning multiple probabilistic decisions from latent world model in autonomous driving . 2025 IEEE International Conference on Robotics and Automation, 1279–1285 (IEEE, 2025). [81] Yang, J., Chen, Z., Huang, C. & Li, J. Auto-JEPA: A latent world model of continuous intent for end-to-end autonomous driving (2026). arXiv:2607.29031. 
+
+This paper predicts continuous driving intent in a future-trajectory latent space and uses it to retrieve and rank executable trajectories, linking joint-embedding prediction directly to end-to-end planning. 
+
+[82] Min, C. et al. DriveWorld: 4D pre-trained scene understanding via world models for autonomous driving . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 15522–15533 (2024). [83] Hu, X. et al. DrivingWorld: Constructing world model for autonomous driving via video GPT . Pattern Recognition – ICPR 2026, 276–291 (2026). [84] Yang, J. et al. ReSim: Reliable world simulation for autonomous driving . Advances in Neural Information Processing Systems, Vol. 38, 167710–167741 (2025). [85] Zhou, X. et al. HERMES: A unified self-driving world model for simultaneous 3D scene understanding and generation .Proceedings of the IEEE/CVF International Conference on Computer Vision, 27817–27827 (2025). [86] Liang, A. et al. LiDARCrafter: Dynamic 4D world modeling from LiDAR sequences . Proceedings of the AAAI Conference on Artificial Intelligence, Vol. 40, 18406–18414 (2026). [87] Hu, Y. et al. Solving motion planning tasks with a scalable generative model . Computer Vision – ECCV 2024, 386–404 (2024). [88] Liu, T., Zhao, S., Pourkeshavarz, M., Li, W. & Rhinehart, N. OccSim: Multi-kilometer simulation with long-horizon occupancy world models (2026). arXiv:2603.28887. [89] Zhu, Y. et al. DLWM: Dual latent world models enable holistic Gaussian-centric pre-training in autonomous driving .Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 39713–39723 (2026). [90] Tian, X. et al. Occ3D: A large-scale 3D occupancy prediction benchmark for autonomous driving . Advances in Neural Information Processing Systems, Vol. 36, 64318–64330 (2023). [91] Lipman, Y., Chen, R. T. Q., Ben-Hamu, H., Nickel, M. & Le, M. Flow matching for generative modeling . International Conference on Learning Representations (2023). [92] Zhang, K. et al. Epona: Autoregressive diffusion world model for autonomous driving . Proceedings of the IEEE/CVF International Conference on Computer Vision, 27220–27230 (2025). [93] Song, J., Meng, C. & Ermon, S. Denoising diffusion implicit models . International Conference on Learning Representations (2021). [94] Lu, S., Chen, H., Ye, W. & Du, Y. DriftWorld: Fast world modeling through drifting (2026). arXiv:2607.15065. [95] Zhang, C. et al. HorizonDrive: Self-corrective autoregressive world model for long-horizon driving simulation (2026). arXiv:2605.11596. [96] Ge, S., Mahapatra, A., Parmar, G., Zhu, J.-Y. & Huang, J.-B. On the content bias in Fréchet Video Distance . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 7277–7288 (2024). [97] Guo, X. et al. Genesis: Multimodal driving scene generation with spatio-temporal and cross-modal consistency . Advances in Neural Information Processing Systems, Vol. 38, 60431–60455 (2025). [98] Geiger, A., Lenz, P. & Urtasun, R. Are we ready for autonomous driving? the KITTI vision benchmark suite . Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition, 3354–3361 (2012). [99] Liao, Y., Xie, J. & Geiger, A. KITTI-360: A novel dataset and benchmarks for urban scene understanding in 2D and 3D. IEEE Transactions on Pattern Analysis and Machine Intelligence 45 , 3292–3310 (2023). [100] Caesar, H. et al. nuScenes: A multimodal dataset for autonomous driving . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 11621–11631 (2020). [101] Ettinger, S. et al. Large scale interactive motion forecasting for autonomous driving: The Waymo Open Motion Dataset .Proceedings of the IEEE/CVF International Conference on Computer Vision, 9710–9719 (2021). [102] Wilson, B. et al. Argoverse 2: Next generation datasets for self-driving perception and forecasting . Proceedings of the Neural Information Processing Systems Track on Datasets and Benchmarks, Vol. 1 (2021). [103] Houston, J. et al. One thousand and one hours: Self-driving motion prediction dataset . Proceedings of the 2020 Conference on Robot Learning, Vol. 155 of Proceedings of Machine Learning Research , 409–418 (2021). [104] OpenDriveLab. OpenScene: The largest up-to-date 3D occupancy prediction benchmark in autonomous driving. GitHub repository (2023). URL https://github.com/OpenDriveLab/OpenScene . Occupancy and flow annotations built on nuPlan. [105] Ma, J. et al. Cam4DOcc: Benchmark for camera-only 4D occupancy forecasting in autonomous driving applications .Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 21486–21495 (2024). [106] Wang, Y. et al. UniOcc: A unified benchmark for occupancy forecasting and prediction in autonomous driving . Proceedings of the IEEE/CVF International Conference on Computer Vision, 25560–25570 (2025). [107] Qin, Y. et al. WorldSimBench: Towards video generation models as world simulators . Proceedings of the 42nd International Conference on Machine Learning, Vol. 267 of Proceedings of Machine Learning Research , 50338–50362 (2025). 
+
+22 Applications of world models in autonomous driving Preprint 
+
+[108] Zhou, Y. et al. DrivingGen: A comprehensive benchmark for generative video world models in autonomous driving . Interna-tional Conference on Learning Representations (2026). [109] Liang, A. et al. WorldLens: Full-spectrum evaluations of driving world models in real world . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 36385–36399 (2026). [110] Arai, H., Ishihara, K., Takahashi, T. & Yamaguchi, Y. ACT-Bench: Towards action controllable world models for autonomous driving . International Conference on Learning Representations (2025). [111] Montali, N. et al. The Waymo Open Sim Agents Challenge . Advances in Neural Information Processing Systems, Vol. 36, 59151–59171 (2023). [112] Zhang, Z. et al. ReactSim-Bench: Benchmarking reactive behavior world model simulation in autonomous driving (2026). arXiv:2606.14058. [113] Dauner, D. et al. NAVSIM: Data-driven non-reactive autonomous vehicle simulation and benchmarking . Advances in Neural Information Processing Systems, Vol. 37, 28706–28719 (2024). [114] Cao, W. et al. Pseudo-simulation for autonomous driving . Proceedings of the 9th Conference on Robot Learning, Vol. 305 of 
+
+Proceedings of Machine Learning Research , 4709–4722 (2025). [115] CARLA Autonomous Driving Leaderboard. Evaluation criteria for the Leaderboard 2.0. URL https://leaderboard. carla.org/evaluation_v2_0/ .[116] Jia, X., Yang, Z., Li, Q., Zhang, Z. & Yan, J. Bench2Drive: Towards multi-ability benchmarking of closed-loop end-to-end autonomous driving . Advances in Neural Information Processing Systems, Vol. 37, 819–844 (2024). [117] Karnchanachari, N. et al. Towards learning-based planning: The nuPlan benchmark for real-world autonomous driving . IEEE International Conference on Robotics and Automation (ICRA), 629–636 (2024). [118] Sun, P. et al. Scalability in perception for autonomous driving: Waymo Open Dataset . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 2446–2454 (2020). [119] Kim, D., Woo, S., Lee, J.-Y. & Kweon, I. S. Video panoptic segmentation . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 9856–9865 (2020). [120] Li, X. et al. SimWorld: A unified benchmark for simulator-conditioned scene generation via world model . IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS), 927–934 (2025). [121] Wang, J. et al. Drive&Gen: Co-evaluating end-to-end driving and video generation models . IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS), 8934–8941 (2025). [122] Li, Y. et al. End-to-end driving with online trajectory evaluation via BEV world model . Proceedings of the IEEE/CVF International Conference on Computer Vision, 27137–27146 (2025). [123] Yang, J., Chen, Z., Xiao, P., Huang, C. & Li, J. AutoRSI: Recursive self-improvement for end-to-end autonomous driving (2026). arXiv:2612.34776. [124] Ang, S., Yang, Y. & Wang, Y. Adaptive-WAM: Quality-guided early-exit planning from intermediate video-diffusion features (2026). arXiv:2608.06008. [125] Oefinger, C., Schäfer, F. R., Moller, K., Piccinini, M. & Betz, J. Validate the dream before you trust its verdict: Admissibility for world-model simulators (2026). arXiv:2607.07196. [126] Liu, H. X. & Feng, S. Curse of rarity for autonomous vehicles. Nature Communications 15 , 4808 (2024). [127] Srinivasan, A. R. et al. Comparing merging behaviors observed in naturalistic data with behaviors generated by a machine learned model . 2021 IEEE International Intelligent Transportation Systems Conference (ITSC), 3787–3792 (2021). [128] Zhao, D. et al. Accelerated evaluation of automated vehicles safety in lane-change scenarios based on importance sampling techniques. IEEE Transactions on Intelligent Transportation Systems 18 , 595–607 (2017). [129] Feng, S., Yan, X., Sun, H., Feng, Y. & Liu, H. X. Intelligent driving intelligence test for autonomous vehicles with naturalistic and adversarial environment. Nature Communications 12 , 748 (2021). [130] Assran, M. et al. Self-supervised learning from images with a joint-embedding predictive architecture . Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 15619–15629 (2023). [131] Assran, M. et al. V-JEPA 2: Self-supervised video models enable understanding, prediction and planning (2025). arXiv:2506.09985. [132] Jiang, C. M., Masotto, X. & Sun, B. The Waymo world model: A new frontier for autonomous driving simula-tion. Waypoint, the official Waymo blog, 6 February (2026). URL https://waymo.com/blog/2026/02/ the-waymo-world-model-a-new-frontier-for-autonomous-driving-simulation/ .[133] Fisac, J. F. et al. Hierarchical game-theoretic planning for autonomous vehicles . 2019 International Conference on Robotics and Automation (ICRA), 9590–9596 (2019). [134] LeCun, Y. & Fung, P. World models: Enabling the next AI revolution. AI Magazine 47 , e70110 (2026). [135] Zhang, W., Terver, B., Rabbat, M., LeCun, Y. & Balestriero, R. H-JEPA: End-to-end learning of hierarchical world models for visual planning (2026). arXiv:2610.06805. [136] Peng, Z. & Fan, Z. Energy-efficient control for electric vehicles incorporating environment-aware reinforcement learning. 
+
+Transactions of China Electrotechnical Society 41 , 5712–5728 (2026). [137] Lee, H., Kim, N. & Cha, S. W. Model-based reinforcement learning for eco-driving control of electric vehicles. IEEE Access 
+
+8, 202886–202896 (2020). [138] Dong, H., Zhuang, W., Chen, B., Yin, G. & Wang, Y. Enhanced eco-approach control of connected electric vehicles at signalized intersection with queue discharge prediction. IEEE Transactions on Vehicular Technology 70 , 5457–5469 (2021). [139] Stern, R. E. et al. Dissipation of stop-and-go waves via control of autonomous vehicles: Field experiments. Transportation Research Part C: Emerging Technologies 89 , 205–221 (2018). [140] Jayawardana, V. et al. Mitigating metropolitan carbon emissions with dynamic eco-driving at scale. Transportation Research Part C: Emerging Technologies 179 , 105146 (2025). [141] Feng, S. et al. Breaking through safety performance stagnation in autonomous vehicles with dense learning. Nature Communications 17 , 3163 (2026). [142] Li, T. et al. World Engine: Towards the era of post-training for autonomous driving (2026). arXiv:2606.19836. [143] Silver, D. & Sutton, R. S. Welcome to the era of experience. Preprint (2025). URL https://storage.googleapis.com/ deepmind-media/Era-of-Experience%20/The%20Era%20of%20Experience%20Paper.pdf .[144] Tang, C., Zhan, W. & Tomizuka, M. Interventional behavior prediction: Avoiding overly confident anticipation in interactive prediction . 2022 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS), 11409–11415 (2022). 
+
+23

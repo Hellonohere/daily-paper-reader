@@ -1,0 +1,345 @@
+{
+  "date": "20261222-20261231",
+  "date_label": "2026-12-22 ~ 2026-12-31",
+  "generated_at": "2026-12-31 04:41:12 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.36909v1",
+      "route": "20261222-20261231/2612.36909v1-knowing-is-not-doing-reducing-the-knowing-doing-gap-of-driving-vlas-with-attention-guided-distillation",
+      "title": "Knowing Is Not Doing: Reducing the Knowing-Doing Gap of Driving VLAs with Attention-Guided Distillation",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-vla-vlm"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "éè¿æ³¨æåå¼å¯¼è¸é¦æ¹åé©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åå¨NAVSIMä¸­çè§åå¤±æ",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.37685v1",
+      "route": "20261222-20261231/2612.37685v1-frontier-models-are-strong-closed-loop-drivers",
+      "title": "Frontier Models are Strong Closed-Loop Drivers",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "å¨CARLAä¸­ä½¿ç¨Bench2Driveä¸Fail2Driveé­ç¯è¯æµç¬ç«éç¨è§è§è¯­è¨é©¾é©¶æºè½ä½",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.38396v2",
+      "route": "20261222-20261231/2612.38396v2-driving-opd-learning-complementary-driving-experts-with-reward-variance-aware-rl-and-on-policy-distillation",
+      "title": "Driving-OPD: Learning Complementary Driving Experts with Reward Variance-Aware RL and On-Policy Distillation",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-worldmodel-rl"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "ç«¯å°ç«¯é©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åçGRPOåä½åè®­ç»ä¸åç­ç¥ä¸å®¶è¸é¦",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.38555v1",
+      "route": "20261222-20261231/2612.38555v1-autosandbox-driving-logs-as-sandboxes-for-efficient-reinforcement-learning-of-end-to-end-driving",
+      "title": "AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-worldmodel-rl"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "å¨é©¾é©¶æ¥å¿ä¸å¼å±é­ç¯å¼ºåå­¦ä¹ ï¼ç´æ¥éå¯¹æ¨¡ä»¿å­¦ä¹ çåå¸åç§»ä¸å ææ··æ·",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.38559v1",
+      "route": "20261222-20261231/2612.38559v1-retrandrive-a-reinforced-transition-aware-framework-for-vision-language-action-autonomous-driving",
+      "title": "ReTranDrive: A Reinforced Transition-Aware Framework for Vision-Language-Action Autonomous Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-vla-vlm"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "å¼ºåå­¦ä¹ é©±å¨çèªå¨é©¾é©¶è§è§è¯­è¨å¨ä½è§åå¨æ¾å¼ä¼åè¿ç»­è§åçä¸è´æ§",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.40282v1",
+      "route": "20261222-20261231/2612.40282v1-polarity-aware-interactive-routing-for-vla-based-autonomous-driving",
+      "title": "Polarity-Aware Interactive Routing for VLA-Based Autonomous Driving",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-vla-vlm"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "åºäºæ½å¨æ¨ççèªå¨é©¾é©¶VLAæ¶æï¼æ¾å¼å»ºæ¨¡èªè½¦æ¡ä»¶äº¤äºï¼å¹¶å¨nuScenesåNAVSIM V2ä¸è¯æµ",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.40879v1",
+      "route": "20261222-20261231/2612.40879v1-applications-of-world-models-in-autonomous-driving",
+      "title": "Applications of world models in autonomous driving",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-worldmodel-rl"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "ç»¼è¿°èªå¨é©¾é©¶ä¸çæ¨¡åçæªæ¥ç¶æè¡¨å¾ãæ»å¨è¯¯å·®ãä»¿çä¸åäºå®è§å",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.42813v1",
+      "route": "20261222-20261231/2612.42813v1-scenario-driven-post-training-of-end-to-end-autonomous-driving-models-via-dual-source-trajectory-distillation",
+      "title": "Scenario-Driven Post-Training of End-to-End Autonomous Driving Models via Dual-Source Trajectory Distillation",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-worldmodel-rl"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "é¢åç«¯å°ç«¯é©¾é©¶çåºæ¯é©±å¨åè®­ç»ä¸åæºè½¨è¿¹è¸é¦",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.43201v1",
+      "route": "20261222-20261231/2612.43201v1-moead-efficient-heterogeneous-behavior-mixture-of-experts-for-real-time-end-to-end-diffusion-driving",
+      "title": "MoEAD: Efficient Heterogeneous Behavior Mixture-of-Experts for Real-Time End-to-End Diffusion Driving",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "é¢åç«¯å°ç«¯é©¾é©¶çè¡ä¸ºä¸å®¶æ©æ£è§åå¨ï¼éè¿ä¸¤æ­¥å»åªçæå¤æ ·ååéè½¨è¿¹",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.43213v1",
+      "route": "20261222-20261231/2612.43213v1-resightdrivelearning-from-privileged-futures-and-sample-disagreement-in-world-action-models",
+      "title": "ReSightDrive:Learning from Privileged Futures and Sample Disagreement in World-Action Models",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-worldmodel-rl"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "ç«¯å°ç«¯é©¾é©¶è§é¢ä¸çå¨ä½æ¨¡åç»åç¹ææªæ¥è¸é¦ä¸æ ·æ¬åæ­§åè®­ç»",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.43249v1",
+      "route": "20261222-20261231/2612.43249v1-dap-r2-autoregressive-driving-policies-via-reinforcement-learning-and-test-time-reflection",
+      "title": "DAP-R2: Autoregressive Driving Policies via Reinforcement Learning and Test-Time Reflection",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "éè¿å¼ºåå­¦ä¹ å¯¹é½é­ç¯ç®æ çèªåå½é©¾é©¶è§åå¨",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.36469v1",
+      "route": "20261222-20261231/2612.36469v1-dars-risk-calibrated-trajectory-switching-for-frozen-scorers-in-end-to-end-autonomous-driving",
+      "title": "DARS: Risk-Calibrated Trajectory Switching for Frozen Scorers in End-to-End Autonomous Driving",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "å¨NAVSIMä¸è¯ä¼°ç«¯å°ç«¯é©¾é©¶è§åå¨çé£é©æ ¡åè½¨è¿¹éæ©",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.40291v1",
+      "route": "20261222-20261231/2612.40291v1-specdrive-selective-distillation-from-perception-specialists-for-end-to-end-driving",
+      "title": "SpecDrive: Selective Distillation from Perception Specialists for End-to-End Driving",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-worldmodel-rl"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "é¢åçº¯è§è§ç«¯å°ç«¯é©¾é©¶è§åå¨çæç¥ä¸å®¶ç¥è¯éæ©æ§è¸é¦",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.36783v1",
+      "route": "20261222-20261231/2612.36783v1-world-representation-policy-predictive-world-modeling-for-scalable-robot-learning-beyond-visual-reconstruction",
+      "title": "World Representation Policy: Predictive World Modeling for Scalable Robot Learning Beyond Visual Reconstruction",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-worldmodel-rl"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "åºäºæªæ¥è¯­ä¹ãæ¶ç©ºåå ä½è¡¨å¾çç»ä¸ä¸çå¨ä½å»ºæ¨¡",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.37560v1",
+      "route": "20261222-20261231/2612.37560v1-coopertrace-cooperative-multi-modal-end-to-end-motion-prediction-via-v2x-communication",
+      "title": "CooperTrace: Cooperative Multi-Modal End-to-End Motion Prediction via V2X Communication",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "ç»åå¤æ¨¡æè½¦èç½ååæç¥çç«¯å°ç«¯èªå¨é©¾é©¶è¿å¨é¢æµ",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.38437v1",
+      "route": "20261222-20261231/2612.38437v1-nudge-efficient-structured-action-correction-for-vision-language-action-models-under-latency",
+      "title": "NUDGE: Efficient Structured Action Correction for Vision-Language-Action Models under Latency",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-vla-vlm"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "éè¿è½»éçº§å¿«éåé¦å¨ä½ä¿®æ­£è¡¥å¿è§è§è¯­è¨å¨ä½æ¨¡åçæ¨çå»¶è¿",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.40732v1",
+      "route": "20261222-20261231/2612.40732v1-ls-jepa-learning-long-short-term-dynamics-for-fast-latent-planning",
+      "title": "LS-JEPA: Learning Long Short-Term Dynamics for Fast Latent Planning",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-worldmodel-rl"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "ç»åå¤æ¶é´å°ºåº¦å¨åå­¦ä¸å¨ä½æ¢å¤çç«¯å°ç«¯æ½å¨ä¸çæ¨¡åè§å",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.36088v1",
+      "route": "20261222-20261231/2612.36088v1-causalcache-aligning-computation-with-action-in-diffusion-policies",
+      "title": "CausalCache: Aligning Computation with Action in Diffusion Policies",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "e2e-ad-core"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "ä¾æ®ä¼ æ­åçå¨ä½ç©ºé´è¯¯å·®èéç¹å¾ç¸ä¼¼åº¦å®ç°è®­ç»æ©æ£ç­ç¥å é",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.36206v1",
+      "route": "20261222-20261231/2612.36206v1-planspan-learning-adaptive-execution-horizons-for-vision-language-action-models",
+      "title": "PlanSpan: Learning Adaptive Execution Horizons for Vision-Language-Action Models",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-vla-vlm"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "å©ç¨å¼ºåå­¦ä¹ ä¸ºè§è§è¯­è¨å¨ä½ç­ç¥èªéåºéæ©å¨ä½æ§è¡æ¶å",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.37227v1",
+      "route": "20261222-20261231/2612.37227v1-learning-to-generalize-across-visual-domains-for-vision-language-action-models",
+      "title": "Learning to Generalize across Visual Domains for Vision-Language-Action Models",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-vla-vlm"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "é¢åæªç¥ä¸ç¸æºä½å§¿ååçè§è§è¯­è¨å¨ä½ç­ç¥èªéåºï¼å¯è¿ç§»è³é©¾é©¶æ³åç ç©¶",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    },
+    {
+      "paper_id": "2612.37273v1",
+      "route": "20261222-20261231/2612.37273v1-latenttrack-structured-latent-reasoning-for-embodied-visual-tracking",
+      "title": "LatentTrack: Structured Latent Reasoning for Embodied Visual Tracking",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ad-vla-vlm"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "ç»æåæ½å¨æç»´é¾æ ¹æ®è§è§è¯­è¨ç´æ¥çæè¿å¨è½¨è¿¹",
+      "first_seen_at": "2026-12-31 04:41:12 UTC",
+      "updated_at": "2026-12-31 04:41:12 UTC"
+    }
+  ]
+}

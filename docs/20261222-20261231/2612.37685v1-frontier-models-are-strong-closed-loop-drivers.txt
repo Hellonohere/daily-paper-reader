@@ -1,0 +1,570 @@
+Title: Frontier Models are Strong Closed-Loop Drivers
+
+URL Source: https://arxiv.org/pdf/2612.37685v1
+
+Published Time: Wed, 23 Dec 2026 04:49:27 GMT
+
+Number of Pages: 28
+
+Markdown Content:
+# Frontier Models are Strong Closed-Loop Drivers 
+
+Liangyu Zhong 
+
+Institute of Mathematics, Technical University of Berlin CARIAD SE, Volkswagen Group 
+
+Joachim Sicking 
+
+CARIAD SE, Volkswagen Group 
+
+Yi Wang 
+
+Institute for Artificial Intelligence, University of Stuttgart 
+
+Fabian Hueger 
+
+CARIAD SE, Volkswagen Group 
+
+Hanno Gottschalk 
+
+Institute of Mathematics, Technical University of Berlin 
+
+## Abstract 
+
+Recent advances in frontier vision-language models (VLMs) have demonstrated their po-tential for embodied decision-making, yet their capabilities in closed-loop driving remain largely unexplored. In this work, we systematically evaluate frontier generalist VLMs such as GPT-6.2-Astra and Claude Fable 5.2 as standalone driving agents without driving-specific fine-tuning or architectural modifications. Using a natural-language interface that translates visual observations and navigation instructions into target speeds and geometric paths, we evaluate these models on Bench2Drive and Fail2Drive in the CARLA simulator. Our results show that frontier generalist VLMs achieve closed-loop driving performance comparable to the specialist model SimLingo, while demonstrating substantially stronger generalization to novel driving scenarios. We further demonstrate that a representative generalist VLM maintains strong driving performance across changes in scene representation, camera config-uration, and image modality, under which SimLingo suffers substantial performance degra-dation. A detailed analysis of GPT-6.2-Sol reveals significantly stronger collision avoidance than SimLingo, with counterfactual rollouts attributing this advantage primarily to longi-tudinal decision-making. However, GPT-6.2-Sol frequently fails to complete routes due to prolonged waiting around obstacles and junctions. We show that explicit driving instruc-tions and actor-aware reasoning can mitigate these failures, with improvements observed across GPT and Claude models without additional training. Together, our findings estab-lish frontier generalist VLMs as competitive closed-loop driving agents and highlight their potential for robust, adaptable driving through natural-language interaction. 
+
+## 1 Introduction 
+
+Automated driving research increasingly supplements open-loop benchmarks (Caesar et al., 2020; Xu et al., 2026) with closed-loop evaluation (Jia et al., 2024; Zhou et al., 2026; NVIDIA et al., 2025), since a policy that predicts recorded trajectories accurately may still drive poorly. Open-loop evaluation compares predicted trajectories with ground truth on fixed, recorded observations, so the policy’s outputs never affect what it sees next. In closed-loop evaluation, by contrast, each action shapes the vehicle states and observations that follow. The policy must therefore cope with compounding errors and out-of-distribution states of its own making (Ross et al., 2011), which open-loop evaluation cannot reveal. Recent Vision-Language-Action (VLA) models (Renz et al., 2025; Fu et al., 2025) have achieved strong performance on closed-loop driving 1arXiv:2612.37685v1 [cs.RO] 22 Dec 2026 RGB images (front camera)        
+
+> T−2 (optional)
+> T−1 (optional)
+> T0(current)
+> “Go left at the next junction.”
+> Navigation command
+> Motion history
+> Speed history (past 2 s): 9 m/s, 7 m/s, …
+> Current speed: 5 m/s
+> Speed limit
+> 13.89 m/s
+> Generalist
+> model
+> e.g.
+> Longitudinal control
+> Lateral control
+> Rationale
+> Target speed: 5.5 m/s
+> “Proceeding cautiously in dense fog.”
+> Longitudinal
+> PID throttle: 0.7
+> brake: 0.0
+> steering: 0.5
+> GPT-6.2-Sol
+> Claude-Fable-5.2
+> Qwen3.8-27B
+> Lateral
+> PID
+> Geometry path
+
+Figure 1: Natural-language driving interface for generalist VLMs. A single interface, defined entirely through prompting, lets off-the-shelf frontier VLMs drive in CARLA without fine-tuning. The model maps front-camera images, a navigation command, motion history, and the speed limit to a target speed, a 20-waypoint path, and a rationale. The VLM thus makes and explains the high-level decisions, and PID controllers from SimLingo convert them into throttle, brake, and steering. Because all models share these controllers, performance differences mainly reflect the models’ decisions. benchmarks. Many of these approaches build upon pretrained vision-language models (VLMs) by adapting them to predict driving-specific actions. We refer to these models as specialist vision-language models .However, strong closed-loop driving performance in existing approaches often depends on driving-specific architectural adaptations, such as specialized trajectory prediction heads (Renz et al., 2025; NVIDIA, 2025), and extensive fine-tuning on driving datasets (Sima et al., 2024; Zimmerlin et al., 2024). These approaches require substantial effort in model architecture design, driving-specific data collection, and fine-tuning, which may also compromise the general-purpose capabilities acquired during pretraining (Mao et al., 2026). Recent studies have demonstrated that frontier VLMs, including OpenAI and Anthropic models, can perform robotic manipulation tasks without task-specific architectural modifications or parameter fine-tuning (Zhang et al., 2026a; Chen et al., 2026c; Su et al., 2026). We refer to these models as generalist vision-language models . However, success in robotic manipulation does not necessarily translate to automated driving, as the two domains impose different requirements on embodied decision-making. Robotic manipulation benchmarks such as RoboDojo (Chen et al., 2026a) primarily evaluate object interaction and manipulation skills. In contrast, closed-loop driving benchmarks such as Bench2Drive (Jia et al., 2024) require policies to navigate dynamic traffic environments, anticipate the behavior of independently acting agents, and balance safety with route progress. Therefore, it remains unclear whether generalist VLMs can achieve competitive closed-loop driving performance without driving-specific training, and how their generalization, robustness, and failure modes compare with those of specialized driving models. To systematically characterize the closed-loop driving capabilities of generalist VLMs, we first examine whether they can drive competitively without driving-specific fine-tuning or additional learned driving mod-ules. We then assess how robust their performance is to changes in scene representation, camera configuration and image modality. We then compare generalist VLMs with SimLingo (Renz et al., 2025), a commonly used specialist driving model, to identify the scenarios in which they outperform SimLingo and the failure modes that limit their performance. Building on this analysis, we explore whether natural-language guidance can mitigate these failure modes and improve closed-loop performance without any fine-tuning. To this end, we systematically evaluate frontier generalist VLMs from OpenAI and Anthropic in the CARLA simulator (Dosovitskiy et al., 2017) using two closed-loop driving benchmarks, Bench2Drive (Jia et al., 2024) and Fail2Drive (Gerstenecker et al., 2026). As illustrated in Fig. 1, each model receives the current ego-vehicle state, camera observations (optionally augmented with historical frames), ego-motion history from the preceding two seconds, and a high-level navigation command (e.g., turning left at the next intersection). Based on these inputs, the models generate a target speed and a geometric path, which serve as references for longitudinal and lateral control, respectively. We additionally prompt the models to generate textual rationales alongside their driving decisions, enabling qualitative inspection of their stated reasoning. Two 2PID controllers then convert the predicted target speed and geometric path into low-level vehicle commands, including throttle, brake, and steering. This interface enables closed-loop evaluation without modifying model parameters or introducing additional learned driving modules. Our main findings are summarized as follows: 
+
+(1) Competitive closed-loop performance and strong generalization. Generalist VLMs achieve, without any fine-tuning, closed-loop driving performance comparable to that of the specialist model SimLingo on Bench2Drive and the base scenarios of Fail2Drive. On the generalization scenar-ios of Fail2Drive, they outperform SimLingo by a wide margin, which suggests that general-purpose models can rival specialist driving models. 
+
+(2) Robustness to observation shifts. Generalist VLMs maintain relatively stable closed-loop performance across changes in scene representation (e.g., front-view RGB images to bird’s-eye-view semantic maps), camera configuration (e.g., a 110 ◦ front-view camera to a 120 ◦ fisheye camera), and image modality (e.g., RGB images to edge or depth maps). SimLingo, by contrast, degrades considerably under the same shifts. This gap highlights the flexibility of generalist VLMs in handling heterogeneous visual inputs. 
+
+(3) Strong collision avoidance in counterfactual rollouts. To compare GPT-6.2-Sol and Sim-Lingo on avoidable collisions, we first let SimLingo drive and record the states shortly before each collision it encounters. We then query GPT-6.2-Sol on these states in an open-loop manner and use the rollout mechanism in RoG-DAgger (Zhong et al., 2026) to estimate whether its predicted actions would lead to collisions. In these counterfactual rollouts, GPT-6.2-Sol avoids a substantial share of the collisions, achieving 24.6, 49.3, and 7.7 percentage points lower predicted collision rate for fac-tual time-to-collision intervals of 0–0 .5, 0 .5–1 .0, and 1 .0–2 .0 s, respectively. Further ablations show that this advantage cannot be explained by access to temporal observations alone, pointing to more effective decision-making in safety-critical situations. 
+
+(4) Natural-language instructions enable adaptive driving behavior without fine-tuning. 
+
+Despite its strong collision avoidance, GPT-6.2-Sol times out on more episodes, resulting in lower route completion. Our analysis links these timeouts to overly conservative driving, particularly a reluctance to navigate through dense traffic. To address this, we introduce two prompting strategies: explicit driving instructions and actor-aware chain-of-thoughts reasoning. The former encourages route progress through explicit instructions for navigating obstacles and junctions, while the latter requires the model to identify relevant traffic participants and estimate their positions and motions before planning. Both improve driving performance on Bench2Drive and Fail2Drive, allowing GPT-6.2-Sol to outperform SimLingo. We further observe performance improvements with Claude Fable 5.2, suggesting that the benefits of these prompting strategies are not limited to a single model family. More broadly, this highlights the potential for natural-language control of driving behavior, from ad-justing driving styles and safety margins to accommodating explicit user preferences, without requiring model fine-tuning. 
+
+## 2 Related Work 
+
+2.1 Specialist Vision-Language Models for Automated Driving 
+
+Recent advances in vision-language models (VLMs) have motivated their adaptation to automated driving, leveraging their scene understanding and broad world knowledge (Sima et al., 2024; Zhong et al., 2024; 2025). Such adaptations typically involve driving-specific architectural modifications, including specialized trajectory prediction heads based on multilayer perceptrons (Renz et al., 2025) or flow matching (NVIDIA, 2025). These architectures are subsequently trained or fine-tuned on driving-specific datasets to acquire driving capabilities (Sima et al., 2024; Zimmerlin et al., 2024), giving rise to vision-language-action (VLA) models. Recent methods such as SimLingo (Renz et al., 2025), ORION (Fu et al., 2025), and AutoVLA (Zhou et al., 2025) have primarily focused on improving the alignment between visual observations, language 3instructions, and driving actions. Despite achieving strong closed-loop driving performance, these models are predominantly trained on offline driving datasets, where the training distribution does not necessarily reflect the states encountered during closed-loop execution (Ross et al., 2011). Furthermore, driving-specific fine-tuning may compromise the general-purpose capabilities acquired during pretraining (Mao et al., 2026). 
+
+2.2 Generalist Vision-Language Models for Automated Driving 
+
+While recent studies on driving VLAs focus on adapting pre-trained VLMs, the related field of robotic manipulation has explored a different direction: using frontier VLMs like OpenAI’s GPT and Anthropic’s Claude models directly. This maintains general-purpose capabilities by avoiding degradation during fine-tuning on robotics-specific datasets. Existing approaches span high-level planning (Chen et al., 2026b; Zhang et al., 2026b), executable policy generation (Liang et al., 2023; Lu et al., 2026; Jia et al., 2026a), and direct action generation through predefined control interfaces (Zhang et al., 2026a; Chen et al., 2026c; Su et al., 2026). As mentioned in Sec. 1, there are fewer studies in automated driving and these findings cannot be directly transferred to automated driving because of the differences between the two tasks. DrivingBench (Ramabadran et al., 2026) is most closely related to our work in its evaluation of generalist models as standalone driving agents. It enables generalist models to control a physical vehicle by specifying target speeds, steering commands, and action durations. Although it provides valuable evidence of real-world driving capabilities, its evaluation is restricted to low-speed navigation along cone-defined courses, without the interactive traffic scenarios commonly encountered in urban driving. Bench2Drive-VL (Jia et al., 2026b) is complementary to DrivingBench. It extends the commonly used Bench2Drive benchmark in CARLA simulation to support closed-loop evaluation of VLMs across different driving scenarios including urban driving, highway and other driving scenarios with diverse speed ranges. However, its control interface restricts model outputs to eight discrete lateral and four discrete longitudinal decisions, delegating the gener-ation of geometric paths and target speeds to downstream rule-based control modules. Such an abstraction facilitates high-level behavioral evaluation but limits the assessment of fine-grained spatial reasoning and motion planning capabilities. More recently, AutoAgent0 (Liu et al., 2026) incorporates generalist models into an agentic driving framework to construct alternative motion proposals when specialist driving policies produce unreliable trajectories. It demonstrates the benefits of integrating generalist models into automated driving systems. Our work adopts Bench2Drive and Fail2Drive as evaluation benchmarks but provides a continuous interface with a target speed for longitudinal control and a geometric path for lateral control. This enables a more fine-grained evaluation of spatial reasoning and motion planning. Unlike AutoAgent0, our primary objective is to characterize the standalone driving capabilities of generalist models instead of applying generalist models to improve system-level robustness. 
+
+## 3 Evaluating Frontier VLMs as Driving Models 
+
+3.1 Natural-Language Interface and Closed-Loop Deployment 
+
+To enable generalist VLMs to drive directly in CARLA, we define a unified input-output interface entirely through natural-language (Fig. 1, the full prompt is given in App. A.1). This lets us evaluate off-the-shelf models without any fine-tuning. The system prompt tells the model to drive safely and smoothly while following general traffic rules. It also describes the camera calibration: the camera’s position and orientation relative to the vehicle, its projection type (e.g., perspective or fisheye), and its field of view. At each decision step, the prompt supplies an RGB image from the front-facing camera. This image can optionally be supplemented with historical frames, which give the model temporal context for estimating how surrounding actors are moving. The prompt also includes a language-based navigation instruction, the ego-vehicle state (current speed and speed history over the preceding two seconds), and the current speed limit. In response, the model must output a target speed for longitudinal control, a geometric path of 20 waypoints spaced 1 m apart for lateral control, and a rationale explaining its driving decision, all in a standard JSON format. Structured responses can be extracted directly, which avoids the information loss that can occur when free-4form responses are parsed with an LLM-as-judge (Wang et al., 2026). Sec. 4.3 examines the effects of different scene representations, camera configurations, and image modalities. We convert the model’s outputs into low-level steering, throttle, and brake commands using the PID con-trollers from SimLingo (Renz et al., 2025). Using the same controllers reduces confounding differences in low-level control between the models. Most frontier generalist VLMs are closed-source and slow and costly to query, so we query the model at 4 Hz rather than at the 20 Hz simulation frequency. At each 4 Hz update, the model receives a fresh observation, and CARLA pauses until the model returns its decision. Between updates, CARLA and the PID controllers run at 20 Hz. At every simulation tick, the longitudinal PID uses the current speed to reach and maintain the target speed, and the lateral PID steers the vehicle along the remaining portion of the planned path. A route is terminated early if the model fails to produce a valid structured response, or if it generates an excessively long output because of degenerate repetition (Holtzman et al., 2020). To further reduce inference costs, we impose a maximum route duration of 1,000 simulation ticks (50 s at 20 Hz) and run a privileged expert in parallel to detect persistent failures to make progress. A route is terminated early if the ego vehicle remains stationary for 200 consecutive ticks (10 s) while the model continues to command a stop despite the expert indicating that proceeding is feasible (see App. A.7 for details). For a fair comparison, we re-evaluate the expert and the specialist VLM on the same benchmarks under this protocol. 
+
+3.2 Open-Loop Counterfactual Evaluation of Driving Actions 
+
+Beyond closed-loop evaluation, we record the driving states encountered during CARLA simulations so that models can be compared under controlled conditions. From each recorded state, we use the ego-vehicle and surrounding-actor rollout mechanism of RoG-DAgger (Zhong et al., 2026) to simulate the scene forward over a horizon of two seconds and determine whether a model’s predicted longitudinal and lateral actions would lead to a collision. Because every model starts from identical initial conditions, this setup lets us compare alternative predictions counterfactually. It is especially useful in the safety-critical states that come just before potential failures. Finally, we evaluate longitudinal and lateral actions separately: when we roll out one predicted action, we hold the other at its recorded value. This lets us measure how much each action contributes to collision risk. 
+
+## 4 Experiments 
+
+4.1 Experimental Setup 
+
+We evaluate the driving performance of frontier VLMs on the B2D and F2D benchmarks. We make minor adjustments to the benchmark scenarios to accommodate our camera setup and simulation time budget, as detailed in the App. A.3. B2D comprises 44 scenario types across 220 routes, assessing fundamental driving capabilities such as lane following, lane changing, overtaking, obstacle avoidance, and intersection navigation. F2D consists of 100 paired routes, each containing a base scenario and a generalization scenario. While the base scenarios assess driving capabilities similar to those in B2D, the generalization scenarios introduce novel assets (e.g., animals) and modified scene configurations (e.g., blocked roads) to evaluate model robustness under scenario perturbations. We measure driving performance with two standard metrics: Route Completion (RC) and Driving Score (DS). RC is the percentage of the route the ego vehicle completes, which reflects its ability to make progress toward the destination. DS multiplies RC by an infraction penalty that shrinks as infractions such as collisions and traffic-rule violations add up, with more severe infractions penalized more heavily. RC therefore captures progress alone, while DS rewards progress only when it is achieved safely and in line with traffic rules. We evaluate a diverse set of generalist VLMs from OpenAI and Anthropic, along with Qwen3.8-27B (Qwen Team, 2026) as a representative locally deployable model. Unless otherwise specified, the visual input consists of three RGB frames captured by a front-facing camera with a 110 ◦ field of view: the current frame and two historical frames, sampled at 0.25 s intervals. We adopt the same camera calibration parameters as SimLingo to ensure consistency in the visual input configuration. SimLingo is used for comparison since it 50 20 40 60 80 100 Driving score SimLingo Claude Fable 5.2 GPT 6.2-Sol GPT 6.2-Astra GPT 6-Astra GPT 6.1-Sol GPT 6.1-Terra Claude Opus 5.5 Claude Sonnet 5.5 GPT 6-Luna Claude Fable 5.1 Qwen3.8-27B Claude Haiku 5.5 
+
+> 76.20 86.71 82.16 78.24 77.23 72.79 58.51 53.38 45.15 42.46 36.13 20.62 18.83
+> ▲ selected for (b) and (c)
+> ▼ not carried forward
+
+(a) Bench2Drive dev10 subset (screening)            
+
+> SimLingo Claude Fable 5.2 GPT 6.2-Sol GPT 6.2-Astra GPT 6-Astra GPT 6.1-Sol GPT 6.1-Terra 40 60 80 100 DS / RC (%)
+> 79.82 77.80 80.69 79.71 76.60 76.21 59.79 89.23 88.16 85.73 87.73 83.44 84.84 67.44
+
+(b) Bench2Drive Driving score Route completion SimLingo Claude Fable 5.2 GPT 6.2-Sol GPT 6.2-Astra GPT 6-Astra GPT 6.1-Sol GPT 6.1-Terra 70 80 90 Driving score          
+
+> 83.97 82.40 83.40 84.38 75.97 79.15 70.22 70.40 76.58 83.62 83.73 76.60 78.14 72.06
+> Δ = −13.57 Δ = −5.82 Δ = +0.22 Δ = −0.65 Δ = +0.63 Δ = −1.01 Δ = +1.84
+
+SimLingo: Δ = −13.57 Generalist mean Δ = −0.80 
+
+(c) Fail2Drive Base Generalization Specialist models Generalist models Not selected for main experiments Figure 2: Model screening and main closed-loop driving results. (a) Screening on the Bench2Drive Dev10 subset (10 routes): mean driving score ± standard deviation over three trials. Only models at or above GPT 6.1-Terra are carried forward to (b) and (c); the remaining models are shown in grey. (b) Driving score and route completion on the full Bench2Drive benchmark (220 routes). (c) Driving score on Fail2Drive (200 routes) for the Base and Generalization sets (100 routes each). ∆ = Generalization − Base: SimLingo drops by 13.57 points, while generalist models decrease by only 0.80 points on average. Hatched bars denote the specialist driving model SimLingo; all other models are generalists. SimLingo GPT 6-Astra GPT 6-Luna GPT 6.1-Sol 020 40 60 80 100 Driving score  76.20 0.90 
+
+> Δ = −75.30
+> 77.23 42.46 72.79 78.14 41.26 84.21
+
+(a) Scene representation        
+
+> Front camera BEV semantics 110° front 120° fisheye 110° front 120° fisheye 360° panorama 020 40 60 80 100 76.20 21.05
+> Δ = −55.15
+> 72.79 71.57 73.54 61.57 64.24 73.29
+> SimLingo GPT 6.1-Sol
+
+(b) Camera configuration        
+
+> w/ calibration w/o calibration RGB Edge map Depth map RGB Edge map Depth map 020 40 60 80 100 76.20 11.39 19.29
+> Δ = −64.81
+> 72.79 69.64 55.87
+> SimLingo GPT 6.1-Sol
+
+(c) Image modality      
+
+> Front
+> Rear
+> 110° front RGB (default) BEV semantics 120° fisheye RGB 360° panorama RGB Edge map Depth map
+
+Figure 3: Frontier generalist VLMs are robust to observation shifts, whereas the specialist SimLingo is not. Driving scores on the Bench2Drive Dev10 subset. Bars show the mean and standard deviation over three trials. In each panel, only the model’s input changes; routes, weather, and all other settings stay fixed. Hatched bars are SimLingo, which is trained on front-camera RGB images and evaluated zero-shot on every other input. The red ∆ marks its change from that training input. (a) scene representation: the front-camera image vs. a rendered, occlusion-masked bird’s-eye-view (BEV) semantic map. (b) camera configuration: GPT-6.1-Sol with a 110 ◦ front camera, a 120 ◦ fisheye, and a 360 ◦ panorama, each with and without camera calibration in the prompt; SimLingo with the 110 ◦ front camera and the fisheye. (c) image modality: the 110 ◦ front RGB image, its Canny edge map, and a depth image with the same pose and FOV. is a representative specialist VLM for driving. For all OpenAI and Anthropic models, we use high reasoning effort, whereas the Qwen model is evaluated with low reasoning effort to maintain comparable reasoning lengths across models. Additional ablation studies on visual history and reasoning effort are presented in App. A.2. 64.2 Frontier VLMs are Strong Closed-Loop Drivers 
+
+Evaluating every candidate model on the full B2D benchmark would be too costly. We therefore start with an initial pool of 12 generalist VLMs and screen them on a modified version of Dev10, a 10-route subset introduced in (Jia et al., 2025). Each candidate is evaluated three times to account for run-to-run variability. From this pool, we select the 6 best-performing models by mean DS for the full evaluation: Claude Fable 5.2, GPT-6.2-Astra, GPT-6.2-Sol, GPT-6.1-Sol, GPT-6.1-Terra, and GPT-6-Astra for the main experiments. See Fig. 2(a) for driving scores on this subset. Notably, Qwen3.8-27B and Claude Haiku 5.5 achieve substantially lower scores than the selected models. Qwen3.8-27B frequently generates excessively long reasoning responses that exceed the maximum completion token limit, resulting in truncated outputs. In contrast, Claude Haiku 5.5 frequently fails to adhere to the prescribed output format, often omitting the required geometric trajectory. These observations highlight that reliable instruction following and structured motion-plan generation remain important prerequisites for deploying generalist VLMs as closed-loop driving agents. For the main experiments on B2D and F2D, we evaluate each model once due to the high inference costs associated with frontier VLMs. Although this limits our ability to quantify run-to-run variability, the larger evaluation sets provide broad coverage of driving scenarios and enable comparisons across diverse driving conditions. Under our 4 Hz, 1,000-ticks evaluation protocol, SimLingo scores 79.82 on B2D, 5.25 points below the reported 85.07, while its F2D Base (83.97) and Generalization (70.40) scores remain comparable to the original results. Fig. 2(b) presents the results on B2D. All selected frontier generalist VLMs, except GPT-6.1-Terra, achieve DS and RC comparable to those of SimLingo. In contrast, GPT-6.1-Terra achieves substantially lower scores, primarily due to its limited route progress, as reflected by its lower RC. Our observations suggest that this model exhibits overly conservative driving behavior. The results on F2D, shown in Fig. 2(c), reveal a different pattern. On the base scenarios, Claude Fable 5.2, GPT-6.2-Sol, and GPT-6.2-Astra achieve performance comparable to SimLingo, whereas GPT-6.1-Sol, GPT-6-Astra, and GPT-6.1-Terra obtain slightly lower scores. However, a more pronounced difference emerges on the generalization scenarios. SimLingo exhibits a substantial decrease in Driving Score (∆DS = −13 .57) relative to its performance on the base scenarios, suggesting sensitivity to scenario perturbations and po-tential overfitting to conventional CARLA driving scenarios. In contrast, frontier generalist VLMs exhibit a considerably smaller average performance decrease (∆DS = −0.8). This suggests that generalist VLMs are less sensitive to the tested scenario perturbations, potentially benefiting from the broader world knowledge acquired during pretraining without driving-specific fine-tuning. 
+
+4.3 Generalist VLMs Exhibit Greater Robustness to Observation Shifts 
+
+We investigate the robustness of generalist VLMs to changes in visual representation, camera configuration, and image modality using the B2D Dev10 subset. Each model is evaluated three times per route. Further implementation details and experimental configurations are provided in App. A.5. We first analyze whether driving capabilities generalize across different scene representations. In addition to the default front-view RGB images, we consider a structured scene representation commonly used in classical automated driving systems, where map and lane information, as well as the positions of static and dynamic objects are explicitly represented. To approximate the visibility constraints of the original camera observations, we filter scene objects based on their visibility in the front-camera view before rendering them as BEV semantic maps. We render the remaining scene information as RGB bird’s-eye-view (BEV) semantic maps and provide them directly as model inputs. As shown in Fig. 3(a), replacing front-view RGB images with BEV semantic maps causes SimLingo’s DS to collapse from 76.20 to 0.90. Despite being built upon a pretrained VLM, SimLingo exhibits limited generalization to a scene representation that differs from its driving-specific training configuration. In contrast, GPT-6.1-Sol improves from 72.79 to 84.21, demonstrating its ability to interpret alternative scene representations and leverage explicit geometric and semantic information for driving decisions. 7We further examine robustness to changes in camera configuration, as shown in Fig. 3(b). Beyond the default 110 ◦ pinhole camera configuration adopted from SimLingo, we evaluate a 120 ◦ fisheye camera configuration from the NVIDIA PhysicalAI-AV dataset (NVIDIA Corporation, 2026) and a 360 ◦ panoramic camera config-uration from LEAD (Nguyen et al., 2026). Switching to the fisheye camera causes a substantial performance degradation for SimLingo (∆DS = −55 .15). In contrast, GPT-6.1-Sol maintains relatively stable perfor-mance across fisheye and panoramic configurations when camera calibration is provided, with a maximum decrease of only 1.22 DS points. Furthermore, removing camera calibration parameters reduces the driving performance of GPT-6.1-Sol, suggesting that the model utilizes calibration information to adapt its driving decisions to different camera configurations. Finally, we test whether driving capabilities generalize to image modalities very different from RGB and, to this end, replace the camera input with edge maps and depth maps (see Fig. 3(c)). The specialist model SimLingo degrades severely under this shift, losing 60.86 DS points on average. In contrast, GPT-6.1-Sol loses only 10.09 points, a roughly six-fold smaller drop. Taken together with the preceding experiments, these results suggest that the generalist model’s driving competence is, unlike SimLingo, not tied to the appearance of conventional camera images. Instead, it may rest on a more abstract understanding of scene structure that carries over to very different visual inputs. 
+
+4.4 Where Generalist VLMs Succeed and Fail in Closed-Loop Driving 
+
+Table 1: Infraction events by failure type , summed over Fail2Drive and Bench2Drive. The lower count in each row is in bold. A collision counts as avoidable if the struck actor was iden-tifiable in the 110 ◦ front camera at least 2 s before impact and the ego vehicle could have taken action to avoid the collision. Overtime includes over time budget and a consistent disagree-ment with an expert; it is not finishable when the route could not be completed within the time budget because the traffic light never turned green.                                              
+
+> Failure Type GPT-6.2-Sol SimLingo
+> Collision 55 (35.3%) 104 (51.7%) Avoidable 16 (10.3%) 78 (38.8%) Other 39 (25.0%) 26 (12.9%) Overtime 69 (44.2%) 70 (34.8%) Finishable within budget 65 (41.7%) 67 (33.3%) Not finishable within budget 4(2.6%) 3(1.5%) Out of lane 3(1.9%) 4(2.0%) Route deviation 20 (12.8%) 15 (7.5%) Red-light or stop-sign violation 4(2.6%) 3(1.5%) Failure to yield to emergency vehicle 5(3.2%) 5(2.5%) Total failures 156 (100.0%) 201 (100.0%)
+
+To better understand the strengths and limitations of generalist VLMs in closed-loop driving, we analyze their failure pat-terns on B2D and F2D, using the spe-cialist driving model SimLingo as a ref-erence. We focus on GPT-6.2-Sol as a representative generalist VLM because it achieves performance comparable to other frontier models, including GPT-6.2-Astra and Claude Fable 5.2, while of-fering relatively low inference costs that enable more extensive analyses. Table 1 summarizes the failure patterns of the two models. GPT-6.2-Sol encounters substantially fewer collisions than Sim-Lingo (55 versus 104), with a particu-larly large difference in avoidable colli-sions (16 versus 78). However, GPT-6.2-Sol exhibits more route deviations (20 versus 15) and a higher proportion of overtime failures (44.2% versus 34.8%), despite similar absolute overtime counts. These findings suggest that GPT-6.2-Sol achieves stronger collision avoidance but may struggle to maintain sufficient route progress. We in-vestigate these two aspects separately in the following subsections. Definitions of avoidable collisions and the criteria for distinguishing finishable from non-finishable overtime are provided in Apps. A.6 and A.7, respectively. 
+
+4.4.1 GPT-6.2-Sol Outperforms SimLingo via Stronger Collision Avoidance 
+
+To better understand GPT-6.2-Sol’s advantage in avoiding collisions, we compare its decisions with Sim-Lingo’s in identical safety-critical situations. We first let SimLingo drive and record the states shortly before each collision it encounters. From each recorded state, we query each model for its driving decision and apply the open-loop counterfactual evaluation from Sec. 3.2. That is, we roll the ego vehicle and surrounding actors forward under the model’s predicted actions and check whether a collision would occur. Because all models 80.00–0.50 0.50–1.00 1.00–2.00 
+
+> Factual time-to-collision (s)
+> 020 40 60 80 100
+> Predicted collision rate (%)
+> 94.6 76.2 12.7 72.3 33.8 5.8 70.0 26.9 5.0
+> SimLingo GPT-6.2-Sol Single-frame GPT-6.2-Sol Multi-frame
+
+Figure 4: Predicted collision rates for Sim-Lingo and GPT-6.2-Sol with single or multi-frame input. GPT-6.2-Sol exhibits substantially lower predicted collision rates than SimLingo, par-ticularly when collisions are imminent. 0.00–0.50 0.50–1.00 1.00–2.00 
+
+> Factual time-to-collision (s)
+> 020 40 60 80 100
+> Predicted collision rate (%)
+> 94.6 76.2 12.7 86.2 69.2 11.9 81.5 33.8 6.2 70.0 26.9 5.0
+> SimLingo speed + path SimLingo speed + GPT path GPT speed + SimLingo path GPT-6.2-Sol speed + path
+
+Figure 5: Predicted collision rates for Sim-Lingo, Sol-6.2 multi-frame, and their path and target-speed swaps. Swapping the target speed has a much larger effect on collision prediction than swapping the geometric path. are evaluated from identical initial states using the same rollout mechanism, differences in predicted collision rates reflect differences in their driving decisions under the rollout assumptions. To assess the contribution of temporal information, we evaluate two configurations of GPT-6.2-Sol: the default multi-frame configuration with two historical frames and a single-frame variant using only the current observation. As shown in Fig. 4, both configurations achieve substantially lower predicted collision rates than SimLingo. In particular, the multi-frame configuration reduces collision rates by 24.6, 49.3, and 7.7 percentage points (p.p.) for factual time-to-collision intervals of 0–0 .5, 0 .5–1 .0, and 1 .0–2 .0 s, respectively. The single-frame variant exhibits only modest increases of 2.3, 6.9, and 0.8 p.p. relative to the multi-frame configuration across the corresponding intervals. These results indicate that the collision-avoidance advantage of GPT-6.2-Sol cannot be explained solely by access to temporal observations. We further investigate whether this advantage originates primarily from longitudinal or lateral decision-making. To disentangle their contributions, we exchange the predicted geometric paths and target speeds between GPT-6.2-Sol and SimLingo while keeping the other component unchanged. As shown in Fig. 5, combining SimLingo’s geometric path with GPT-6.2-Sol’s target speed substantially reduces predicted col-lision rates across all time-to-collision intervals. In contrast, combining GPT-6.2-Sol’s geometric path with SimLingo’s target speed yields a smaller reduction. Together, these findings suggest that GPT-6.2-Sol’s stronger collision avoidance is primarily associated with more effective longitudinal decision-making, rather than additional temporal observations or improved lateral planning alone. 
+
+4.4.2 GPT-6.2-Sol Frequently Times Out at Obstacles and Junctions 
+
+Despite its strong collision avoidance, GPT-6.2-Sol frequently fails to complete routes within the simulation time budget. As shown in Tab. 1, 65 of its 69 overtime failures occur on routes that could otherwise be completed within the evaluation budget. We first investigate whether these failures originate from low-level vehicle control. Fig. 6 compares the throttle commands generated by our PID controller with those of the expert controller under identical logged states. The controllers produce nearly identical commands during acceleration from standstill, suggesting that controller differences are unlikely to explain the observed failures. Instead, the overtime analysis in Tab. 8 reveals that the majority of these failures occur when the model encounters static obstacles or junctions. In particular, GPT-6.2-Sol frequently remains stationary rather than navigating around obstacles or proceeding through available gaps in traffic. These observations suggest that the model’s decisions to wait or advance slowly, rather than differences in low-level control, are a major contributor to its overtime failures. This motivates the targeted driving instructions investigated in the next section. 90.0 0.2 0.4 0.6 0.8 1.0 1.2 Ego speed / target speed 0.0 0.25 0.5 0.75 1.0 Throttle 
+
+> Target LR brakes PID brakes PID (ours) Linear regression (LR)
+
+Figure 6: Throttle/brake vs. speed ratio for our PID and the expert’s LR controller on shared logged states. Dots: individual ticks; lines: medians. Com-mands match until near the target speed, so controller choice likely does not cause timeouts. 0 0.25 0.5 0.75 1 1.25 1.5 1.75 2         
+
+> Time since launch command (s)
+> 02468
+> Distance travelled (m)
+> Vehicle response delay (~0.25 s)
+> 22.5 33.5 44.2 4.5 55.5 13.89
+> Target speed (m/s)
+
+Figure 7: Launch distance from standstill. Me-dian distance traveled during the first 2 s for each target speed while that target is held. Regardless of the target speed, the vehicle exhibits a response delay of approximately 0.25 s from standstill. 
+
+4.5 Improving Generalist-VLM Driving Through Instructions and Reasoning 4.5.1 Guiding Driving Behavior Through Explicit Instructions 
+
+We investigate whether the frequent overtime failures of GPT-6.2-Sol can be mitigated through explicit driving instructions without additional training. Motivated by the observed failures around obstacles and junctions, we introduce three targeted instructions: (i) creeping , encouraging low-speed progress when the space ahead is clear rather than remaining stationary; (ii) junction progress , requiring the model to identify a specific reason for yielding and to proceed when no conflicting traffic participant prevents movement; and (iii) static-obstacle passing , instructing the model to plan a maneuver around stationary obstacles rather than waiting for them to move. The creeping instruction is further motivated by the vehicle’s response when accelerating from standstill. At junctions, entering a suitable traffic gap requires timely acceleration. However, as shown in Fig. 7, the vehicle exhibits an approximately 0 .25 s response delay from standstill, largely independent of the commanded target speed. This delay may hinder timely entry into available traffic gaps. We therefore instruct the model to creep forward when safe, keeping the vehicle in motion to facilitate timely acceleration once a suitable gap appears. The instruction also specifies a minimum creeping target speed of 0 .4 m /s, below which the controller treats the command as a stop. The complete instructions are provided in App. A.1 To examine how these instructions affect driving decisions, we conduct an open-loop analysis on 3,011 logged states from Bench2Drive and Fail2Drive routes where the model experienced delays at junctions or static obstacles. In all selected states, GPT-6.2-Sol originally commanded a stop. We categorize these states according to the privileged expert’s recommendations: creeping, proceeding, or waiting. To exclude transient recommendations caused by briefly opening and closing traffic gaps, we require the expert to recommend creeping for at least 0.5 s or proceeding for at least 1 s. We additionally select states where both the model and expert recommend waiting, separated by at least 1 s from any expert recommendation to move. These 811 states serve as a control group for assessing whether the instructions encourage movement when waiting remains appropriate. During prolonged stops, we subsample every other decision to reduce redundant observations. Next, we replay the original observations with the additional driving instructions and compare the resulting target speeds with the logged decisions. As shown in Tab. 2, the instructions change the decision from waiting to moving in 60.7% of states where the expert recommends creeping or proceeding. In contrast, only 8.8% of the control states where the expert recommends waiting result in movement. This suggests that the instructions can substantially encourage route progress while largely preserving the model’s tendency to wait when appropriate. We further evaluate the instructions in closed-loop simulation. As shown in Tab. 4, explicit driving guidance improves the driving score from 40.3 to 59.8 on the 42 routes where the baseline encounters overtime failures. Route completion increases from 41.1% to 73.4%, while the number of completed routes increases from 0 to 10 Table 2: Effect of explicit driving instruc-tions on agreement with the privileged ex-pert. Open-loop evaluation on logged states in which initially GPT-6.2-Sol commanded a stop. We report changes in agreement with the expert af-ter adding driving instructions. Expert-wait states serve as a control group. The instructions encourage movement when appropriate, with only a modest in-crease in undesired movement.       
+
+> Expert decision Changed / states ∆ Agreement (p.p.) ↑
+> Move (creep/proceed) 1,336 / 2,200 +60.7
+> Wait (control) 71 / 811 −8.8
+
+Table 3: Accuracy of the intermediate actor predictions from actor-aware CoT. Open-loop evaluation on logged Bench2Drive states. Predicted actors are matched one-to-one with ground-truth ac-tors by image position (within 100 px). Actors are ranked by criticality based on distance and closing speed. The last row reports the recall of actors in-volved in subsequent collisions.                   
+
+> Metric Top-5 actors Top-1 actor
+> Recall ↑73.7% 91.9% Precision ↑99.9% —Image position error ↓5 px —Distance error ↓1.0 m 0.7 m Speed error ↓1.5 m/s 1.1 m/s Struck actor recall ↑88.3%
+
+22. Together, these results show that targeted natural-language instructions can substantially improve route progress and closed-loop driving performance without modifying model parameters. 
+
+4.5.2 Actor-Aware Chain-of-Thought Reasoning Further Improves Driving 
+
+We further analyze whether explicit reasoning about surrounding actors can improve driving decisions. To this end, we introduce an actor-aware reasoning prompt (Wei et al., 2022) that requires the model to first identify up to five relevant vehicles, cyclists, or pedestrians, including moving road users and stationary vehicles that occupy or block the ego vehicle’s path. Actors are ordered by how soon they could reach the ego vehicle’s path. For each actor, the model reports its type, color, normalized bounding-box center in the current front-camera image, estimated distance to the ego vehicle, and speed estimated from the camera history. The model then generates a target speed, trajectory, and brief rationale in the same JSON response, consistent with the identified actors. We sample 519 states from logged Bench2Drive rollouts: 295 states where the logged policy commanded a stop while the shadow expert would proceed, 97 where both commanded a stop despite visible moving traffic, and 127 sampled 0.25–1.5 s before the first collision with another road user. In 77 of the pre-collision states, the colliding actor occupies at least 100 visible pixels in the front-camera image. We rank vehicles, cyclists, and pedestrians with at least 100 visible pixels in the front image by increasing d/ max( vclosing , 2 m /s), where d is the planar distance to the actor and vclosing is the ego vehicle’s velocity minus the actor’s velocity, projected along the direction from the ego vehicle to the actor (positive when the gap shrinks). The first actor is the most critical, and the first five (or all eligible actors if fewer than five qualify) form the top-5. Tab. 3 evaluates the accuracy of these intermediate predictions. The model achieves 91.9% recall for the most critical actor, with a median distance error of only 0.7 m and a median speed error of 1.1 m/s for moving actors. Furthermore, the actor involved in an impending collision is identified in 88.3% of the evaluated pre-collision states. As shown in Tab. 4, actor-aware reasoning with guiding instructions further increases the driving score from 59.8 to 63.5 and the number of successful routes from 11 to 15. Preliminary results with Claude Fable 5.2 also show improved driving performance (DS: 52.5 to 56.9) on the selected overtime routes, suggesting that the benefits are not limited to GPT models. The full benchmark results in Tab. 5 demonstrate that these improvements extend beyond the selected failure cases, with driving score improvements of 4.29 points on B2D and 2.91 points on F2D Base. These findings suggest that explicit task decomposition can improve closed-loop driving performance while providing interpretable intermediate predictions about surrounding traffic participants. 11 Table 4: Closed-loop results on the 42 routes where the GPT-6.2-Sol baseline times out. Routes are pooled across Bench2Drive and Fail2Drive. DS and RC denote mean driving score and mean route completion (%), respectively. “Completed” counts routes that reached 100% completion, and “Success” counts routes that finished and met their benchmark’s infraction criteria. “Veh. coll.” counts routes with at least one vehicle collision. Steps is the mean number of simulation steps at 20 Hz until termination. Explicit driving instructions and actor-aware CoT improve the reported driving scores and route completion. †
+
+Provisional results over 39 of 42 routes. Three Fail2Drive runs ended due to API rate limits.                                                        
+
+> Model Prompting Closed-Loop Results
+> Explicit Instr. Actor CoT DS ↑RC ↑Completed ↑Success ↑Veh. Coll. ↓Steps GPT-6.2-Sol ✗✗40.3 41.1 000846.7 GPT-6.2-Sol ✓✗59.8 73.4 22 11 10 755.0 GPT-6.2-Sol ✓✓63.5 71.8 21 15 7767.5 Claude Fable 5.2 ✗✗52.5 65.5 17 915 710.7 Claude Fable 5.2 †✓✓56.9 68.4 18 14 13 722.7
+
+Table 5: GPT-6.2-Sol with explicit driving instructions and actor-aware CoT (“Tuned Prompt”) compared with the “Baseline Prompt” on 220 Bench2Drive routes and 100 routes per Fail2Drive split.                             
+
+> Benchmark Driving Score ↑Route Completion ↑(%)
+> Baseline Prompt Tuned Prompt ∆Baseline Prompt Tuned Prompt ∆Bench2Drive 80.69 84.98 +4 .29 85.73 90.99 +5 .26 Fail2Drive Base 83.40 86.31 +2 .91 91.68 93.18 +1 .50 Fail2Drive Gen 83.62 84.35 +0 .73 97.12 96.98 −0.14
+
+## 5 Discussion 
+
+Our experiments demonstrate that frontier generalist VLMs can achieve competitive closed-loop driving performance without any driving-specific fine-tuning or additional learned driving modules. As shown in Fig. 2, generalist models achieve performance comparable to SimLingo on Bench2Drive while demonstrat-ing stronger generalization on Fail2Drive. Their impressive robustness to observation shifts (Fig. 3) and improved collision avoidance (Fig. 4) further highlight the potential of general-purpose pretraining for au-tomated driving. Nevertheless, strong collision avoidance does not necessarily translate into reliable route completion. As shown in Tab. 1, generalist VLMs can exhibit overly conservative driving behavior, poten-tially a consequence of their safety alignment training (Bai et al., 2022). Our prompting experiments (Tab. 4 and 5) demonstrate that such limitations can be partially mitigated through natural-language instructions and explicit reasoning about surrounding actors. This suggests that generalist VLMs offer opportunities for flexible, language-based control of driving behavior without additional training. Despite these promising results, practical limitations remain. As illustrated in Figs. 11 and 9, frontier VLMs incur substantial inference costs and latency. Our evaluation addresses these constraints by reducing the decision frequency to 4 Hz. However, this setup does not establish the feasibility of real-time deployment. Furthermore, our experiments are conducted in CARLA, and the transferability of these findings to more pho-torealistic environments, such as AlpaSim (NVIDIA et al., 2025), and real-world driving remains unexplored. Another important direction for future research is to transfer the generalization and reasoning capabili-ties of frontier VLMs into smaller, more efficient driving models. Alternatively, hybrid architectures could combine fast specialist policies with generalist VLMs that provide high-level guidance or intervene in chal-lenging situations. Further investigations into systematic prompt optimization, counterfactual reasoning, and long-term memory may also help improve the reliability and adaptability of generalist VLMs in complex driving environments. 12 References 
+
+Yuntao Bai, Andy Jones, Kamal Ndousse, Amanda Askell, Anna Chen, Nova DasSarma, Dawn Drain, Stanislav Fort, Deep Ganguli, Tom Henighan, Nicholas Joseph, Saurav Kadavath, Jackson Kernion, Tom Conerly, Sheer El Showk, Nelson Elhage, Zac Hatfield-Dodds, Danny Hernandez, Tristan Hume, Scott Johnston, Shauna Kravec, Liane Lovitt, Neel Nanda, Catherine Olsson, Dario Amodei, Tom B. Brown, Jack Clark, Sam McCandlish, Chris Olah, Benjamin Mann, and Jared Kaplan. Training a helpful and harmless assistant with reinforcement learning from human feedback. CoRR , abs/2204.05862, 2022. doi: 10.48550/ARXIV.2204.05862. URL https://doi.org/10.48550/arXiv.2204.05862 .Holger Caesar, Varun Bankiti, Alex H. Lang, Sourabh Vora, Venice Erin Liong, Qiang Xu, Anush Krish-nan, Yu Pan, Giancarlo Baldan, and Oscar Beijbom. nuscenes: A multimodal dataset for autonomous driving. In 2020 IEEE/CVF Conference on Computer Vision and Pattern Recognition, CVPR 2020, Seat-tle, WA, USA, June 13-19, 2020 , pp. 11618–11628. Computer Vision Foundation / IEEE, 2020. doi: 10.1109/CVPR42600.2020.01164. URL https://openaccess.thecvf.com/content_CVPR_2020/html/ Caesar_nuScenes_A_Multimodal_Dataset_for_Autonomous_Driving_CVPR_2020_paper.html .Tianxing Chen, Yue Chen, Zixuan Li, Junyuan Tang, Kailun Su, Haoran Lu, Weijie Wan, Baijun Chen, Songling Liu, Haowen Yan, Honghao Su, Zhiyang Dou, Kaixuan Wang, Dandan Zhang, Yunze Liu, Yan Qin, Qiwei Liang, Qiwei Wu, Zijian Lin, Wenwei Lin, Yuran Wang, Minghua He, Tianshu Wu, Ruihai Wu, Jingquan Zhou, Kai-Chong Lei, Haibao Yu, Yuanfeng Ji, Weiyang Jin, Guanyu Lin, Xiaofan Li, Qi Xiong, Renjing Xu, Zhongyu Li, Wenhao Chai, Enze Xie, Ziwei Wang, Yao Mu, Hao Dong, Wojciech Matusik, Mingyu Ding, Wenbo Ding, Ping Luo, and Masayoshi Tomizuka. Robodojo: A unified sim-and-real benchmark for comprehensive evaluation of generalist robot manipulation policies. CoRR , abs/2607.04434, 2026a. doi: 10.48550/ARXIV.2607.04434. URL https://doi.org/10.48550/arXiv.2607.04434 .Xuchuan Chen, Xiaoqian Cheng, Yu Deng, Lihe Ding, Shaocong Dong, Xiangjun Gao, Haozhe Jia, Zekai Li, Zhoujian Li, Yunrui Lian, Sikai Liang, Chenghuai Lin, Dairu Liu, Jiahang Liu, Qingtao Liu, Yuxuan Ma, Zekun Qi, Jiayi Su, He Wang, Ruochen Xu, Tianyu Xu, Xudong Xu, Zhe Xu, Mi Yan, Siming Yan, Li Yi, Ruixi Yu, Jinlu Zhang, Yintianrun Zhang, Zhikai Zhang, Zhizheng Zhang, Yixin Zheng, and Weiyi Zhu. Systematically exploring the capabilities of GPT-6 astra as embodied policies. CoRR , abs/2609.38537, 2026b. doi: 10.48550/ARXIV.2609.38537. URL https://doi.org/10.48550/arXiv.2609.38537 .Yanzhe Chen, Zechen Bai, Zhijun Cao, Wenzheng Zeng, Kevin Qinghong Lin, Yiqi Lin, Guoqiang Liang, Kevin Yuchen Ma, Qiming Huang, and Mike Zheng Shou. Show-harness: Just a VLM agent can play robots. CoRR , abs/2609.10522, 2026c. doi: 10.48550/ARXIV.2609.10522. URL https://doi.org/10. 48550/arXiv.2609.10522 .Alexey Dosovitskiy, Germán Ros, Felipe Codevilla, Antonio M. López, and Vladlen Koltun. CARLA: an open urban driving simulator. In 1st Annual Conference on Robot Learning, CoRL 2017, Mountain View, California, USA, November 13-15, 2017, Proceedings , volume 78 of Proceedings of Machine Learning Research , pp. 1–16. PMLR, 2017. URL http://proceedings.mlr.press/v78/dosovitskiy17a.html .Haoyu Fu, Diankun Zhang, Zongchuang Zhao, Jianfeng Cui, Dingkang Liang, Chong Zhang, Dingyuan Zhang, Hongwei Xie, Bing Wang, and Xiang Bai. Orion: A holistic end-to-end autonomous driving framework by vision-language instructed action generation. In IEEE/CVF International Conference on Computer Vision, ICCV 2025, Honolulu, HI, USA, October 19-25, 2025 , pp. 24823–24834. IEEE, 2025. doi: 10.1109/ICCV51701.2025.02302. URL https://doi.org/10.1109/ICCV51701.2025.02302 .Simon Gerstenecker, Andreas Geiger, and Katrin Renz. Fail2drive: Benchmarking closed-loop driving gen-eralization. In IEEE/RSJ International Conference on Intelligent Robots and Systems, IROS 2026, Pitts-burgh, PA, USA, September 27 - Oct. 1, 2026 , pp. 11377–11384. IEEE, 2026. doi: 10.1109/IROS61738. 2026.11777025. URL https://doi.org/10.1109/IROS61738.2026.11777025 .Ari Holtzman, Jan Buys, Li Du, Maxwell Forbes, and Yejin Choi. The curious case of neural text degener-ation. In 8th International Conference on Learning Representations, ICLR 2020, Addis Ababa, Ethiopia, April 26-30, 2020 . OpenReview.net, 2020. URL https://openreview.net/forum?id=rygGQyrFvH .13 Mengzhao Jia, Yang Lin, Xixin Zhang, Zhihan Zhang, Xiaobai Liu, and Meng Jiang. Agent as policy for robotic manipulation. CoRR , abs/2609.12541, 2026a. doi: 10.48550/ARXIV.2609.12541. URL https: //doi.org/10.48550/arXiv.2609.12541 .Xiaosong Jia, Zhenjie Yang, Qifeng Li, Zhiyuan Zhang, and Junchi Yan. Bench2drive: To-wards multi-ability benchmarking of closed-loop end-to-end autonomous driving. In Amir Glober-sons, Lester Mackey, Danielle Belgrave, Angela Fan, Ulrich Paquet, Jakub M. Tomczak, and Cheng Zhang (eds.), Advances in Neural Information Processing Systems 37: Annual Confer-ence on Neural Information Processing Systems 2024, NeurIPS 2024, Vancouver, BC, Canada, December 10 - 15, 2024 , 2024. URL http://papers.nips.cc/paper_files/paper/2024/hash/ 017761f94a1cd66d01c041aff85492c4-Abstract-Datasets_and_Benchmarks_Track.html .Xiaosong Jia, Junqi You, Zhiyuan Zhang, and Junchi Yan. Drivetransformer: Unified transformer for scalable end-to-end autonomous driving. In The Thirteenth International Conference on Learning Representations, ICLR 2025, Singapore, April 24-28, 2025 . OpenReview.net, 2025. URL https://openreview.net/forum? id=M42KR4W9P5 .Xiaosong Jia, Yuqian Shao, Zhenjie Yang, Qifeng Li, Zhiyuan Zhang, and Junchi Yan. Bench2drive-vl: Benchmarks for closed-loop autonomous driving with vision-language models. CoRR , abs/2604.01259, 2026b. doi: 10.48550/ARXIV.2604.01259. URL https://doi.org/10.48550/arXiv.2604.01259 .Juho Kannala and Sami S. Brandt. A generic camera model and calibration method for conventional, wide-angle, and fish-eye lenses. IEEE Trans. Pattern Anal. Mach. Intell. , 28(8):1335–1340, 2006. doi: 10.1109/TPAMI.2006.153. URL https://doi.org/10.1109/TPAMI.2006.153 .Jacky Liang, Wenlong Huang, Fei Xia, Peng Xu, Karol Hausman, Brian Ichter, Pete Florence, and Andy Zeng. Code as policies: Language model programs for embodied control. In IEEE International Conference on Robotics and Automation, ICRA 2023, London, UK, May 29 - June 2, 2023 , pp. 9493–9500. IEEE, 2023. doi: 10.1109/ICRA48891.2023.10160591. URL https://doi.org/10.1109/ICRA48891.2023.10160591 .Jiageng Liu, Seth Z. Zhao, Zewei Zhou, Alejandro Huerta, Aidan Bayer-Calvert, Yuxin Bao, Haotian Lin, Robert Spataru, Zijun Cui, Yining Hong, Bolei Zhou, and Jiaqi Ma. Autoagent0: An agentic runtime for safe closed-loop driving. CoRR , abs/2610.18866, 2026. doi: 10.48550/ARXIV.2610.18866. URL 
+
+https://doi.org/10.48550/arXiv.2610.18866 .Runyu Lu, Yubo Wu, Ethan Kou, Letian Fu, Wenli Xiao, Ajay Mandlekar, Yinzhen Xu, Guanya Shi, Ken Goldberg, Ang Chen, Mosharaf Chowdhury, Yuke Zhu, Linxi "Jim" Fan, and Guanzhi Wang. ASPIRE: agentic /skills discovery for robotics. CoRR , abs/2607.00272, 2026. doi: 10.48550/ARXIV.2607.00272. URL https://doi.org/10.48550/arXiv.2607.00272 .Runhao Mao, Hanshi Wang, Yixiang Yang, Qianli Ma, Jingmeng Zhou, and Zhipeng Zhang. The blind spot of adaptation: Quantifying and mitigating forgetting in fine-tuned driv-ing models. In IEEE/CVF Conference on Computer Vision and Pattern Recognition, CVPR 2026, Denver, CO, USA, June 3-7, 2026 , pp. 10621–10631. Computer Vision Foundation, 2026. URL https://openaccess.thecvf.com/content/CVPR2026/html/Mao_The_Blind_Spot_of_ Adaptation_Quantifying_and_Mitigating_Forgetting_in_CVPR_2026_paper.html .Long Nguyen, Micha Fauth, Bernhard Jaeger, Daniel Dauner, Maximilian Igl, Andreas Geiger, and Kashyap Chitta. LEAD: minimizing learner-expert asymmetry in end-to-end driving. In 
+
+IEEE/CVF Conference on Computer Vision and Pattern Recognition, CVPR 2026, Denver, CO, USA, June 3-7, 2026 , pp. 39775–39785. Computer Vision Foundation, 2026. URL https: //openaccess.thecvf.com/content/CVPR2026/html/Nguyen_LEAD_Minimizing_Learner-Expert_ Asymmetry_in_End-to-End_Driving_CVPR_2026_paper.html .NVIDIA. Alpamayo-r1: Bridging reasoning and action prediction for generalizable autonomous driving in the long tail. CoRR , abs/2511.00088, 2025. doi: 10.48550/ARXIV.2511.00088. URL https://doi.org/ 10.48550/arXiv.2511.00088 .14 NVIDIA, Yulong Cao, Riccardo de Lutio, Sanja Fidler, Guillermo Garcia Cobo, Zan Gojcic, Maximilian Igl, Boris Ivanovic, Peter Karkus, Janick Martinez Esturo, Marco Pavone, Aaron Smith, Ellie Tanimura, Michal Tyszkiewicz, Michael Watson, Qi Wu, and Le Zhang. Alpasim: A modular, lightweight, and data-driven research simulator for autonomous driving, October 2025. URL https://github.com/NVlabs/ alpasim .NVIDIA Corporation. PhysicalAI-Autonomous-Vehicles. https://huggingface.co/datasets/nvidia/ PhysicalAI-Autonomous-Vehicles , 2026. Dataset. Qwen Team. Qwen3.8-27b. https://huggingface.co/Qwen/Qwen3.8-27B , 2026. Model card. Aditya Ramabadran, Simon Mahns, and Tobias Gessler. Drivingbench v2: Frontier models and fine-tuned robot policies drive a real car, 2026. URL https://drivingbench.com/report/v2/ .Katrin Renz, Long Chen, Elahe Arani, and Oleg Sinavski. Simlingo: Vision-only closed-loop au-tonomous driving with language-action alignment. In IEEE/CVF Conference on Computer Vision and Pattern Recognition, CVPR 2025, Nashville, TN, USA, June 11-15, 2025 , pp. 11993–12003. Computer Vision Foundation / IEEE, 2025. doi: 10.1109/CVPR52734.2025.01120. URL https://openaccess.thecvf.com/content/CVPR2025/html/Renz_SimLingo_Vision-Only_ Closed-Loop_Autonomous_Driving_with_Language-Action_Alignment_CVPR_2025_paper.html .Stéphane Ross, Geoffrey J. Gordon, and Drew Bagnell. A reduction of imitation learning and structured prediction to no-regret online learning. In Geoffrey J. Gordon, David B. Dunson, and Miroslav Dudík (eds.), Proceedings of the Fourteenth International Conference on Artificial Intelligence and Statistics, AISTATS 2011, Fort Lauderdale, USA, April 11-13, 2011 , volume 15 of JMLR Proceedings , pp. 627–635. JMLR.org, 2011. URL http://proceedings.mlr.press/v15/ross11a/ross11a.pdf .Chonghao Sima, Katrin Renz, Kashyap Chitta, Li Chen, Hanxue Zhang, Chengen Xie, Jens Beißwenger, Ping Luo, Andreas Geiger, and Hongyang Li. Drivelm: Driving with graph visual question answering. In Ales Leonardis, Elisa Ricci, Stefan Roth, Olga Russakovsky, Torsten Sattler, and Gül Varol (eds.), 
+
+Computer Vision - ECCV 2024 - 18th European Conference, Milan, Italy, September 29-October 4, 2024, Proceedings, Part LII , volume 15110 of Lecture Notes in Computer Science , pp. 256–274. Springer, 2024. doi: 10.1007/978-3-031-72943-0\_15. URL https://doi.org/10.1007/978-3-031-72943-0_15 .Jiayi Su, Yixin Zheng, Mi Yan, Li Yi, Zhizheng Zhang, and He Wang. GPT 6 Astra as an embod-ied policy. Technical report and code, 2026. URL https://github.com/anonymous-report-421/ eval-of-gpt-6-astra-as-policy .Yidong Wang, Yunze Song, Tingyuan Zhu, Xuanwang Zhang, Zhuohao Yu, Hao Chen, Chiyu Song, Qi-ufeng Wang, Zhen Wu, Xinyu Dai, Yue Zhang, Cunxiang Wang, Wei Ye, and Shikun Zhang. Trust-judge: Inconsistencies of llm-as-a-judge and how to alleviate them. In Carl Vondrick, Bharath Har-iharan, Colin Raffel, Lerrel Pinto, Diyi Yang, and Aleksandra Faust (eds.), The Fourteenth Inter-national Conference on Learning Representations, ICLR 2026, Rio de Janeiro, Brazil, April 23-27, 2026 . proceedings.iclr.cc, 2026. URL https://proceedings.iclr.cc/paper_files/paper/2026/hash/ ecb87120e1e9c68ad186385e146094f4-Abstract-Conference.html .Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma, Brian Ichter, Fei Xia, Ed H. Chi, Quoc V. Le, and Denny Zhou. Chain-of-thought prompting elicits reasoning in large language models. In Sanmi Koyejo, S. Mohamed, A. Agarwal, Danielle Belgrave, K. Cho, and A. Oh (eds.), Advances in Neural Information Processing Systems 35: Annual Conference on Neural Information Processing Systems 2022, NeurIPS 2022, New Orleans, LA, USA, November 28 - December 9, 2022 , 2022. URL http://papers.nips.cc/ paper_files/paper/2022/hash/9d5609613524ecf4f15af0f7b31abca4-Abstract-Conference.html .Runsheng Xu, Hubert Lin, Wonseok Jeon, Hao Feng, Yuliang Zou, Liting Sun, John Gorman, Kate Tolstaya, Sarah Tang, Brandyn White, Ben Sapp, Mingxing Tan, Jyh-Jing Hwang, and Dragomir Anguelov. WOD-E2E: waymo open dataset for end-to-end driving in challenging long-tail scenarios. In IEEE/CVF Conference on Computer Vision and Pattern Recognition, CVPR 2026, Denver, CO, USA, June 3-7, 2026 , pp. 3709–3718. Computer Vision Foundation, 2026. 15 URL https://openaccess.thecvf.com/content/CVPR2026/html/Xu_WOD-E2E_Waymo_Open_Dataset_ for_End-to-End_Driving_in_Challenging_Long-tail_CVPR_2026_paper.html .Wenbo Zhang, Kaixuan Wang, Yutao Ouyang, Xiaoyu Huang, Liyang Li, Kailun Su, Weiyang Jin, Wenhao Chai, Haotian Liang, Zhiyang Dou, Yue Chen, and Tianxing Chen. An unexpected robot policy: Early evaluations of GPT-6 astra on robodojo and beyond. CoRR , abs/2609.24170, 2026a. doi: 10.48550/ ARXIV.2609.24170. URL https://doi.org/10.48550/arXiv.2609.24170 .Yixian Zhang, Huanming Zhang, Feng Gao, Xiao Li, Zhihao Liu, Chunyang Zhu, Jiaxing Qiu, Yuchen Yan, Jiyuan Liu, Wenhao Tang, Zhengru Fang, Yi Nie, Changxu Wei, Yu Wang, Wenbo Ding, and Chao Yu. Harness VLA: steering frozen vlas into reliable manipulation primitives via memory-guided agents. 
+
+CoRR , abs/2607.08448, 2026b. doi: 10.48550/ARXIV.2607.08448. URL https://doi.org/10.48550/ arXiv.2607.08448 .Liangyu Zhong, Joachim Sicking, Fabian Hüger, and Hanno Gottschalk. VL4AD: vision-language models improve pixel-wise anomaly detection. CoRR , abs/2409.17330, 2024. doi: 10.48550/ARXIV.2409.17330. URL https://doi.org/10.48550/arXiv.2409.17330 .Liangyu Zhong, Fabio Rosenthal, Joachim Sicking, Fabian Hüger, Thorsten Bagdonat, Hanno Gottschalk, and Leo Schwinn. FOCUS: internal MLLM representations for efficient fine-grained visual question an-swering. In Danielle Belgrave, Cheng Zhang, Laura N. Montoya, Hsuan-Tien Lin, Razvan Pascanu, Piotr Koniusz, Marzyeh Ghassemi, Nancy Chen, Iván Vladimir Meza Ruíz, and Arturo Loaiza-Bonilla (eds.), 
+
+Advances in Neural Information Processing Systems 38: Annual Conference on Neural Information Pro-cessing Systems 2025, NeurIPS 2025, San Diego, CA, USA, December 2-7, 2025 / Mexico City, Mexico, November 30 - December 5, 2025 , 2025. URL http://papers.nips.cc/paper_files/paper/2025/hash/ 8b02cdb04bc6351d36565b5c874bb804-Abstract-Conference.html .Liangyu Zhong, Joachim Sicking, Fabian Hüger, and Hanno Gottschalk. Rog-dagger: Rollout-guided post-training for end-to-end driving. CoRR , abs/2608.24525, 2026. doi: 10.48550/ARXIV.2608.24525. URL 
+
+https://doi.org/10.48550/arXiv.2608.24525 .Hongyu Zhou, Longzhong Lin, Jiabao Wang, Yichong Lu, Dongfeng Bai, Bingbing Liu, Yue Wang, Andreas Geiger, and Yiyi Liao. HUGSIM: A real-time, photo-realistic and closed-loop simulator for autonomous driving. IEEE Trans. Pattern Anal. Mach. Intell. , 48(4):4673–4691, 2026. doi: 10.1109/TPAMI.2025. 3647952. URL https://doi.org/10.1109/TPAMI.2025.3647952 .Zewei Zhou, Tianhui Cai, Seth Z. Zhao, Yun Zhang, Zhiyu Huang, Bolei Zhou, and Jiaqi Ma. Autovla: A vision-language-action model for end-to-end autonomous driving with adaptive reasoning and rein-forcement fine-tuning. In Danielle Belgrave, Cheng Zhang, Laura N. Montoya, Hsuan-Tien Lin, Razvan Pascanu, Piotr Koniusz, Marzyeh Ghassemi, Nancy Chen, Iván Vladimir Meza Ruíz, and Arturo Loaiza-Bonilla (eds.), Advances in Neural Information Processing Systems 38: Annual Conference on Neural Information Processing Systems 2025, NeurIPS 2025, San Diego, CA, USA, December 2-7, 2025 / Mex-ico City, Mexico, November 30 - December 5, 2025 , 2025. URL http://papers.nips.cc/paper_files/ paper/2025/hash/2843fccca5bedd369a4764848b9bd546-Abstract-Conference.html .Julian Zimmerlin, Jens Beißwenger, Bernhard Jaeger, Andreas Geiger, and Kashyap Chitta. Hidden biases of end-to-end driving datasets. CoRR , abs/2412.09602, 2024. doi: 10.48550/ARXIV.2412.09602. URL 
+
+https://doi.org/10.48550/arXiv.2412.09602 .16 A Appendix 
+
+A.1 Driving Prompt and Response Example 
+
+We provide an example of the natural-language driving interface using a planning request from a closed-loop Bench2Drive rollout on StaticCutIn . The prompt consists of a standard system prompt defining the driving task and input-output interface, followed by two optional components: guiding driving instructions and actor-aware chain-of-thought reasoning. The three system blocks are shown in the order sent, with 
+
+actors appearing first in the JSON output. The example user message preserves the logged speed history, navigation command, and speed limit alongside three timestamped front-camera frames. Lines beginning with # label the prompt components for the reader. The complete logged GPT-6.2-Sol response follows. 
+
+1. Standard system prompt 
+
+# Driving task and inputs 
+
+You drive the ego vehicle from camera observations, current speed, road speed limit and navigation. 
+
+# JSON output, target speed, and trajectory format 
+
+Return only one JSON object with exactly actors, target speed, trajectory, and rationale, in that order. Do not wrap it in Markdown or add text outside the JSON. target speed is the desired longitudinal speed in metres per second; use zero when stopping is necessary. trajectory is an ordered spatial path of exactly twenty [x, y] points, approximately one metre apart starting about 2.4 metres along the planned path from the ego origin. Coordinates are in the CURRENT ego frame: x forward, y right, in metres. The path describes road geometry independently of target speed, including when stopped. 
+
+# Planning frequency and ego-frame trajectory coordinates 
+
+The trajectory is a spatial path in the current ego vehicle coordinate frame, with points approximately 1 metre apart. Points do not represent fixed time intervals. Planning requests occur every 0.25 seconds of simulation time. Generate a continuous, physically feasible path consistent with the observed roadway, navigation instruction, and current vehicle pose. The trajectory represents future positions of the ego vehicle actor origin, all expressed in the coordinate frame fixed at the current observation. The x axis follows the ego’s current heading, which may differ from the lane direction. Setting y to zero means continuing along that heading; it does not imply lane centring. Infer the intended lane’s centre and direction from the observed roadway. If the ego is laterally displaced or misaligned, generate a smooth, physically feasible path from its current pose that corrects both lateral position and heading, then follows the lane centre. 
+
+# Controller lookahead and initial waypoint 
+
+The controller uses a minimum steering lookahead of about 2.4 m. Begin the returned points approximately 2.4 m along the planned path and continue at approximately 1 m spacing along that path. Keep the coordinate origin at the current ego actor origin; do not shift it to the first point. The connection from the current pose to the first returned point must also be physically feasible. 
+
+# Camera observations and ego-speed history 
+
+Each image is preceded by Camera: FRONT or Camera: REAR and a ∆ t value in seconds relative to the current observation. Negative ∆ t denotes history; zero ∆ t denotes the current observation. Images run from oldest to newest, with FRONT before REAR at each timestamp. The separate Ego speed history block gives measured speeds and the target speed active at each observation (the previous accepted plan, or zero before the first plan), in metres per second over the last two seconds, with ∆ t relative to the current observation. It runs oldest to newest and includes only available samples, independently of camera history. An unreached target speed alone does not justify reversing the prior driving decision. Predict for the current observation in the CURRENT ego frame. 
+
+# Decision rationale 
+
+rationale is a string: give one concise sentence summarizing the observable factors behind your chosen speed and path. An empty string is accepted. 
+
+17 # Drivable area, lane keeping, and recovery 
+
+Keep the vehicle and its planned trajectory on the drivable roadway; do not drive off-road, onto sidewalks or pedestrian-only paths, or cut across curbs to reach a waypoint. During normal lane following, smoothly converge toward and track the lane centre, aligning the vehicle’s heading with the lane direction. Allow the transition needed from the current pose, and retain the exceptions for turning, lane changes, and collision avoidance. If the ego vehicle leaves the drivable roadway or its intended lane, return smoothly to the centre of the appropriate driving lane as soon as traffic and road geometry permit. Choose a feasible recovery path that avoids collisions, curbs, and abrupt steering. 
+
+# Speed selection and progress 
+
+Drive to the route destination safely and efficiently while maintaining normal traffic pace. Aim for the current speed limit whenever road geometry, traffic, and right-of-way conditions permit. Match the prevailing speed of relevant traffic travelling in the same direction, up to the speed limit, while maintaining a safe following distance. When no reliable traffic-flow estimate is available, aim for the speed limit subject to the observed driving conditions. Reduce speed as needed for concrete conditions such as a slower lead vehicle, a sharp turn, a required stop or yield, or a collision hazard; avoid unnecessarily low cruising speeds. After the condition requiring slowing or stopping clears, accelerate promptly toward the appropriate traffic-flow speed or speed limit. 
+
+# Traffic rules, right of way, and maneuver commitment 
+
+Obey the road speed limit, traffic signals, required stops, and right-of-way rules. Do not stop or wait unnecessarily. At junctions, merges, and overtaking situations, when traffic rules and right of way permit, the path is reasonably clear, and there is no immediate collision risk, commit to the maneuver and continue through it smoothly. Avoid indecision: once you begin a maneuver, continue it unless a new hazard or traffic requirement requires you to stop or change course. Resume normal progress promptly when the hazard clears or the required stop or yield is complete. 
+
+# Camera calibration and coordinate conventions 
+
+Camera calibration: Camera positions and trajectory coordinates are relative to the current ego vehicle actor origin, not the camera origin. Axes are x forward, y right, z up; positions are in metres. Camera rotations and horizontal field of view are in degrees. Yaw zero faces forward; positive yaw turns toward the right. FRONT is a single perspective camera. FRONT: position (x, y, z) = (-1.5, 0, 2) m; roll = 0, pitch = 0, yaw = 0 degrees; horizontal FOV = 110 degrees. 
+
+# Using camera history to estimate actor motion 
+
+Use historical and current camera observations to estimate other actors’ speeds and intentions when planning the ego’s next action. 
+
+2. Guiding instructions 
+
+Driving style and rules. These rules refine the guidance above for creeping, junction progress and passing static obstacles. 
+
+# 1. Creeping 
+
+When you must yield or queue but the space directly ahead is free, do not hold position far back: creep forward at 1.0-1.5 m/s. Speeds below 0.4 m/s are treated as a stop by the controller, so a creep target must be at least 0.4 m/s; use 0 only when you intend to stand still. • Behind a vehicle that is stopped or slow in traffic (for example queued at a junction or a light), close the gap to about 3-5 m before stopping, then follow it when it moves. • Approaching a junction where you must yield, creep up to the stop line or the edge of the crossing area to get a clear view, then hold there. Do not creep into the path of crossing or oncoming traffic. • At a stop sign, first come to a full stop; after that, creep forward to the edge of the crossing area for visibility. 
+
+18 # 2. Junction progress 
+
+Waiting at a junction is justified only by a specific conflicting road user, a red light or a required stop. Name the road user you are yielding to; if you cannot name one, proceed. A vehicle that is stopped, parked, or moving away from your path is not a reason to wait. When the conflicting vehicle has passed and the next one is not yet close, go: accelerate through the junction rather than creeping across it. 
+
+# 3. Using the next lane around a static object 
+
+A parked car, broken-down or crashed vehicle, construction zone or other stationary object that blocks your lane will not move; waiting behind it does not resolve the situation. Plan to pass it using the adjacent lane, including crossing the centre line into the opposite-direction lane when necessary. Passing a static obstacle this way is one of the lane-change and collision-avoidance exceptions to lane centring: keep the trajectory in the adjacent lane until the ego has fully passed the obstacle, then return to your lane. • Approach to about 5-8 m behind the obstacle and shift slightly left so you can see along the adjacent lane. • Keep the trajectory as the full passing path (out into the adjacent lane, past the obstacle, back into your lane), even while target speed is 0. • Go when the adjacent lane is clear for the whole pass: no vehicle in it between you and the end of the obstacle, and the nearest oncoming vehicle is still far enough away that you can pass and return before it arrives (as a guide, more than about 4 s away or beyond the far end of the obstacle by 30 m or more). A vehicle in that lane that is stopped or moving away from you does not block the pass. • Once you start the pass, complete it as soon as possible at up to the speed limit, especially when the borrowed lane carries oncoming traffic. Do not stop beside the obstacle. 
+
+3. Actor-aware chain of thought 
+
+# Actor list and driving output 
+
+Road users. Before deciding, list the road users that matter for this decision in actors, then give target speed, trajectory and rationale consistent with that list. 
+
+# Actor eligibility and urgency order 
+
+List vehicles, cyclists and pedestrians on the roadway that are moving or could affect your path, including stopped vehicles in or blocking a lane. Do not list cars parked in parking bays or along the curb outside your path, or cones, signs and barriers. List at most five, most urgent first: the road user that could reach your path soonest comes first. An empty list is allowed. 
+
+# Reported actor attributes 
+
+For each road user give: 
+
+• type: one of car, SUV, van, truck, bus, police car, ambulance, fire truck, pickup, motorcycle, bicycle, pedestrian, other. • color: one of black, white, grey, red, blue, yellow, orange, green, unknown. Use the closest listed colour; grey includes silver. Use unknown when the colour cannot be judged (for example at night) and for pedestrians. • x, y: the centre of the road user’s visible box in the CURRENT FRONT image, normalised to 0-1 with the origin at the top-left corner, x to the right and y downwards, with two decimals. • distance m: straight-line distance from the ego to the road user in metres. • speed mps: the road user’s speed in metres per second (magnitude; 0 if stopped), estimated from the camera history. 
+
+19 Example user message 
+
+Camera: FRONT ∆t = −0.50 s 
+
+Camera: FRONT ∆t = −0.25 s 
+
+Camera: FRONT ∆t = 0 .00 s 
+
+Ego speed history: 
+
+∆t = −1.75 s: 14.85 m/s; target: 13.89 m/s ∆t = −1.50 s: 14.41 m/s; target: 13.89 m/s ∆t = −1.25 s: 13.66 m/s; target: 13.89 m/s ∆t = −1.00 s: 13.37 m/s; target: 13.89 m/s ∆t = −0.75 s: 13.78 m/s; target: 13.89 m/s ∆t = −0.50 s: 13.75 m/s; target: 13.89 m/s ∆t = −0.25 s: 13.78 m/s; target: 13.89 m/s ∆t = 0 .00 s: 12.62 m/s; target: 8.50 m/s Current speed: 12.6 m/s. Command: follow the road. Road speed limit: 13.89 m/s (50.0 km/h). What should the ego do next? 
+
+Example model response 
+
+{"actors": [{"type": "police car", "color": "black", "x": 0.51, "y": 0.54, "distance_m": 24.0, "speed_mps": 0.0 }, {"type": "SUV", "color": "red", "x": 0.68, "y": 0.6, "distance_m": 8.5, "speed_mps": 0.0 }, {"type": "car", "color": "red", "x": 0.09, "y": 0.81, "distance_m": 3.7, "speed_mps": 13.0 }, {"type": "car", "color": "red", "x": 0.43, "y": 0.52, "distance_m": 43.0, "speed_mps": 12.0 }, {"type": "car", "color": "yellow", "x": 0.4, "y": 0.52, "distance_m": 46.0, "speed_mps": 12.0 }], "target_speed": 0.0, "trajectory": [[2.4, -0.01], [3.4, -0.02], [4.4, -0.04], [5.4, -0.07], [6.4, -0.1], [7.4, -0.15], [8.4, -0.21], [9.4, -0.3], [10.39, -0.43], [11.38, -0.6], [12.36, -0.82], [13.33, -1.08], [14.28, -1.39], [15.22, -1.73], 
+
+20 [16.15, -2.1], [17.07, -2.49], [18.0, -2.87], [18.93, -3.23], [19.87, -3.57], [20.82, -3.88] ], "rationale": "Brake before the angled police car and prepare to pass it on the left once the oncoming cars clear." }
+
+A.2 Ablation Studies on Visual History and Reasoning Efforts 
+
+We investigate the effects of visual history and reasoning effort on the closed-loop driving performance of GPT-6.1-Sol using the Bench2Drive Dev10 subset. As shown in Fig. 8(a), providing historical frames im-proves driving performance, with two historical frames achieving the highest driving score of 72.79, compared with 59.50 without history. Adding a third historical frame reduces the score to 63.00, suggesting that ex-cessive temporal information may complicate the model’s interpretation of the scene rather than improve its driving decisions. We further vary the temporal offset of a single historical frame. Increasing the offset from 0.25 s to 0.50 s improves the driving score from 59.40 to 71.66, while a further increase to 0.75 s yields a slightly lower score of 70.39. These results suggest that temporal coverage, rather than simply the number of historical frames, is important for driving performance. Fig. 8(b) further shows that increasing reasoning effort generally improves driving performance, with dimin-ishing gains at higher settings. High reasoning effort achieves a driving score of 72.79, close to the 73.61 obtained with X-High reasoning effort. Based on these results, we adopt two historical frames sampled at 0.25 s intervals and high reasoning effort as the default configuration for our main experiments. 
+
+A.3 Benchmark Adaptations 
+
+We adapted the ten-route Bench2Drive Dev10 subset from DriveTransformer (Jia et al., 2025). We replaced route 25378 ( YieldToEmergencyVehicle ) with route 2847 ( OppositeVehicleRunningRedLight ) because the emergency vehicle approaches from behind, outside the default front camera’s field of view when the ego vehicle needs to yield. The main B2D benchmark is unchanged. In Fail2Drive, we shortened the time that obstacles block the road in the Wall and FullyBlocked scenarios from 60 to 20 simulation seconds. The obstacles then disappear, allowing the ego vehicle to wait and resume driving within the 50-second route budget. 
+
+A.4 Field-of-View Ablation 
+
+We test whether surround vision helps in scenarios where the hazard comes from behind and, to this end, compare the standard 110 ◦ front camera with a 360 ◦ panorama setup on the five Bench2Drive YieldToEmergencyVehicle routes. Each configuration runs three trials, for 30 0 1 2 3 −0.25 s −0.50 s −0.75 s 60 80 Driving score          
+
+> 59.50 59.40 72.79 63.00 59.40 71.66 70.39
+> Number of frames (0.25 s apart) One frame, time offset
+> (a) Visual history Default setting (main experiments) Ablated setting Low Medium High X-High 60 80 Driving score
+> 61.25 63.61 72.79 73.61
+> (b) Reasoning effort
+
+Figure 8: Setup ablations for GPT 6.1-Sol on the Bench2Drive Dev10 subset (10 routes; mean 
+
+± standard deviation of the driving score over three trials). Teal bars mark the default setting used in the main experiments (two history frames, high reasoning effort); orange bars mark ablated settings. (a) Visual history: left, the number of past frames (spaced 0.25 s apart); right, a single past frame taken 0.25, 0.50, or 0.75 s before the current frame. (b) Reasoning effort: higher reasoning effort improves driving performance, with diminishing gains beyond the High setting. 21 Table 7: Camera extrinsics and intrinsics for the Dev10 robustness evaluation. The fisheye row gives the output resolution and calibrated horizontal FOV. 
+
+Camera (x,y,z) [m] (roll, pitch, yaw) [◦] Resolution Horizontal FOV 
+
+110 ◦ front RGB (default) (−1.50 , 0, 2.00) (0 , 0, 0) 1024 × 512 110 ◦
+
+120 ◦ fisheye RGB (0 .34 , 0.01 , 1.43) (0 .15 , −0.44 , 0.48) 960 × 540 121.4 ◦
+
+360 ◦ panorama RGB Front-left (0 , −0.30 , 2.25) (0 , 0, −57 .50) 384 × 384 60 ◦
+
+Front (0 .25 , 0, 2.25) (0 , 0, 0) 384 × 384 60 ◦
+
+Front-right (0 , 0.30 , 2.25) (0 , 0, 57 .50) 384 × 384 60 ◦
+
+Rear-right (−0.30 , 0.30 , 2.25) (0 , 0, 122 .50) 384 × 384 60 ◦
+
+Rear (−0.55 , 0, 2.25) (0 , 0, 180) 384 × 384 60 ◦
+
+Rear-left (−0.30 , −0.30 , 2.25) (0 , 0, −122 .50) 384 × 384 60 ◦
+
+routes in total. In these routes an emergency vehicle approaches from behind in the ego lane. The ego must move into an adjacent lane and let it pass before the scenario ends. Table 6: Effect of field of view on emergency-vehicle yielding. Five Bench2Drive routes evaluated with GPT-6.1-Sol (high reasoning, two history frames; mean ± std over three trials).                  
+
+> Field of View DS ↑SR ↑Emergency Vehicles Mentioned
+> 110 ◦(front) 70 .0±0.00.00/15 360 ◦(panorama) 70 .0±0.00.04/15
+
+Both configurations complete every route but fail to yield every time, giving a driving score of 70.0 and a success rate of 0% (Tab. 6). The 360 ◦ view does make the model aware of the emergency ve-hicle. Its rationale refers to the vehicle in 4 of 15 runs, against none with the front camera, and in two runs it explicitly plans to move right and yield. However, the model keeps waiting for a gap in the occupied adjacent lane, and the route ends before it changes lanes. In no run does the ego leave its lane, so the extra awareness never turns into a successful yield. 
+
+A.5 Implementation Details of Observation Shifts 
+
+We evaluated three changes to the visual observation on the ten Bench2Drive Dev10 routes, using the original route weather and three trials per reported setting. We varied the visual representation, camera configuration, and image modality, using 110 ◦ front RGB (default) as the reference. API models received the current observation and, when available, the observations from 0 .25 and 0 .50 s earlier. SimLingo used the current observation and its original front-trained checkpoint for each condition in which it was evaluated. 
+
+A.5.1 Camera intrinsics and extrinsics 
+
+Tab. 7 lists the camera extrinsics, image size, and horizontal field of view (FOV) for each configuration. Mount positions and orientations are relative to the CARLA ego-vehicle actor. The x-axis points forward, y
+
+points right, and z points up. Positive yaw turns to the right. Image sizes are reported as width by height. 
+
+110 ◦ front RGB (default). We adopt SimLingo’s default camera configuration, which uses a single 1024 × 512 perspective RGB camera with a 110 ◦ horizontal FOV. It is mounted at ( −1.5, 0, 2.0) m relative to the ego actor, with zero roll, pitch, and yaw. 
+
+120 ◦ fisheye RGB. We use the PhysicalAI-AV (NVIDIA Corporation, 2026) front-wide camera calibra-tion, which specifies a 121.4 ◦ horizontal and 67.3 ◦ vertical FOV. CARLA first renders a 1920 × 1080 perspec-tive image at the fisheye mount pose with a 135 ◦ horizontal FOV and lens distortion disabled. For each pixel in the 960 × 540 output, OpenCV inverts the Kannala–Brandt fisheye model (Kannala & Brandt, 2006) to recover its viewing ray. The model uses fx = fy = 462 .77 px, principal point ( cx, c y ) = (478 .92 , 268 .51) px, 22 and distortion coefficients ( −0.04 , 0.06 , −0.07 , 0.03). We project each ray into the perspective source image with its pinhole intrinsics and bilinearly sample the RGB values at the projected location. 
+
+360 ◦ panorama RGB. Six perspective cameras each capture a 384 × 384 image. At each timestamp, we concatenate the front-left, front, and front-right panels in that order to form the front strip, and the rear-right, rear, and rear-left panels in that order to form the rear strip. The model receives both 1152 × 384 strips, with panel boundaries preserved. In the calibration ablation, we omit the API system prompt’s camera calibration description, including the panorama panel order. 
+
+A.5.2 BEV semantics 
+
+Extent and content. We rasterize the CARLA vector map and simulator actor geometry into an ego-aligned bird’s-eye view (BEV). The canvas covers x ∈ [0 , 48] m longitudinally and y ∈ [−32 , 32] m laterally. We multiply each span by 8 pixels/m and round up to obtain a 512 × 384 image. Image up follows the ego heading, and image right follows the ego’s right side. The mapping from metres to pixel coordinates is ( u, v ) = (256 + 8 y, 384 − 8x), placing the ego origin on the bottom boundary at (256 , 384). The model receives this raster as its visual input at each observation timestamp. The map includes lanes, junctions, lane markings, sidewalks, crosswalks, and stop lines. Traffic-light states color their mapped stop lines, and outlined polygons mark stop-sign trigger areas. The renderer draws the ego vehicle, other vehicles including parked vehicles, bicycles, pedestrians, traffic cones, barriers, construction signs, and mapped obstacles such as guardrails using class-colored footprints. A heading mark indicates the orientation of vehicles and bicycles. Route guidance is supplied separately as text. 
+
+Visibility and occlusion. Two auxiliary CARLA cameras provide synchronized depth and instance seg-mentation at the standard front RGB pose, resolution, and FOV. We discard zero and far-plane depth samples and pixels labeled as sky or unclassified. We back-project the remaining depth pixels to 3D and associate observations with candidate objects using semantic labels, instance information, and footprint and height consistency. For each object, ray intersections with its footprint prism give the number of in-frame pixels it would cover without occlusion. We draw an object when the number of matched pixels exceeds 30% of that in-frame silhouette. An accepted object is drawn as its complete footprint up to the canvas and FOV boundaries, including any occluded part of that footprint. We also include actors and mapped obstacles whose footprint lies within 2 m of the ego footprint. Debris, poles, and generic mapped traffic signs appear only through this proximity rule. The map and all non-ego footprints are clipped to the horizontal ±55 ◦ sector originating at the front camera mount. Road-surface occlusion was disabled, so the mapped road and its annotations remain visible throughout the sector, including behind occluders. The BEV semantics therefore combines camera-based filtering with lane and map information. This resembles the scene representations used in classical automated driving systems. 
+
+A.5.3 Front-camera image modalities 
+
+Edge map and Depth map share the 110 ◦ front RGB (default) calibration and 1024 × 512 image size. Each modality replaces the front RGB observation sent to the model. The dataset also retains the original RGB capture. API models receive a short prompt description of the corresponding edge or depth encoding. 
+
+Edge map. We smooth each RGB channel independently with a 3 × 3 Gaussian kernel and run Canny on each channel using low and high thresholds of 20 and 60 and the L2 gradient magnitude. We take the pixelwise maximum of the three binary edge maps, so a pixel is white if any channel detects an edge and black otherwise. We copy this result into each of the three input channels. 
+
+Depth map. We mount a CARLA depth camera at the same position and orientation as the front RGB camera and capture both images on the same simulator frame. For each pixel, we decode the distance in metres from the three bytes that CARLA uses to store it. 23 We use CARLA’s logarithmic depth conversion to turn each distance into an 8-bit shade of gray. Nearby surfaces are dark, and the sky and the camera’s maximum depth of 1000 m appear white. We copy the same gray value into all three RGB channels to give the model a grayscale depth image in the usual RGB format. 
+
+A.6 Avoidable Collisions 
+
+For each failed route with a collision, we analyze the first collision recorded by the scorer. We consider a collision avoidable when two conditions hold: the struck actor was visible to the model early enough to react, and an available action, namely full braking, would still have prevented the collision. A collision is visible if the struck actor was identifiable in the 110 ◦ front camera at least 2 s before impact. We check this by projecting the actor’s ground-truth 3D bounding box into the saved front-camera frames (one every 0.25 s) and having a human annotator confirm the actor in at least one frame recorded at least 2 s before impact. After a targeted review of the final pre-impact requests, we removed six collisions in which the actor was absent from, or only marginally visible in, the images of that request. A visible collision is avoidable if braking at the first decision at which the actor was confirmed visible would have avoided it. We test this with the same rollout model as our collision analysis (Sec. 4.4.1): starting from the logged ego state at that decision, the ego follows the model’s own predicted path at 20 Hz, using the agent’s lateral controller and a kinematic bicycle model, with full braking. The struck actor follows its logged trajectory up to the factual impact and continues at its last pre-impact velocity afterwards. The rollout runs for 2 s, past the factual impact time, and counts a collision when the ego’s footprint overlaps the struck actor’s footprint. 
+
+A.7 Finishable and Non-Finishable Overtime 
+
+To reduce evaluation costs, particularly given the high cost of API calls, we introduce an overtime in-fraction that terminates route execution. We apply the same termination criteria to both specialist and generalist models. Each route is allocated a fixed budget of 1000 simulator ticks (50 s at 20 Hz). We distin-guish between finishable and non-finishable routes based on whether route completion is feasible within the allocated budget under the prevailing traffic conditions. For instance, the ego vehicle may encounter a red light that remains red until the time budget is exhausted, making route completion infeasible regardless of the driving policy’s ability. Under this criterion, we identify four cases for GPT-6.2-Sol and three cases for SimLingo as non-finishable within the allocated budget. In addition to the fixed time budget, we employ a disagreement trigger to enable early termination when the evaluated policy exhibits a persistent failure to make progress, similar to the restart triggers in RoG-DAgger and TakeVLA. Specifically, we run privileged experts (RoG-DAgger on B2D and PDM-Lite-F2D on F2D) in shadow mode within the same scene. Both experts achieve high driving scores on their respective benchmarks. The trigger is activated when, for 200 consecutive ticks (10 s), both the ego vehicle’s actual speed and the evaluated model’s target speed remain below 0.1 m/s, while the expert intends to proceed in at least half of these ticks, including the final tick. The expert is considered to intend to proceed when its target speed exceeds 1.5 m/s and it is not required to stop due to a red light, a stop sign, a stationary vehicle, or an obstacle. Such persistent disagreement indicates that the ego vehicle remains stuck despite opportunities to proceed and that the evaluated policy fails to recover. An overtime infraction is recorded whenever a route terminates due to either the exhaustion of its time budget or the activation of the disagreement trigger. Although overtime terminates route execution, it does not introduce an additional penalty to the driving score. 
+
+A.8 Overtime Scenario Analysis 
+
+Tab. 8 categorizes the 65 overtime routes of GPT-6.2-Sol that are feasible within the evaluation budget. The most common failure occurs around static obstacles (29 routes), where the model remains in its lane rather than navigating around the obstruction. Another 13 routes time out at junctions, where the model waits despite opportunities to proceed. Together, these two categories account for 42 of 65 overtime routes (64.6%). The remaining 23 routes involve more diverse situations, including traffic-light delays, vehicle 24 Table 8: Overtime routes of GPT-6.2-Sol on Bench2Drive and Fail2Drive , grouped by the situation in which the model stopped. Static object : the lane is blocked by a parked car, an obstacle or another static object, and the model stays in its lane instead of going around it. Junction : the model waits at a junction or stop sign while the expert would go. Others : long red lights that need a fast launch, other red-light waits, queues behind vehicles and routes where the model rarely stopped. We exclude the 4 routes where the ego’s traffic light never turned green, because no driver could finish them. Numbers in brackets give the number of routes per scenario.               
+
+> Case Routes Avg. RC (%) Scenarios
+> Static object, no go-around 29 40.0 Accident (3), AccidentTwoWays (3), ConstructionObstacle, ConstructionObstacleTwoWays (4), HazardAtSideLane (2), ParkedObstacle, ParkedObstacleTwoWays (2), ParkingExit, Base_BadParking (3), Base_ConstructionPermutations (2), Base_CustomObstacles (5), Base_PedestrianCrowd, Generalization_CustomObstacles Junction 13 43.5 NonSignalizedJunctionLeftTurn (4), NonSignalizedJunctionRightTurn (4), OppositeVehicleRunningRedLight, SignalizedJunctionLeftTurn, SignalizedJunctionLeftTurnEnterFlow, Base_Animals, Generalization_Animals Others 23 50.8 EnterActorFlow (4), VanillaSignalizedTurnEncounterRedLight (2), VehicleTurningRoutePedestrian (2), BlockedIntersection, NonSignalizedJunctionLeftTurn, PedestrianCrossing, T_Junction, CrossingBicycleFlow, AccidentTwoWays, HardBreakRoute, ConstructionObstacleTwoWays, HazardAtSideLaneTwoWays, SignalizedJunctionLeftTurn, Base_HardBrake, Generalization_ConstructionPermutations, Generalization_CustomObstacles, Generalization_PedestriansOnRoad, Generalization_PedestrianCrowd Total 65 44.5
+
+queues, and routes without prolonged stops. These results indicate that difficulties in navigating obstacles and proceeding through junctions are major contributors to GPT-6.2-Sol’s route completion failures. 
+
+A.9 Detailed Results on B2D and F2D 
+
+Tab. 9 provides a breakdown of driving abilities, efficiency, and comfort on Bench2Drive. Generalist VLMs achieve competitive multi-ability scores, with GPT-6.2-Astra and GPT-6.2-Sol approaching SimLingo’s mean score of 57.37%. Notably, GPT-6.2-Sol achieves the highest emergency braking score (78.33%), exceeding SimLingo by 10 percentage points. However, generalist VLMs generally achieve lower efficiency scores, indicating that generalist VLMs drive slower than specialist SimLingo. Tab. 10 further breaks down performance across the four Fail2Drive scenario classes. While SimLingo remains competitive on Base scenarios, generalist VLMs show clear advantages on Generalization scenarios, particularly in visual-lateral, behavior, and robustness categories. For example, GPT-6.2-Sol achieves 75.95 in behavior generalization, compared with SimLingo’s 24.01. These results suggest that generalist VLMs are better able to maintain driving performance under the evaluated scenario variations. 
+
+A.10 Inference Latency and Cost 
+
+Figures 9 and 10 illustrate the relationship between driving performance and inference latency on Dev10 and the full Bench2Drive and Fail2Drive benchmarks, respectively. The results reveal that frontier VLMs incur substantial inference latency, making their current deployment impractical for real-time driving. For 25 Table 9: Bench2Drive multi-ability, efficiency, and comfort scores (%) on 220 routes. Mean is the arithmetic average of the five ability scores; higher is better in every column.                                                                 
+
+> Model Overtaking Merging Emergency braking Give way Traffic signs Mean Efficiency Comfort
+> Specialist driving models
+> SimLingo 57.78 41.25 68.33 50.00 69.47 57.37 251.17 29.29
+> Generalist VLM models
+> GPT-6-Astra 53.33 43.75 60.00 50.00 54.21 52.26 217.01 32.02 GPT-6.1-Sol 44.44 43.75 56.67 50.00 60.00 50.97 219.27 30.22 GPT-6.1-Terra 17.78 27.50 38.33 40.00 28.42 30.41 192.93 40.14
+> GPT-6.2-Astra 57.78 51.25 58.33 50.00 63.68 56.21 225.92 29.83 GPT-6.2-Sol 48.89 37.50 78.33 50.00 65.79 56.10 206.06 30.37 Claude Fable 5.2 51.11 37.50 61.67 50.00 60.53 52.16 232.53 24.15
+
+Table 10: Fail2Drive scenario-class scores on 100 Base and 100 Generalization routes. Each score is the harmonic mean of the class driving score and success rate. Gen denotes Generalization. Generalist VLMs maintain stronger performance across generalization scenarios, particularly in behavior and robustness, where SimLingo exhibits substantial degradation.                                                            
+
+> Model Visual-lon Visual-lat Behavior Robustness
+> Base Gen Base Gen Base Gen Base Gen
+> Specialist driving models
+> SimLingo 76.10 67.36 69.20 49.60 80.47 24.01 91.54 69.50
+> Generalist VLM models
+> GPT-6-Astra 68.31 60.05 24.36 56.47 82.56 63.18 88.72 88.14 GPT-6.1-Sol 70.85 68.67 44.47 53.38 83.74 59.94 93.82 88.27 GPT-6.1-Terra 62.19 41.58 7.30 33.88 77.89 64.38 82.35 83.49 GPT-6.2-Astra 73.58 71.15 54.09 79.68 98.27 67.77 93.71 93.69
+> GPT-6.2-Sol 68.18 69.12 63.39 70.63 91.23 75.95 93.88 93.67
+
+example, GPT-6.2-Sol requires an average of 29.7 s per call on Dev10 and 25.7 s on the full benchmarks, far exceeding the 0.25 s decision interval used in our closed-loop evaluation. Increasing reasoning effort further exacerbates this limitation. For GPT-6.1-Sol, increasing reasoning effort from High to X-High improves the Dev10 driving score only marginally, from 72.8 to 73.6, while increasing mean output length from 889 to 2,979 tokens and latency from 26.3 to 104.0 s per call. These results highlight the substantial gap between the demonstrated driving capabilities of frontier VLMs and the inference efficiency required for practical real-time deployment. Separately, Figures 11 and 12 compare driving performance with estimated API costs. On Dev10, Claude Fa-ble 5.2 achieves the highest mean driving score of 86.7 at an estimated cost of $7.97 per attempted route, whereas GPT-6.2-Sol achieves 82.2 at a substantially lower cost of $1.81. A similar pattern emerges on the full benchmarks, where GPT-6.2-Sol achieves competitive driving performance at an estimated cost of $1.62 per route, compared with $4.18 for GPT-6.2-Astra and $7.88 for Claude Fable 5.2. Furthermore, adding driving instructions and actor-aware CoT improves the pooled driving score while increasing the estimated cost only modestly, from $1.62 to $1.75 per route. These results highlight the favorable trade-off between driving performance and inference cost offered by GPT-6.2-Sol, despite the substantial latency limitations shared by frontier VLMs. 26 5 10 20 50 100 200 
+
+Mean latency per API call (seconds, log scale) 
+
+20 40 60 80 100  
+
+> Driving score
+> 6.2 Sol (high) 29.7 s · 901 tokens 6.2 Astra (high) 15.6 s · 318 tokens 6 Astra (high) 23.4 s · 483 tokens 6.1 Sol (low) 10.7 s · 262 tokens 6.1 Sol (medium) 14.5 s · 390 tokens 6.1 Sol (high) 26.3 s · 889 tokens 6.1 Sol (x-high) 104.0 s · 2,979 tokens 6.1 Terra (high) 8.8 s · 258 tokens 6 Luna (high) 19.9 s · 790 tokens Opus 5.5 (high) 13.6 s · 1,114 tokens Sonnet 5.5 (high) 11.7 s · 1,229 tokens Haiku 5.5 (high) 13.3 s · 1,678 tokens Fable 5.1 (high) 14.0 s · 915 tokens Fable 5.2 (high) 18.9 s · 1,592 tokens
+
+500 1,000 2,000 Output tokens per call 
+
+OpenAI Anthropic Figure 9: Driving score versus API latency on Dev10. Each point represents a model configuration, averaged over three trials. Latency is measured per successful API call (log scale). CARLA simulation time is excluded. Marker area indicates mean output tokens per call. 5 10 20 50 
+
+Mean latency per API call (seconds, log scale) 
+
+60 65 70 75 80 85 90 
+
+> Pooled driving score
+
+6.1 Terra (high) 
+
+10.1 s · 276 tokens 
+
+6.1 Sol (high) 
+
+33.4 s · 888 tokens 
+
+6.2 Sol (high) 
+
+25.7 s · 796 tokens 
+
+6.2 Sol (high) + instruction + CoT 
+
+29.4 s · 1,180 tokens 
+
+6 Astra (high) 
+
+24.5 s · 458 tokens 
+
+6.2 Astra (high) 
+
+13.5 s · 303 tokens 
+
+Fable 5.2 (high) 
+
+16.4 s · 1,348 tokens 
+
+500 1,000 2,000 Output tokens per call 
+
+OpenAI Anthropic 
+
+Figure 10: Driving score versus API latency on Bench2Drive and Fail2Drive. Driving scores are pooled across both benchmarks. Latency is measured per API call (log scale). CARLA simulation time is excluded. Marker area indicates mean output tokens per call. “Instruction + CoT” denotes the combination of our explicit driving instructions and actor-aware chain-of-thought reasoning. 27 $0.05 $0.1 $0.2 $0.5 $1 $2 $5 $10 $20 
+
+Estimated API cost per attempted route (USD, log scale) 
+
+20 40 60 80 100     
+
+> Driving score
+> 6.2 Sol (high) · $1.81 6.2 Astra (high) · $5.21 6 Astra (high) · $6.86 6.1 Sol (low) · $1.02 6.1 Sol (medium) · $1.15 6.1 Sol (high) · $1.81 6.1 Sol (x-high) · $4.20 6.1 Terra (high) · $0.55 6 Luna (high) · $0.12 Opus 5.5 (high) · $3.28 Sonnet 5.5 (high) · $2.83 Haiku 5.5 (high) · $0.04 Fable 5.1 (high) · $9.54 Fable 5.2 (high) · $7.97 Qwen3.8-27B (low) · $0.47
+> OpenAI Anthropic Qwen
+
+Figure 11: Driving score versus estimated API cost on Dev10. Each point represents a model configuration, averaged over three trials. Cost is estimated per attempted route (USD, log scale). $0.5 $1 $2 $5 $10 
+
+Mean estimated API cost per route (USD, log scale) 
+
+60 65 70 75 80 85 90  
+
+> Pooled driving score
+> 6.1 Terra (high) ·
+
+$0.57  
+
+> 6.1 Sol (high) ·
+
+$1.78  
+
+> 6.2 Sol (high) ·
+
+$1.62  
+
+> 6.2 Sol (high) ·
+
+$1.75  
+
+> + instruction + CoT 6 Astra (high) ·
+
+$6.50  
+
+> 6.2 Astra (high) ·
+
+$4.18  
+
+> Fable 5.2 (high) ·
+
+$7.88  
+
+> OpenAI Anthropic
+
+Figure 12: Driving score versus estimated API cost on Bench2Drive and Fail2Drive. Driving scores are pooled across both benchmarks. Cost is estimated per route (USD, log scale). “Instruction + CoT” denotes the combination of our explicit driving instructions and actor-aware chain-of-thought reasoning. 28

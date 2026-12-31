@@ -1,0 +1,692 @@
+Title: MoEAD: Efficient Heterogeneous Behavior Mixture-of-Experts for Real-Time End-to-End Diffusion Driving
+
+URL Source: https://arxiv.org/pdf/2612.43201v1
+
+Published Time: Tue, 29 Dec 2026 04:20:30 GMT
+
+Number of Pages: 20
+
+Markdown Content:
+# MoEAD: Efficient Heterogeneous Behavior Mixture-of-Experts for Real-Time End-to-End Diffusion Driving 
+
+RUNXI ZHANG, Tongji University, China 
+
+HENGKE CHEN, Coowa Robotics Co., Ltd., China 
+
+WENLONG LIAO, Coowa Robotics Co., Ltd., China 
+
+HUI XUE †, Coowa Robotics Co., Ltd., China 
+
+WENHAO LI, Tongji University, China 
+
+BO JIN ∗, Tongji University, China The computational and memory demands of billion-parameter vision-language-action (VLA) foundation models create a growing efficiency gap for real-time autonomous driving. We investigate how architectural specialization and shared computation can improve planning performance without scaling model size. We propose MoEAD, an efficient heterogeneous mixture-of-experts framework for end-to-end diffusion driving. With only 12.56M trainable parameters atop a frozen ResNet-34 backbone, MoEAD combines a shared diffusion base with four behavior-specific experts through per-trajectory Top-2 routing, generating diverse trajectory candidates in a single two-step denoising pass. To address gradient imbalance and directional conflicts during multi-branch training, we introduce AnchorGrad, an asymmetric gradient coordinator that imposes relative norm bounds and a primary-centered trust region. We establish a theoretical lower bound on primary-gradient alignment before optimizer preconditioning, with no additional inference cost. On 12,146 NAVSIM navtest 
+
+scenes, MoEAD achieves a mean Predictive Driver Model Score of 89.98 across three inference-noise seeds, reaching a peak of 90.04 without online reinforcement learning. On an NVIDIA RTX PRO 6000 at batch size one, MoEAD achieves 39.2 FPS in eager FP32 with 322 MB of peak GPU memory and 110.4 FPS with FP32 CUDA Graph replay. Expanding the candidate pool from 20 to 100 adds only 1.0 ms for MoEAD versus 23.0 ms for repeated DiffusionDrive sampling with the same ranker in eager FP32. Compared with WAM-Diff at its default reduced precision on the same GPU, MoEAD in eager FP32 achieves a 167-fold inference speedup and uses 82 times less peak GPU memory. These results demonstrate the potential of architectural specialization and computation sharing for efficient autonomous driving. Code and model weights will be available at https://github.com/COOWAI/MoEAD. 
+
+1 Introduction 
+
+A vehicle approaching a busy intersection may need to slow down for a pedestrian, follow a turning lane, or proceed through a gap in traffic. An end-to-end planner must consider these alternatives within a single planning cycle. Recent work uses billion-parameter vision-language and vision-language-action (VLA) foundation models to reason about such scenes [21, 26, 28]. In our single-GPU measurements, the two VLA mixture-of-experts (MoE) planners run at 0.23–3.8 frames per second (FPS) and require several gigabytes of memory (Table 6). How can a compact planner cover more maneuvers within a limited inference budget? End-to-end planners predict trajectories from camera images, LiDAR point clouds, and ego motion [2, 9, 11]. A single regressed trajectory can average over incompatible maneuvers, while 
+
+> ∗
+
+Corresponding author. 
+
+> †
+
+Project lead. Authors’ Contact Information: Runxi Zhang, Shanghai Research Institute for Intelligent Autonomous Systems, Tongji University, Shanghai, China, zhangrunxi@tongji.edu.cn; Hengke Chen, Coowa Robotics Co., Ltd., Shanghai, China, chenhengke@cowarobot.com; Wenlong Liao, Coowa Robotics Co., Ltd., Shanghai, China, volans.liao@cowarobot.com; Hui Xue, Coowa Robotics Co., Ltd., Shanghai, China, liuqiang1@cowarobot.com; Wenhao Li, School of Computer Science and Technology, Tongji University, Shanghai, China, whli@tongji.edu.cn; Bo Jin, School of Computer Science and Technology, Shanghai Research Institute for Intelligent Autonomous Systems, Tongji University, Shanghai, China, bjin@tongji.edu.cn. arXiv:2612.43201v1 [cs.CV] 23 Dec 2026 2 Zhang et al. Fig3 
+
+> (b) Homogeneous Experts and Gradient Conflicts
+> Limited specialization 89.41 with AnchorGrad
+
+Fig. 1. Comparison of end-to-end diffusion planning paradigms. (a) In our DiffusionDrive [16] reproduc-tion with a frozen ranker, one and six draws score 88.88 and 88.80 PDMS, respectively. (b) The homogeneous feed-forward network (FFN) baseline scores 89.41 PDMS with AnchorGrad (Table 3). The gradient arrows illustrate a separate training configuration with uncoordinated supervision. (c) MoEAD pairs a heterogeneous behavior MoE decoder with training-only AnchorGrad coordination, reaching a peak of 90.04 PDMS on NAVSIM navtest .
+
+scoring a denser vocabulary of fixed trajectories increases computation [10, 13, 15]. By contrast, truncated diffusion planners such as DiffusionDrive [16] perform two-step denoising diffusion implicit model (DDIM) sampling around clustered trajectory priors to generate continuous alterna-tives. Each additional draw repeats the denoising process. In our NAVSIM experiment with the same frozen ranker, increasing the number of draws from one to six changes the Predictive Driver Model Score (PDMS) from 88.88 to 88.80 (Fig. 1a). Turning and changing lanes both require road geometry. A lane change also requires estimating gaps between vehicles, while yielding depends on how nearby agents move. A shared diffusion decoder [16, 32] must accommodate these different cues. Existing MoE planners fuse expert outputs into a single query before decoding [12], route mixed features through feed-forward experts [26, 28], or separate denoising by coordinate axis [6]. We share perception and early trajectory refinement across maneuvers, then let each expert query additional scene features. Sharing decoder parameters makes training harder. Progress and yielding can favor opposing actions, and their gradients can conflict (Fig. 1b). Differences in gradient magnitude also matter. At initialization, the naive weighted sum on the shared regression head has a cosine similarity of 0.99 with the human ground-truth (GT) imitation gradient and only 0.20 with the primary gradient (Table 4). Multi-task methods such as Nash-MTL [18] and Aligned-MTL [19] balance multiple objectives. Our fused branch guides the next decoder layer and can serve as the sole output. The auxiliary branches supply alternatives. We therefore constrain how far the coordinated gradient can deviate from the primary direction. To address these two design challenges, we propose MoEAD (Fig. 1c), an end-to-end diffusion planning framework that couples heterogeneous expert design with asymmetric multi-task opti-mization. Our Hetero-MoE Decoder shares perception features and the first denoising step across MoEAD: Efficient Heterogeneous MoE for Real-Time Driving 3
+
+candidates. Four experts specialize in progress, turning, yielding, and lane changes. A per-trajectory Top-2 router combines their residuals to refine the primary plan. At the final decoder layer of the second step, the shared head decodes the fused, shared, and four individual expert representations in parallel. During training, AnchorGrad coordinates gradients on the shared base and output head separately, using the gradient of a weighted sum of the fused and shared losses as the reference. We evaluate MoEAD on NAVSIM v1.1 using non-reactive simulation [4]. With a frozen single-frame ResNet-34 backbone and no online reinforcement learning, MoEAD averages 89.98 PDMS 
+
+across three inference-noise seeds on all 12,146 navtest scenes, with a peak of 90.04 (Table 8). In a paired comparison with the same training targets, AnchorGrad, and a frozen ranker scoring 120 candidates, the heterogeneous decoder scores 89.75 PDMS compared with 89.41 for the homogeneous MoE (Table 3). The Progress branch achieves the highest ego progress, while the Lane Change branch leads in drivable area compliance among the five individually evaluated branches (Table 5). Figure 4 shows example trajectories in four urban scenarios. Our main contributions are summarized as follows: 
+
+• We propose a parameter-efficient heterogeneous MoE decoder with 12.56M trainable parameters on a frozen perception backbone. Four behavior experts share a diffusion base and use maneuver-specific spatial sampling or cross-attention to query bird’s-eye-view (BEV) or agent features. This design generates a primary plan and diverse alternatives in one two-step denoising pass. 
+
+• We introduce AnchorGrad , a training-only asymmetric gradient coordinator combining stop-gradient classification decoupling, relative norm capping, and primary-centered trust-region coordination. We prove a lower bound on the alignment of the coordinated gradient with the primary reference gradient before optimizer preconditioning (Proposition 3.1). AnchorGrad adds no inference cost. 
+
+• We quantify the cost of expanding the candidate pool on an RTX PRO 6000 at batch size one (Table 6). In eager FP32, expanding the pool from 20 to 100 candidates adds 1.0 ms per frame for MoEAD and 23.0 ms for repeated DiffusionDrive sampling. Both use the same ranker, and MoEAD also applies a safety check. At 100 candidates, MoEAD runs at 39.2 FPS with 
+
+322 MB of peak GPU memory and reaches 110.4 FPS with FP32 CUDA Graph replay. Relative to the measured WAM-Diff configuration at its default reduced precision, MoEAD in eager FP32 achieves a 167 × speedup and uses approximately 1 /82 of the peak GPU memory. 
+
+2 Related Work 2.1 Generative and Multimodal End-to-End Autonomous Driving 
+
+Early end-to-end driving planners (UniAD [9], TransFuser [2], PARA-Drive [23], and VAD [11]) directly regress a single ego trajectory from bird’s-eye-view (BEV) or vectorized scene repre-sentations. Although simple and efficient, deterministic single-trajectory regression is prone to mode averaging at intersections with multiple plausible paths. To model multimodal uncertainty, VADv2 [10] discretizes continuous action spaces into fixed anchor vocabularies for scoring and sam-pling, while Hydra-MDP [15] and WoTE [13] incorporate multi-target rule distillation and online BEV world models to improve trajectory evaluation; however, discrete vocabulary planners remain limited by the trade-off between anchor density and runtime cost. Continuous generative plan-ners avoid action-space discretization: whereas standard visuomotor diffusion policies [1] require dozens of denoising steps, DiffusionDrive [16] introduces truncated anchor diffusion for two-step real-time generation, ResAD [32] models normalized residual diffusion, and GoalFlow [25] and 4 Zhang et al. 
+
+DistillDrive [29] adopt goal-guided flow matching and multi-source distillation. Subsequent exten-sions to truncated diffusion largely rely on external supervision, auxiliary scorers, or post-training rollouts—including hard-negative imitation (BeyondDrive [22]), augmented external Transformer re-scoring [14], counterfactual world-model RL (AD-R1 [27]), group RL post-training (Diffusion-DriveV2 [33]), and reactive simulation data scaling (SimScale [20]). Orthogonal to external scorers, world models, RL, or synthetic data, our work directly addresses representation interference and shared-layer gradient conflict within the truncated diffusion decoder itself. 
+
+2.2 Efficient Sparse Mixture-of-Experts and Beyond-Scaling Adaptation 
+
+Sparse Mixture-of-Experts (MoE) architectures scale representational capacity via conditional computation without proportionally increasing active FLOPs: from Top-1 routing in Switch Trans-formers [5] to isolating shared experts alongside fine-grained routed experts in DeepSeekMoE [3]. In parallel, parameter-efficient adaptation methods freeze pretrained backbones and inject zero-initialized residual branches—such as low-rank adapters in LoRA [8] and zero-initialized conditional branches for diffusion models in ControlNet [31]—preserving pretrained behavior at initialization while reducing training cost. In autonomous driving, foundation-model planners such as DriveVLM [21], as well as VLA-based MoE planners such as DriveMoE [28] and WAM-Diff [26], leverage billion-parameter vision-language backbones, skill routing, or online RL to strengthen semantic reasoning and long-tail generalization; however, their large memory footprints and inference latencies leave a substantial efficiency gap for real-time onboard deployment (motivating slow–fast dual-system hybrids in DriveVLM [21]). Compact driving MoE planners instead operate on lightweight perception back-bones, but typically aggregate upstream experts back into a single query (ExpertAD [12]), stack homogeneous FFN experts inside discrete anchor scorers or autoregressive decoders (TrajMoE [24], ARTEMIS [7]), or decouple coordinate axes (D 3-MoE [6]). Adopting a complementary beyond-scaling design, MoEAD keeps a lightweight perception backbone frozen and adapts a compact two-step diffusion decoder with a warm-started shared base and four zero-initialized heterogeneous 
+
+behavior experts receiving task-selective scene features under Top-2 routing, achieving real-time behavioral specialization without skill labels, VLA backbones, or online RL. 
+
+2.3 Multi-Task Gradient Coordination 
+
+Gradient interference on shared network parameters has motivated a variety of multi-task op-timization methods, including pairwise orthogonal projection in PCGrad [30], mean-centered trust-region alignment in CAGrad [17], scale-invariant Nash bargaining in Nash-MTL [18], and Gramian whitening in Aligned-MTL [19]. These general-purpose solvers seek a symmetric com-promise or preference-weighted balance across all tasks. In multi-branch MoE planning, however, the router-fused primary branch anchors the shared denoising representation, drives inter-layer waypoint refinement, and serves as the standalone output in single-branch inference, while auxil-iary behavior branches specialize residual maneuvers; enforcing a symmetric compromise pulls the primary fused representation toward conservative or suboptimal auxiliary branches. AnchorGrad instead centers both relative norm bounds and trust-region coordination directly on the primary fused gradient, resolving shared-layer conflicts while preserving primary-task fidelity. Moreover, because AnchorGrad operates exclusively during training with a provable primary-alignment lower bound (Proposition 3.1), it resolves multi-branch optimization conflicts without adding any inference latency or memory overhead at deployment. MoEAD: Efficient Heterogeneous MoE for Real-Time Driving 5
+
+3 Method 3.1 Preliminaries and Overall Framework 
+
+Task Formulation and Truncated Diffusion. End-to-end autonomous driving takes single-frame multi-view camera images 𝐼 cam , LiDAR bird’s-eye-view (BEV) features 𝐼 lidar , and an 8-D ego kine-matic state 𝑠 ego as input to predict an 𝐻 -step future ego trajectory 𝜏 = {( 𝑥 ℎ, 𝑦 ℎ,𝜓 ℎ )} 𝐻 ℎ=1 over a 4 .0 s horizon at 0 .5 s intervals ( 𝐻 =8 waypoints encoding planar coordinates and heading). To balance multimodal expressiveness and real-time inference, truncated diffusion [16] centers forward Gauss-ian corruption around 𝑁 =20 𝐾 -means prior trajectory anchors A = {𝑎 𝑖 }𝑁 𝑖 =1 clustered from the training set. Sampling a diffusion timestep 𝑡 ∼ U{ 0, . . . , 49 } from a truncated schedule of length 
+
+𝑇 trunc =50, forward anchor corruption is defined as 
+
+𝜏 (𝑡 ) 
+
+> 𝑖
+
+= √ ¯𝛼 𝑡 𝑎 𝑖 + √1 − ¯𝛼 𝑡 𝜖 𝑖 , 𝜖 𝑖 ∼ N ( 0, I), (1) where ¯ 𝛼 𝑡 denotes the cumulative noise schedule coefficient. At inference, noisy trajectories are initialized at 𝑡 init =8 and denoised in two DDIM steps ( 𝑘 ∈ { 10 , 0}) to recover clean trajectory predictions. 
+
+Overall Architecture. Fig. 2a shows the overall MoEAD pipeline. To keep perception capacity fixed across comparisons, we use a frozen pretrained ResNet-34 TransFuser backbone [2, 16] that encodes multi-modal sensor inputs once per frame into a spatial BEV feature map 𝐹 bev ∈ R256 ×32 ×32 
+
+(plus 64 coarse BEV tokens), dynamic agent queries 𝑄 ag ∈ R30 ×256 , an ego query 𝑄 ego ∈ R1×256 , an ego status embedding 𝑒 st ∈ R1×256 , and a 0 .25 m/px 7-channel BEV semantic map 𝑀 sem ∈ R7×128 ×256 .Conditioned on these features, our trainable 2-layer Hetero-MoE Decoder (12.56M parameters) performs two denoising steps and decodes 6 behavior trajectory pools (6 × 20 =120 candidates) in parallel at layer 2 of terminal step 𝑘 =0, followed by a frozen Trajectory Ranker and a 0 .25 m BEV semantic footprint check (Safety Check) to select the output trajectory. During training, our asymmetric gradient coordinator AnchorGrad (Fig. 2c) coordinates multi-branch updates on shared layers without adding any inference cost. 
+
+3.2 Hetero-MoE Diffusion Decoder Layer 
+
+Each decoder layer ℓ ∈ { 1, 2} (Fig. 2b) combines a warm-started shared base with four parallel zero-initialized heterogeneous behavior experts. For iterative spatial refinement, planar waypoints predicted by layer 1 are detached via the stop-gradient operator sg (·) and passed as reference coordinates to layer 2, i.e. , 𝜏 (𝑡 ),(2) = sg ( ˆ𝜏 opt ,(1) 
+
+> 𝑥 𝑦
+
+).
+
+3.2.1 Warm-Started Shared Base. Given noisy planar waypoints 𝜏 (𝑡 ) ∈ R𝑁 ×𝐻 ×2 and anchor posi-tional query embeddings 𝑞 ∈ R𝑁 ×256 , each decoder layer retains the cascaded attention pathway of DiffusionDrive [16] so pretrained weights can be loaded directly: 
+
+ℎbev = BEVAttn (𝑞, 𝜏 (𝑡 ) , 𝐹 bev ),ℎag = LN (︁ ℎbev + AgentAttn (ℎbev , 𝑄 ag ))︁ ,ℎsh = LN (︂ FFN sh (︁ LN (ℎag + EgoAttn (ℎag , 𝑄 ego )) )︁)︂ , (2) where LN (·) denotes layer normalization, BEVAttn is trajectory-conditioned deformable spatial cross-attention, and AgentAttn and EgoAttn denote cross-attention over dynamic agent queries and the ego query, respectively. 
+
+3.2.2 Heterogeneous Behavior Experts with Selective Feature Inputs. Denoting the post-norm resid-ual FFN block of expert 𝑒 ∈ { 1, . . . , 4} by ˜︃ FFN 𝑒 (𝑥 ) ≜ LN (𝑥 + FFN 𝑒 (𝑥 )) , each expert receives only 6 Zhang et al. (a) Overall framework BEV token Agent token Ego token Traj. query training coordinated LiDAR Camera Ego State                       
+
+> TransFuser
+> BEV Agent Ego Sem. Map
+> Hetero-MoE Diffusion Decoder
+> Cross-Attn MoE Head
+> ×2
+> Noisy Anchors
+> Traj. Query
+> Enc.
+> DDIM
+> ×2Candidates
+> Selector
+> Ranker
+> Safety Check
+> Plan
+> (c) Gradient Coordination
+> Stop-grad Cls Budget Cap Centered CAGrad
+> Reg Cls Decoder
+> g₀
+> ρ‖
+> g₀‖
+> c‖
+> g₀‖
+> g*
+> shared-head conflict GT / main ‖g‖
+> 25.0% Naive 0.0% Ours 34–152 ×
+> Naive ≤0.30 Ours
+> (b) Hetero-MoE decoder layer
+> Noisy Trajs
+> ×2
+> Traj. Enc.
+> BEV Cross-Attn Agent Cross-Attn Ego Cross-Attn
+> Heterogeneous MoE (experts zero-init)
+> hRouter
+> Top-2 geom. ego
+> Progress Kin. MLP BEV Attn FFN
+> Turn BEV Attn FFN
+> Yield Kin. MLP Agent Attn FFN
+> Lane Change BEV Attn Agent Attn FFN
+> Shared Expert FFN
+> always active w·δ
+> +
+> Timestep Modulation
+> t
+> Reg. Head Denoised Trajs
+> Fused Progress Turn Yield Shared Lane Ch. 6×N trajs Gradient Coordination (training only)
+
+Fig. 2. Overall architecture of MoEAD. (a) Overall pipeline : a frozen ResNet-34 TransFuser backbone encodes multi-modal inputs once; the 2-layer Hetero-MoE Decoder runs 2-step DDIM denoising to generate a multi-behavior candidate pool, from which a frozen Ranker and 0.25 m Safety Check select the executed trajectory. (b) Hetero-MoE layer : a warm-started shared base outputs ℎsh , aggregates four zero-initialized heterogeneous behavior expert residuals via per-trajectory Top-2 routing, and decodes 6 × 𝑁 trajectories in parallel at terminal step 𝑘 =0. (c) AnchorGrad : used only during training, applying stop-gradient classification decoupling, relative norm capping, and primary-centered trust-region coordination. 
+
+task-relevant scene inputs and ends with a zero-initialized linear projection ( 𝑊 zero 
+
+𝑒 =0, 𝑏 zero 
+
+𝑒 =0) to prevent cross-behavior feature interference while preserving the pretrained baseline behavior at initialization. Consequently, 𝛿 𝑒 =0 at the start of training, ensuring exact functional equivalence with the warm-started baseline at Epoch 0. For candidate 𝑖 with waypoints 𝑝 1: 𝐻 = 𝜏 (𝑡 )
+
+𝑖 (𝑝 0 = 0), the four experts are designed as follows: 
+
+• Progress Expert (BEV and ego status; without agent tokens): Longitudinal progression requires looking ahead along the drivable corridor while accounting for current ego motion. We scale waypoints forward into 24 lookahead sampling points Pprog = [𝑝 1: 𝐻 , 1.15 𝑝 1: 𝐻 , 1.30 𝑝 1: 𝐻 ]
+
+and add 17-D longitudinal kinematic features 𝜓 long kin (𝜏 (𝑡 )
+
+𝑖 ) and projected ego status 𝜓 𝑠, 1 (𝑒 st ) to form ˜ℎ1 = ℎsh + 𝜓 long kin (𝜏 (𝑡 )
+
+𝑖 ) + 𝜓 𝑠, 1 (𝑒 st ):
+
+𝛿 1 = 𝑊 zero 1˜︃ FFN 1(︂ LN (︁ BEVAttn ( ˜ℎ1, Pprog , 𝐹 bev ))︁)︂ . (3) 
+
+• Turn Expert (BEV geometry only; without agent or status inputs): Curve negotiation and intersection turning depend primarily on road curvature and lane boundaries. We offset each waypoint symmetrically along its unit tangent normal ˆ nℎ by 𝛿 lat =1.5 m to form 24 bilat-eral boundary sampling points Pturn = [𝑝 1: 𝐻 + 𝛿 lat ˆn, 𝑝 1: 𝐻 , 𝑝 1: 𝐻 − 𝛿 lat ˆn] for road-edge feature aggregation: 
+
+𝛿 2 = 𝑊 zero 2˜︃ FFN 2(︂ LN (︁ BEVAttn (ℎsh , Pturn , 𝐹 bev ))︁)︂ . (4) 
+
+• Yield Expert (dynamic agents and ego status; without static BEV): Decelerating and yielding depend on surrounding traffic participants’ motion intent. Omitting static BEV features to avoid background clutter, this expert modulates ˜ℎ3 = LN (ℎsh + 𝜓 kin (𝜏 (𝑡 )
+
+𝑖 ) + 𝜓 𝑠, 3 (𝑒 st )) with MoEAD: Efficient Heterogeneous MoE for Real-Time Driving 7
+
+16-D trajectory kinematics and attends directly to dynamic agent queries 𝑄 ag :
+
+𝛿 3 = 𝑊 zero 3˜︃ FFN 3(︂ LN (︁ ˜ℎ3 + AgentAttn ( ˜ℎ3, 𝑄 ag ))︁)︂ . (5) 
+
+• Lane-Change Expert (BEV-to-agent cascaded attention): Lane changing requires checking both target-lane geometry and inter-vehicle gaps. This expert first samples target-corridor BEV features ℎcor = LN (BEVAttn (ℎsh , 𝜏 (𝑡 ) , 𝐹 bev )) and then queries dynamic agent tokens 𝑄 ag 
+
+to evaluate merging clearance: 
+
+𝛿 4 = 𝑊 zero 4˜︃ FFN 4(︂ LN (︁ ℎcor + AgentAttn (ℎcor , 𝑄 ag ))︁)︂ . (6) 
+
+3.2.3 Per-Trajectory Top-2 Sparse Routing and Six-Branch Parallel Decoding. To route trajectories without manual skill labels, we extract a 9-D geometric summary 𝜙 geom (𝜏 (𝑡 ) 
+
+> 𝑖
+
+) from each candidate (terminal (𝑥, 𝑦 ), maximum lateral offset max |𝑦 |, arc length, mean and delta speed, maximum and cumulative yaw, and maximum curvature) and compute per-trajectory Top-2 gating weights via a lightweight MLP router: 
+
+𝑧 𝑖 = MLP r(︁ [ℎsh ,𝑖 , 𝜓 𝑔 (𝜙 geom (𝜏 (𝑡 ) 
+
+> 𝑖
+
+)) , 𝜓 𝑠 (𝑒 st )] )︁ + 𝜖, 𝑤 𝑖 = Softmax (︁ Top2Mask (𝑧 𝑖 ))︁ ,ℎmix ,𝑖 = ℎsh ,𝑖 +
+
+> 4
+
+∑︁ 
+
+> 𝑒 =1
+
+𝑤 𝑖,𝑒 𝛿 𝑒,𝑖 , (7) where Gaussian noise 𝜖 ∼ N ( 0, 𝜎 2I) (𝜎 =0.1) and Switch load-balancing loss Lbal [5] are applied during training. Timestep adaptive layer normalization (AdaLN) and the shared regression head Dec (· , 𝑒 𝑡 ) decode planar offsets 𝜏 (𝑡 ) + Δ ˆ𝑥 𝑥 𝑦 and bounded headings 𝜋 tanh (Δ ˆ𝜓 ) from ℎmix to produce the primary Fused branch. At layer 2 of terminal step 𝑘 =0, the shared head additionally decodes 
+
+ℎsh and the four single-expert features {ℎsh +𝛿 𝑒 }4 
+
+> 𝑒 =1
+
+in parallel: ˆ𝜏 sh = Dec (ℎsh , 𝑒 𝑡 ), ˆ𝜏 (𝑒 ) = Dec (ℎsh + 𝛿 𝑒 , 𝑒 𝑡 ), 𝑒 ∈ { 1, . . . , 4}, (8) yielding 6 × 20 = 120 multi-behavior candidate trajectories within one two-step denoising pass. 
+
+3.3 Multi-Behavior Supervision and AnchorGrad 
+
+3.3.1 Offline Simulator-Evaluated Multi-Behavior Targets. For all 85,109 navtrain training scenes, we precompute an offline target bank storing 6 closed-loop simulator-evaluated reference variants per prior anchor (the base DiffusionDrive rollout 𝑗 =0 plus 5 single-metric residual reference trajectories). Using the NAVSIM sub-metrics—No at-fault Collisions (NC), Drivable Area Compliance (DAC), Time-to-Collision (TTC), Comfort (Comf.), and Ego Progress (EP)—we define the collision-free, on-road feasible set F = { 𝑗 : NC 𝑗 ≥0.99 ∧ DAC 𝑗 ≥0.99 }. Each branch selects per-anchor targets (𝜏 ★,𝑏 , 𝑠 ★,𝑏 ) matching its role: Fused maximizes overall PDMS 𝑗 ; Shared tracks base rollout 
+
+𝑗 =0; Progress maximizes arc length and EP 𝑗 within F ; Turn prioritizes 2 DAC 𝑗 +NC 𝑗 with low curvature; Yield maximizes 2 TTC 𝑗 +1.2 PDMS 𝑗 within F ; and Lane Change rewards feasible lateral clearance min (𝑑 lat ,𝑗 , 2.5) together with PDMS 𝑗 and TTC 𝑗 (exact formulas in Appendix B). Each branch minimizes temperature-weighted soft 𝐿 1 regression ( 𝜏 reg =0.12): 
+
+Lreg ( ˆ𝜏, 𝜏 ★, 𝑠 ★) =
+
+> 𝑁
+
+∑︁ 
+
+> 𝑖 =1
+
+Softmax (︃ 𝑠 ★
+
+𝜏 reg )︃ 𝑖 
+
+· 13𝐻 
+
+> 𝐻
+
+∑︁ 
+
+> ℎ=1
+
+(︂ 
+
+∥ ˆ𝑝 𝑖,ℎ − 𝑝 ★ 
+
+> 𝑖,ℎ
+
+∥1 + | wrap ( ˆ𝜓 𝑖,ℎ − 𝜓 ★ 
+
+> 𝑖,ℎ
+
+)| )︂ , (9) where wrap (·) maps angle differences into [− 𝜋, 𝜋 ).8 Zhang et al. 
+
+3.3.2 Classification Decoupling and Four-Group Parameter Partitioning. In multi-branch training, discrete anchor classification gradients oppose continuous regression gradients on 61%–100% of batches, while human GT imitation gradient norms exceed behavior regression gradients by 34 ×–152 ×. We therefore apply stop-gradient decoupling 𝑐 = MLP cls (sg (ℎmod )) to the classification head, split the GT diffusion loss into Lgt-cls and Lgt-reg , and partition trainable decoder parameters into four disjoint groups (Fig. 2c): (1) Classification head Θcls : updated solely by 0 .5 Lcls-pdms +0.5 Lgt-cls (𝜏 cls =0.08, with GT distance tie-breaking −0.005 ∥𝜏 ★,opt  
+
+> 𝑥 𝑦
+
+− 𝜏 gt  
+
+> 𝑥 𝑦
+
+∥2); (2) Behavior experts and router Θexp : updated directly by Lopt +∑︁ 4 
+
+> 𝑒 =1
+
+0.6 L𝑒 + 0.01 Lbal +
+
+0.02 Lgt-reg ;(3) Shared base Θbase (cross-attention and FFN) and (4) shared output head Θreg (timestep AdaLN and regression head): two shared parameter groups receiving 6 regression objectives: primary fused L0 = Lopt +0.2 Lsh (gradient 𝑔 0), four expert objectives L1:4 = 0.6 L𝑒 , and human GT regression L5 = 0.5 Lgt-reg , coordinated independently on each group by AnchorGrad. 
+
+3.3.3 Asymmetric Primary-Centered Coordination (AnchorGrad). For each shared group Θ𝑠 ∈{Θbase , Θreg }, AnchorGrad resolves norm imbalance and directional conflict in two steps: 
+
+Step 1 (Relative Norm Budget Cap). Using the primary gradient norm ∥𝑔 0 ∥2 as reference, auxiliary gradients are rescaled to satisfy relative norm bounds ( 𝜌 1:4 =0.65 , 𝜌 5=0.30): ˜𝑔 0 = 𝑔 0, ˜𝑔 𝑚 = 𝑔 𝑚 · min (︃ 1, 𝜌 𝑚 ∥𝑔 0 ∥2
+
+∥𝑔 𝑚 ∥2 + 𝜀 )︃ , 𝑚 ∈ { 1, . . . , 5}, (10) where 𝜀 > 0 is a small constant for numerical stability. 
+
+Step 2 (Primary-Centered Trust-Region Coordination). Whereas CAGrad [17] centers its trust region on the mean gradient across all tasks, we center a trust ball of radius 𝑐 ∥𝑔 0 ∥2 (default 𝑐 =0.5) directly on the primary gradient 𝑔 0 and maximize worst-case inner-product alignment over all 6 capped task gradients: 
+
+𝑔 ∗ = arg max     
+
+> ∥𝑔 −𝑔 0∥2≤𝑐 ∥𝑔 0∥2
+
+min  
+
+> 𝑚 ∈ { 0,..., 5}
+
+⟨𝑔, ˜𝑔 𝑚 ⟩. (11) With the 6 × 6 Gram matrix 𝐺 𝑖 𝑗 = ⟨ ˜𝑔 𝑖 , ˜𝑔 𝑗 ⟩, minimax duality reduces Eq. (11) to a convex optimization problem on the 6-D simplex Δ6, solved in 30 projected-gradient steps: 
+
+𝜆 ∗ = arg min 
+
+> 𝜆 ∈Δ6
+
+(︂ 𝜆 ⊤𝐺 :,0 + 𝑐 ∥𝑔 0 ∥2
+
+√𝜆 ⊤𝐺𝜆 + 𝜀 2)︂ ,𝑔 ∗ = 𝑔 0 + 𝑐 ∥𝑔 0 ∥2
+
+max (∥ 𝑔 𝜆 ∗ ∥2, 𝜀 ) 𝑔 𝜆 ∗ , 𝑔 𝜆 ∗ =
+
+> 5
+
+∑︁ 
+
+> 𝑚 =0
+
+𝜆 ∗ 
+
+> 𝑚
+
+˜𝑔 𝑚 . (12) Proposition 3.1 (Primary Gradient Fidelity Guarantee). For any non-zero primary gradient 
+
+𝑔 0 ≠ 0 and trust-region radius 𝑐 ∈ ( 0, 1), the coordinated gradient 𝑔 ∗ in Eqs. (11) –(12) satisfies 
+
+cos (𝑔 ∗, 𝑔 0) ≥ √1 − 𝑐 2. (13) Proof. Let 𝑑 = 𝑔 ∗ − 𝑔 0; from Eq. (12), ∥𝑑 ∥2 = 𝑟 ∥𝑔 0 ∥2 with 𝑟 ∈ [ 0, 𝑐 ] ⊂ [ 0, 1). Orthogonal decomposition 𝑑 = 𝛼𝑔 0 + 𝑑 ⊥ with ⟨𝑑 ⊥, 𝑔 0⟩=0 and 𝛼 2 + ∥ 𝑑 ⊥ ∥22/∥ 𝑔 0 ∥22 = 𝑟 2 gives 1 + 𝛼 ≥ 1 − 𝑟 > 0and cos (𝑔 ∗, 𝑔 0) = (1 + 𝛼 )/ √1 + 2𝛼 + 𝑟 2. Differentiating with respect to 𝛼 ∈ [− 𝑟, 𝑟 ] shows that the unique minimum occurs at 𝛼 = −𝑟 2, giving cos (𝑔 ∗, 𝑔 0) ≥ √1 − 𝑟 2 ≥ √1 − 𝑐 2. □
+
+At 𝑐 =0.5, Proposition 3.1 guarantees cos (𝑔 ∗, 𝑔 0) ≥ √3/2 ≈ 0.866 at every update step (empirically 0.90–0.92). While the trust-region minimax program guarantees primary-gradient alignment rather MoEAD: Efficient Heterogeneous MoE for Real-Time Driving 9
+
+Algorithm 1: Single-Step MoEAD Training with AnchorGrad 
+
+Input: Multi-modal sensor observations, offline multi-behavior targets {( 𝜏 ★,𝑏 , 𝑠 ★,𝑏 )} , human GT trajectory 𝜏 gt  
+
+> 1
+
+Extract scene features {𝐹 bev , 𝑄 ag , 𝑄 ego , 𝑒 st } from the frozen TransFuser backbone.  
+
+> 2
+
+Sample diffusion step 𝑡 ∼ U{ 0, . . . , 49 }, corrupt anchors A via Eq. (1), and decode 6 branches plus detached logits 𝑐 . 
+
+> 3
+
+Compute classification loss Lcls-tot , expert loss Lexp-tot , and 6 regression losses {L 0, . . . , L5 };backpropagate on Θcls and Θexp . 
+
+> 4
+
+for each shared parameter group Θ𝑠 ∈ { Θbase , Θreg } do  
+
+> 5
+
+Compute and aggregate per-task gradients {𝑔 0, . . . , 𝑔 5 } on Θ𝑠 across workers; apply norm capping via Eq. (10).  
+
+> 6
+
+Solve the 6 × 6 dual simplex program in Eq. (12) for primary-aligned gradient 𝑔 ∗. 
+
+> 7
+
+Assign coordinated gradients to Θbase and Θreg , clip global gradient norm to 1 .0, and step AdamW. 
+
+than universal non-negativity against arbitrarily opposed auxiliary gradients, it maximizes worst-case task alignment within the trust ball and empirically keeps shared-head negative-cosine conflict at 0.00% at Epochs 0 and 20 (below 0.02% averaged over training). Algorithm 1 summarizes the single-step training loop. 
+
+3.4 Inference, Frozen Ranker, and Semantic Footprint Safety Check 
+
+At inference, AnchorGrad and router noise are disabled. Alongside Native mode—which follows DiffusionDrive by selecting the top-confidence trajectory among the 20 Fused plans—full MoEAD uses a lightweight Selector combining a frozen Trajectory Ranker with a 0 .25 m Safety Check .The Trajectory Ranker is a 1-layer, 4-head cross-attention critic ( 𝑑 =128, 435K parameters) that scores 40-D trajectory encodings against 64 coarse BEV tokens, 30 dynamic agent tokens, and ego status via 𝑆 Ranker (𝜏 ) = ˆ𝑝 NC ˆ𝑝 DAC (5 ˆ 𝑝 TTC + 2 ˆ 𝑝 Comf + 5 ˆ 𝑝 EP )/ 12; pretrained once on navtrain , it is kept frozen across all baselines and ablations. Because the standalone Progress branch omits dynamic agent inputs, the coarse-BEV Ranker can occasionally favor overly aggressive progression plans in dense traffic. Guided by held-out validation results, we exclude the 20 standalone Progress plans from the candidate pool—while keeping the Progress expert active inside the Fused branch via Top-2 routing—forming the 100-candidate SafeBank-100 pool (validation details in Appendix B). In addition, because coarse Ranker BEV tokens ( ∼4 m/token) lack sub-meter boundary resolution, we reuse the frozen backbone’s 0 .25 m/px BEV semantic probabilities 𝑃 sem = Softmax (𝑀 sem )
+
+without extra parameters. Projecting the ego vehicle’s four bounding-box corners {( 3.90 , ±1.15 ),
+
+(− 1.10 , ±1.15 )} m and center (1.40 , 0) m across all 𝐻 =8 predicted waypoints gives worst-case drivable compliance 𝑝 driv (𝜏 ) = 1 − max ℎ,𝑗 (𝑃 sem ,0 + 𝑃 sem ,2), static obstacle clearance 𝑝 obs (𝜏 ) = 1 −
+
+max ℎ,𝑗 𝑃 sem ,4, and lane-centerline alignment 𝑝 cent (𝜏 ) = 1
+
+> 𝐻
+
+∑︁ ℎ 𝑃 sem ,3:
+
+𝑆 final (𝜏 ) = 𝑆 Ranker (𝜏 ) 𝑝 driv (𝜏 )𝛼 dac 𝑝 obs (𝜏 )𝛼 obs (︁ 1 + 𝛽 𝑐 𝑝 cent (𝜏 ))︁ , (14) where (𝛼 dac , 𝛼 obs , 𝛽 𝑐 ) = (0.02 , 0.04 , 0.02 ) are tuned once on 2,000 held-out validation scenes, and inference outputs arg max 𝜏 𝑆 final (𝜏 ).
+
+4 Experiments 4.1 Experimental Setup 
+
+Dataset and Evaluation Metrics. We evaluate closed-loop planning on the real-world benchmark 
+
+NAVSIM v1.1 [4], comprising 85,109 navtrain training scenes, 18,179 held-out validation scenes, 10 Zhang et al. 
+
+and 12,146 navtest test scenes. NAVSIM focuses on interactive driving scenarios with dynamic intent changes and runs non-reactive closed-loop simulation over a 4 .0 s horizon with a 10 Hz LQR controller. The primary metric is the Predictive Driver Model Score (PDMS) [4], computed as the product of two safety multipliers—No at-fault Collisions (NC) and Drivable Area Compliance (DAC)—and a weighted average of Time-to-Collision (TTC), Comfort (Comf.), and Ego Progress (EP). 
+
+Implementation Details and Baselines. For fair comparison, all local baselines and MoEAD variants share the same frozen ResNet-34 TransFuser perception backbone (56.49M parameters) and frozen Trajectory Ranker (435K parameters). We train the 2-layer heterogeneous MoE decoder (12.56M parameters) for 20 epochs on 4 GPUs with AdamW (total batch size 128; learning rates 2 ×10 −4 for MoE experts/router and 4 ×10 −5 for warm-started shared layers, weight decay 10 −4, gradient norm clip 1 .0; full hyperparameters in Appendix A). Alongside 1-draw (20 candidates) and 6-draw (120 candidates) DiffusionDrive + Ranker baselines, we evaluate a parameter-matched Homogeneous MoE, multi-task gradient optimization baselines (trained on the same offline target bank), and an External Multi-Expert ensemble combining official DiffusionDrive with 5 separate single-metric residual decoders (6 decoders totaling 25.4M decoder parameters, producing 120 candidates scored by the same frozen Ranker). Checkpoint selection (Epoch 19 by validation 𝐿 1 error) and selector calibration are conducted on the held-out validation split. Single-frame latency and peak memory are benchmarked at batch size 1 on a single NVIDIA RTX PRO 6000 GPU. 
+
+4.2 Main Results on NAVSIM navtest 
+
+Table 1 compares MoEAD against representative planners across all 12,146 navtest scenes, high-lighting three main observations: 
+
+State-of-the-Art Performance on an Aligned ResNet-34 Backbone. Using a frozen single-frame ResNet-34 backbone without online RL, world models, or synthetic data, MoEAD reaches 90.04 PDMS , setting a new state of the art among RL-free DiffusionDrive-based planners and outperforming end-to-end trained DiffusionDrive ( +1.95 PDMS ), WoTE (+1.74 PDMS), and ResAD (+1.24 PDMS ). Within the same ResNet-34 DiffusionDrive lineage, MoEAD also surpasses recent methods based on hard-negative imitation (BeyondDrive [22], 89.2), versatile-sample external Transformer re-scoring [14] (89.5), and counterfactual world-model RL post-training (AD-R1 [27], 89.8). These gains come from concurrent improvements in road-boundary compliance and driving progress: relative to our local DiffusionDrive reproduction, MoEAD improves DAC by 1.47 points to 97.72 and EP by 3.45 points to 85.68. 
+
+Heterogeneous Expert Decoding vs. Multi-Draw Resampling and Multi-Decoder Ensembling. Even in Native mode without the Ranker or Safety Check, MoEAD improves base DiffusionDrive from 88.09 to 88.55 PDMS (+0.46) with 100.00 comfort. When paired with the frozen Selector and using only 20 primary fused candidates, MoEAD-20 reaches 89.69 PDMS (89.60 without Safety Check; Table 2), outperforming the 6-decoder, 120-candidate External Multi-Expert ensemble (89.39 PDMS) with one-sixth the candidates and less than half the decoder parameters. By contrast, expanding monolithic DiffusionDrive to 120 candidates via 6-draw resampling lowers PDMS from 88.88 to 88.80. 
+
+Beyond-Scaling Accuracy–Efficiency Trade-Off Compared with Heavier Backbones and VLA MoEs. 
+
+With supervised training of only a 12.56M decoder atop a frozen ResNet-34 backbone, MoEAD (90.04 PDMS) approaches heavier VoVNet-99 end-to-end planners (90.3–90.6 PDMS). Compared with the 8.4B VLA MoE planner WAM-Diff without online RL (86.6 PDMS), MoEAD gains 3.44 PDMS while running two orders of magnitude (167 ×) faster in Table 6. This ratio compares only MoEAD: Efficient Heterogeneous MoE for Real-Time Driving 11 
+
+Table 1. Closed-loop planning comparison on all 12,146 NAVSIM v1.1 navtest scenes. Methods are grouped into published ResNet-34 planners, aligned local baselines (sharing the same frozen ResNet-34 backbone and frozen 435K Ranker), MoEAD variants, and cross-paradigm references (heavier vision backbones, online RL, or billion-parameter VLA models). Bold and underline denote the best and second-best results among aligned ResNet-34 methods.      
+
+> Method Venue Backbone #Cand. NC
+
+↑ DAC ↑ TTC ↑ Comf. ↑ EP ↑ PDMS ↑                                                                                                                                        
+
+> Published ResNet-34 methods (end-to-end trained)
+> UniAD [9] CVPR’23 R34 197.8 91.9 92.9 100.0 78.8 83.4 TransFuser [2] TPAMI’23 R34 197.7 92.8 92.8 100.0 79.2 84.0 PARA-Drive [23] CVPR’24 R34 197.9 92.4 93.0 99.8 79.3 84.0 Hydra-MDP [15] arXiv’24 R34 8192 98.3 96.0 94.6 100.0 78.7 86.5 GoalFlow [25] CVPR’25 R34 256 98.3 93.8 94.3 100.0 79.8 85.7 DistillDrive [29] ICCV’25 R34 20 98.1 94.6 93.6 100.0 81.0 86.2 ARTEMIS (MoE) [7] RA-L’26 R34 198.3 95.1 94.3 100.0 81.4 87.0 WoTE [13] ICCV’25 R34 256 98.5 96.8 94.9 99.9 81.9 88.3 DiffusionDrive [16] CVPR’25 R34 20 98.2 96.2 94.7 100.0 82.2 88.1 ResAD [32] CVPR’26 R34 200 98.0 97.5 94.1 100.0 83.3 88.8 BeyondDrive [22] ECCV’26 R34 20 98.2 97.4 94.8 100.0 83.4 89.2
+> Aligned local baselines (shared frozen R34 backbone & frozen 435K Ranker)
+> DiffusionDrive (local native repro.) CVPR’25 Frozen R34 20 98.23 96.25 94.75 99.98 82.23 88.09 DiffusionDrive + Ranker (1-draw) Baseline Frozen R34 20 98.12 97.01 93.72 99.98 84.29 88.88 DiffusionDrive + Ranker (6-draw) Baseline Frozen R34 120 98.09 96.92 93.63 99.97 84.34 88.80 External Multi-Expert (6 decoders) + Ranker Baseline Frozen R34 120 97.94 97.45 93.60 99.79 85.29 89.39
+> Ours (shared frozen R34 backbone, supervised training without RL)
+> MoEAD (Native, w/o Ranker/Safety,
+
+𝑧 =0) Ours Frozen R34 20 98.15 96.19 94.65 100.00 83.57 88.55 MoEAD-20 ( Fused only + Selector) Ours Frozen R34 20 98.06 97.46 93.90 99.98 85.52 89.69 MoEAD-120 (All 6 branches + Selector) Ours Frozen R34 120 98.06 97.70 93.97 99.98 85.77 89.96                               
+
+> MoEAD (Full, SafeBank-100 + Selector) Ours Frozen R34 100 98.11 97.72 94.20 99.98 85.68 90.04
+> Cross-paradigm references (heavier vision backbones, online RL, or billion-scale VLAs)
+> GoalFlow [25] / ResAD [32] CVPR’25/’26 V2-99 256 / 200 98.4 / 98.9 98.3 / 97.8 94.6 / 94.9 100.0 / 100.0 85.0 / 87.0 90.3 / 90.6
+> DiffusionDriveV2 (+ online GRPO) [33] arXiv’25 R34 20 98.3 97.9 94.8 99.9 87.5 91.2
+> WAM-Diff (w/o RL
+
+→ + online GSPO) [26] arXiv’25 LLaDA-8.4B 1 98.0 / 99.1 95.5 / 98.3 94.2 / 96.5 99.4 / 99.9 80.7 / 84.4 86.6 / 91.0 Note: Selector denotes the frozen 435K Trajectory Ranker combined with the 0.25 m Safety Check (bare-Ranker ablations are reported in Table 2). 
+
+the timings across two configurations, WAM-Diff at its default reduced precision (4,256.6 ms) and MoEAD in eager FP32 (25.5 ms). WAM-Diff reports 86.6 PDMS without online GSPO and 91.0 with it [26]. The WAM-Diff checkpoint used for timing is unconfirmed, so we cannot attribute that latency to the RL-free model. 
+
+4.3 Ablation Studies and Analysis 
+
+4.3.1 Incremental Component Ablation and Expert Heterogeneity. Table 2 shows the incremen-tal gains from each component under the shared frozen backbone and Ranker. Before applying 
+
+SafeBank-100 or the 0 .25 m Safety Check, the Hetero-MoE Decoder trained with AnchorGrad already reaches 89.60 and 89.78 PDMS on the 20- and 120-candidate pools under the bare Ranker, outperforming 120-candidate DiffusionDrive + Ranker (88.80) by 0.98 PDMS. Applying can-didate filtering via SafeBank-100 (+0.09 PDMS, +0.33 TTC) and the 0 .25 m Safety Check (+0.17 PDMS, +0.17 DAC) further raises performance to 90.04 PDMS .To separate expert architecture from parameter count and supervision targets, Table 3 compares a parameter-matched Homogeneous 4 ×FFN MoE against Heterogeneous MoEAD. Even with 4.3% more trainable parameters (13.10M vs. 12.56M, FFN width 998 vs. 512) and identical multi-behavior targets and AnchorGrad optimization, Homogeneous MoE trails MoEAD across all candidate pool sizes (20/80/120) and every sub-metric, yielding a +0.34 PDMS heterogeneous architecture gain on the matched 120-candidate pool (89.41 vs. 89.75; +0.27 to +0.38 across pools). This indicates that dedicated scene-feature inputs and behavior-specific spatial sampling or agent attention—rather than extra FFN capacity alone—drive effective expert specialization. 12 Zhang et al. 
+
+Table 2. Incremental component ablation on navtest under the shared frozen ResNet-34 backbone and frozen 435K Ranker (rows 4–5 sub-metrics correspond to the 120-candidate pool).                                                           
+
+> Configuration Pool Size NC ↑DAC ↑TTC ↑EP ↑PDMS ↑
+> DiffusionDrive (local native reproduction) 20 98.23 96.25 94.75 82.23 88.09 + Frozen Trajectory Ranker (1-draw) 20 98.12 97.01 93.72 84.29 88.88 + Frozen Trajectory Ranker (6-draw) 120 98.09 96.92 93.63 84.34 88.80 + Hetero-MoE Decoder (w/o AnchorGrad) 20 / 120 98.02 97.47 93.62 85.55 89.24 / 89.59 + AnchorGrad (bare Ranker, w/o Safety) 20 / 120 98.03 97.57 93.85 85.68 89.60 / 89.78 +SafeBank-100 (validation-selected) 100 98.08 97.55 94.18 85.56 89.87
+> +0.25 m Safety Check (Full MoEAD) 100 98.11 97.72 94.20 85.68 90.04
+> Note: Comfort (Comf.) remains between 99.97 and 99.99 across all rows.
+
+Table 3. Comparison between homogeneous and heterogeneous MoE decoders: parameter-matched Homogeneous 4 ×FFN MoE vs. Heterogeneous MoEAD trained for 20 epochs with identical multi-behavior targets and AnchorGrad (paired bare-Ranker evaluation, without Safety Check).                                
+
+> Decoder Architecture Params Val L1 ↓20c 80c 120c NC DAC TTC EP Homogeneous MoE (4 ×FFN) 13.10M 0.1819 89.23 89.39 89.41 97.90 97.09 93.82 85.48
+> Heterogeneous MoEAD (Ours) 12.56M 0.1728 89.61 89.66 89.75 98.05 97.44 94.04 85.56
+> Note: Sub-metrics (NC, DAC, TTC, EP) are reported on the 120-candidate pool; Comfort is 99.95 for Homogeneous MoE vs. 99.99 for MoEAD. Tables 3 and 4 use the same fixed-noise paired evaluation protocol.
+
+4.3.2 Multi-Task Gradient Coordination. Table 4 and Fig. 3 evaluate multi-task optimization on shared decoder parameters. At the shared Epoch-0 initialization, an uncoordinated weighted sum is dominated by high-norm human GT imitation gradients on the shared output head (cosine similarity 0.99), leaving weak alignment with both the primary Fused branch (0.20) and the four behavior branches (0.06–0.09) alongside 21.9% primary negative-cosine updates (and 12.5%–25.0% across branches when evaluating an uncoordinated sum on converged Epoch-20 weights). Even when Nash-MTL [18] and Aligned-MTL [19] share our stop-gradient classification de-coupling, relative norm capping, and PDMS preference weights, their symmetric bargaining and Gramian whitening objectives reduce primary cosine alignment to 0.57–0.64; despite lower open-loop validation 𝐿 1 error, their 120-candidate closed-loop scores reach only 89.58–89.73 PDMS. In contrast, AnchorGrad maintains 0.90 primary alignment throughout training (exceeding the √1 − 𝑐 2 = 0.866 bound in Proposition 3.1), reduces opposing Progress vs. Yield conflict on the shared base from 21.9% to 0.0%, keeps effective shared-head negative conflict below 0 .02% across all epochs (0.00% at Epochs 0 and 20), and yields the best closed-loop performance (89.75 PDMS under the bare Ranker; 90.04 PDMS for the full model). 
+
+4.3.3 Expert Specialization and Leave-One-Out Analysis. Across all 12,146 navtest scenes, Top-2 routing maintains balanced expert usage without collapse ( Progress 31.6%, Turn 14.3%, Yield 
+
+22.1%, and Lane Ch. 31.9%, vs. the skewed 47.6% / 15.8% / 21.7% / 14.9% distribution in Aligned-MTL †). Table 5A (and Fig. 5a) evaluates each branch individually—scoring only the 20 candidates from one branch at a time—and shows clear diagonal specialization aligned with each expert’s inputs and attention design: Shared leads TTC and Driving Direction Compliance (DDC, 94.48 / 97.48) as a conservative safety base; Progress leads Ego Progress (85.71, +1.22 over Shared ); Turn reaches 89.70 PDMS from a single 20-candidate branch, surpassing the 120-candidate External Multi-Expert MoEAD: Efficient Heterogeneous MoE for Real-Time Driving 13 0 5 10 15 20            
+
+> Training Epoch
+> 0510 15 20 25 30
+> Negative-Cosine Con fl ict Rate (%)
+> 15.6% →8.1% 21.9% →0.0%
+> (a) Shared-Base Raw Con fl ict Evolution (Epochs 0–20)
+> Nash-MTL (Base Mean) Aligned-MTL †(Base Mean) AnchorGrad (Base Mean) AnchorGrad (Prog. vs. Yield)
+> Primary (g0)Progress (g1)Turn (g2)Yield (g3)Lane Ch. (g4)Human GT (g5)0.0 0.2 0.4 0.6 0.8 1.0
+> Cosine Similarity cos( g * ,̃  gm)
+> Bound √ 1 − c2= 0.866
+> 0.90
+> 0.99
+> (b) Shared-Head Cosine Alignment (E20 vs. E0 Naive Ref.)
+> Naive Sum (E0 Init. Ref.) Nash-MTL (Symmetric) Aligned-MTL †(Preference) AnchorGrad (Ours, Asymmetric)
+
+Fig. 3. Gradient conflict evolution and multi-task optimizer alignment. (a) Shared-base raw gradient conflict rate over Epochs 0–20 (faint curves: per-epoch trajectory; bold markers: milestone audits): Anchor-Grad reduces mean conflict from 15.6% to 8.1% and lowers opposing Progress vs. Yield conflict from 21.9% to 0.0%. (b) Shared output-head cosine similarity across all 6 tasks, comparing Epoch-20 coordinated optimizers against the shared Epoch-0 uncoordinated Naive Sum reference (dominated by GT imitation at 0.99; counter-factual uncoordinated summation at Epoch 20 similarly yields 1.00 GT vs. 0.27 primary alignment): symmetric Nash-MTL and preference-weighted Aligned-MTL † reduce primary alignment to 0.57–0.64, whereas An-chorGrad preserves 0.90 primary alignment (above the theoretical bound √1 − 𝑐 2 = 0.866 , Prop. 3.1) while maintaining positive empirical alignment with all auxiliary branches. Table 4. Multi-task gradient coordination comparison on shared-layer conflict rates, shared-head cosine alignment, and closed-loop navtest PDMS (paired bare-Ranker evaluation, without Safety Check).   
+
+> Gradient Optimizer Base Raw Conflict (E0
+
+→ E20) ↓ 
+
+> Prog. vs. Yield (E0
+
+→ E20) ↓ 
+
+> Head Eff. Neg. Rate
+
+↓  
+
+> Shared-Head Update Cosine [Prim., Prog., Turn, Yield, LC, GT] Val L1
+
+↓ Native 20c ↑ 
+
+> Ranker 20c / 120c
+
+↑  
+
+> Naive Weighted Sum ∗15.6%
+
+→ — 21.9% → — 21.9% (E0) ∗ [0.20, 0.06, 0.09, 0.09, 0.09, 0.99] ∗ 0.1774 88.11 89.24 / 89.59 Nash-MTL [18] 15.6% → 16.3% 21.9% → 6.3% 0.00% [0.57, 0.55, 0.57, 0.58, 0.47, 0.30] 0.1642 88.52 89.32 / 89.58 Aligned-MTL † [19] 15.6% → 14.2% 21.9% → 9.4% 0.00% (GT 3.1%) [0.64, 0.52, 0.59, 0.49, 0.38, 0.30] 0.1692 88.42 89.64 / 89.73   
+
+> AnchorGrad (Ours) 15.6%
+
+→ 8.1% 21.9% → 0.0% 0.00% [0.90, 0.35, 0.32, 0.26, 0.24, 0.30] 0.1728 88.41 § 89.61 / 89.75 
+
+Note: Nash-MTL and Aligned-MTL † also use stop-gradient classification decoupling, relative norm capping ( 𝜌 1:4 =0.65 , 𝜌 5=0.30 ), and PDMS preference weights [1.0, 0.60, 0.70, 0.60, 0.50, 0.25] ; †denotes evaluation under the extended adapter setting; ∗the Naive Weighted Sum baseline was trained without per-epoch gradient probing, so its gradient columns report the shared Epoch-0 initialization diagnostic (counterfactual uncoordinated summation on Epoch-20 weights similarly yields 12.5%–25.0% negative-cosine conflict and [0.27, 0.04, 0.03, 0.03, 0.03, 1.00] ), whereas Val L1 and PDMS are evaluated on the trained Epoch-20 Naive Weighted Sum checkpoint; §under deterministic zero-noise sampling, AnchorGrad Native reaches 88.55 PDMS. 
+
+ensemble; Yield achieves the highest comfort (99.99); and Lane Ch. leads collision avoidance (NC, 98.33) and drivable-area compliance (DAC, 97.54). In full 120-candidate selection, all 6 branches contribute winning Top-1 plans— Fused 7.1% (857 scenes), Progress 26.9% (3,268), Turn 18.4% (2,239), Yield 18.2% (2,207), Shared 22.1% (2,682), and Lane Ch. 7.4% (893)—yet the coarse-BEV Ranker tends to over-select aggressive standalone Progress plans (26.9%). The Leave-One-Out results in Table 5B confirm our validation-selected SafeBank-100 design: removing Turn , Yield , or 
+
+Lane Ch. consistently reduces PDMS (by −0.06, −0.02, and −0.02), whereas filtering out standalone 
+
+Progress candidates (while keeping Progress active inside Top-2 Fused ) improves TTC by +0.32 and raises bare-Ranker score by +0.11 to 89.94 PDMS. 
+
+4.4 Qualitative Results, Runtime Efficiency, and Error Analysis 
+
+4.4.1 Qualitative Closed-Loop Comparison. In Fig. 4, we compare MoEAD with monolithic Dif-fusionDrive across four urban scenarios: (i) unprotected left turn (top-left), where DiffusionDrive under-steers toward oncoming traffic, whereas MoEAD uses bilateral road-boundary sampling in 14 Zhang et al. 
+
+Table 5. Single-branch evaluation (A, selecting from 20 candidates of one branch only) and post-hoc Leave-One-Out analysis (B, removing one branch from the 120-candidate pool) within a single forward rollout across all 12,146 navtest scenes (bare Ranker, without Safety Check). 
+
+Branch Evaluation / LOO Analysis NC ↑ DAC ↑ TTC ↑ Comf. ↑ EP ↑ DDC ↑ PDMS ↑ Specialized Driving Role 
+
+A. Single-branch evaluation (only 20 candidates from the specified branch) 
+
+Shared Base ( Shared ) 98.25 97.14 94.48 99.98 84.49 97.48 89.35 Conservative safety base (#1 TTC & DDC) Progress Expert ( Progress ) 97.72 97.18 93.08 99.89 85.71 97.25 89.21 Longitudinal efficiency (#1 EP, +1.22 vs. Base) Turn Expert ( Turn ) 98.14 97.20 94.31 99.97 85.46 97.27 89.70 Best single branch (exceeds 120c Ext. Ensemble) Yield Expert ( Yield ) 98.16 97.27 93.91 99.99 85.47 97.38 89.60 Smooth interactive yielding (#1 Comfort) Lane-Change Expert ( Lane Ch. ) 98.33 97.54 93.94 99.91 77.86 97.30 86.56 High-clearance corridor fallback (#1 NC & DAC) 
+
+B. Post-hoc Leave-One-Out analysis (paired single-rollout baseline: full 120c = 89.83) 
+
+Remove Turn branch 98.04 97.50 93.95 99.98 85.60 97.20 89.77 ( −0.06) Loses boundary-aware turning candidates Remove Yield branch 98.03 97.51 94.03 99.98 85.59 97.19 89.81 ( −0.02) Loses reactive yielding backups Remove Lane Ch. branch 98.01 97.43 93.94 100.00 85.76 97.23 89.81 ( −0.02) Loses high-clearance corridor fallback 
+
+Remove standalone Progress 98.12 97.53 94.25 99.98 85.62 97.25 89.94 (+0.11) Validates SafeBank-100 filtering (TTC +0.32) Human GT DiffusionDrive Ours (MoEAD) Human GT DiffusionDrive Ours (MoEAD)    
+
+> Human Ground Truth (GT) Selected Closed-Loop Trajectory Multi-Behavior Candidate Pool Critical Interaction / Clearance Zone
+
+Fig. 4. Qualitative closed-loop comparison in urban navtest scenarios. Stitched front-view camera images (top) and bird’s-eye-view trajectories (bottom) for Human GT , DiffusionDrive , and Ours (MoEAD) across an unprotected left turn, dynamic cut-in yielding, a narrow parked-vehicle corridor, and a sharp right turn. 
+
+its Turn expert to follow the target-lane arc smoothly; (ii) dynamic vehicle cut-in (top-right), where the agent-focused Yield expert anticipates the neighboring vehicle’s merge early and maintains a safe longitudinal buffer; (iii) narrow street with parked vehicles (bottom-left), where high-clearance candidates from the Lane Change expert together with the 0 .25 m Safety Check avoid right-curb encroachment; and (iv) yield-controlled sharp right turn (bottom-right), where MoEAD avoids the inner-curb grazing seen in the monolithic baseline. MoEAD: Efficient Heterogeneous MoE for Real-Time Driving 15 
+
+Table 6. Single-frame ( batch_size=1 ) parameter count, peak VRAM, latency, and throughput on an NVIDIA RTX PRO 6000 GPU.                                                                       
+
+> Method Backbone Params (M) Total / Active Peak Mem (MB) ↓
+> Eager FP32 Lat. (ms) ↓
+> Eager FPS ↑
+> CUDA Graph FP32 (ms) ↓
+> CUDA Graph FPS ↑PDMS ↑
+> TransFuser [2] / GoalFlow [25] / WoTE [13] R34 56.0 / 68.8 / 63.9 271 / 373 / 406 7.3 / 24.5 / 14.2 136.3 / 40.9 / 70.6 4.1 / — / — 242.9 / — / — 84.0 / 85.7 / 88.3 DriveMoE ∗[28] / WAM-Diff ∗[26] 3B / 8.4B VLA 3921 / 9143 7,613 / 26,398 265.7 / 4,256.6 3.8 / 0.23 — / — — / — —‡/ 91.0 DiffusionDrive (Native 20c / +Ranker 20c) R34 60.7 / 61.2 289 / 290 13.1 / 13.7 76.2 / 73.0 5.5 / 5.6 182.3 / 177.5 88.09 / 88.88 DiffusionDrive (5-draw 100c + Ranker) R34 61.2 / 60.9 290 36.7 27.3 10.5 95.0 88.81 Homogeneous 4 ×FFN MoE (bare Ranker) §R34 70.0 / 65.4 324 19.3 51.8 7.2 139.3 89.41 MoEAD-20 (20c + Selector) R34 69.5 / 65.1 322 24.5 40.9 8.8 113.8 89.69
+> MoEAD (Full SafeBank-100 + Selector) R34 69.5 / 65.1 322 25.5 39.2 9.1 110.4 90.04
+
+Note: ∗DriveMoE ( ‡evaluated on Bench2Drive) and WAM-Diff are benchmarked under their default reduced-precision settings; §PDMS reports the matched 120-candidate bare-Ranker score from Table 3 (89.41 vs. 89.75 for MoEAD under the same setting); MoE parameter counts report Total / Single-query Top-2 active parameters. NC DAC TTC Comf. EP DDC PDMS                               
+
+> Closed-Loop Sub-Metrics & PDMS (Red Border = Branch #1)
+> Shared (Base) Progress (BEV+Stat) Turn (BEV) Yield (Agt+Stat) Lane Ch. (BEV→Agt)
+> 98.25 97.14 94.48 99.98 84.49 97.48 89.35 97.72 97.18 93.08 99.89 85.71 97.25 89.21 98.14 97.20 94.31 99.97 85.46 97.27 89.70
+> 98.16 97.27 93.91 99.99 85.47 97.38 89.60
+> 98.33 97.54 93.94 99.91 77.86 97.30 86.56
+
+(a) Single-Branch Specialization (20c)       
+
+> 10 110 210 3
+> Single-Frame Inference Latency (ms, log scale, RTX PRO 6000)
+> 84 85 86 87 88 89 90 91 92
+> NAVSIM navtest PDMS (↑)
+> Real-Time Zone (≤33 ms / ≥30 FPS)
+> TransFuser GoalFlow (R34) Di ff usionDrive (20c) WoTE DD 5-Draw (100c) Hom-MoE (4xFFN) WAM-Di ff
+> (8.4B+RL, 0.23 FPS)
+> MoEAD (Eager 39.2 FPS, 90.04)
+> MoEAD (CUDA Graph 110.4 FPS, 90.04)
+
+(b) Accuracy–Latency Pareto Frontier (batch_size=1) 
+
+Fig. 5. Single-branch specialization heatmap and accuracy–latency trade-off. (a) Column-normalized sub-metric heatmap from Table 5A (red borders mark the top branch per metric), showing diagonal special-ization across the five branches. (b) Single-frame latency (log scale) vs. navtest PDMS: MoEAD advances the Pareto frontier in the real-time regime ( ≤ 33 ms / ≥ 30 FPS). 
+
+4.4.2 GPU Inference Efficiency, Hardware-Aware Execution, and Error Analysis. As shown in Table 6 and Fig. 5b, reusing frozen perception features and sharing the first denoising step allow MoEAD to expand the candidate pool 5 × (from 20 to 100 trajectories) for only +1.0 ms, compared with +23.0 ms for 5-draw DiffusionDrive. On a single NVIDIA RTX PRO 6000 GPU, full MoEAD uses 322 MB of peak VRAM and runs in 25.5 ms per frame ( 39.2 FPS ) in standard PyTorch eager mode, and 9.1 ms (110.4 FPS ) under static FP32 CUDA Graph compilation (stage breakdown in Appendix D)—one to two orders of magnitude faster than billion-parameter VLA MoE planners. The VLA timings use different precision settings (Table 6). In FP32 CUDA Graph replay, the zero-parameter 0 .25 m Safety Check takes 0.066 ms ( <0.8% of total latency). Across 200 scenes, Top-1 selection agrees with eager FP32 in 100% of cases for FP32 CUDA Graph replay and 89% for FP16 replay. FP16 replay takes 7.19 ms (139.1 FPS) with an average displacement error of 0.074 m relative to eager FP32 (Appendix D). Error attribution across all 12,146 test scenes shows that comfort is nearly saturated (99.98, only 2 violations), while remaining PDMS loss comes mainly from three failure modes: off-road curb excursions (NC =1, DAC =0: 266 scenes, −2.19 points), collision-free close interactions with low TTC margins (461 scenes, −1.58 points), and at-fault collisions (DAC =1, NC <1: 224 scenes, 
+
+−1.83 points). Furthermore, on the 2,000 held-out validation scenes (Appendix B.1), the simulator oracle of our 100-candidate pool reaches 98.95 PDMS (99.01 for 120 candidates) versus 93.81 PDMS achieved by the frozen Selector—a 5.15-point selection gap indicating that remaining errors arise 16 Zhang et al. 
+
+primarily from coarse-BEV Ranker selection rather than candidate generation. Joint generator– scorer fine-tuning, differentiable boundary constraints, and reactive closed-loop evaluation are therefore natural directions for future work. 
+
+5 Conclusion 
+
+We presented MoEAD , a compact end-to-end diffusion planner that combines shared computation with behavior-specific specialization. With 12.56M trainable parameters atop a frozen perception backbone, MoEAD generates diverse trajectory candidates in a single two-step denoising pass. To coordinate multi-branch training, we introduced AnchorGrad , which provides a theoretical lower bound on primary-gradient alignment before optimizer preconditioning and incurs no additional inference cost. On NAVSIM navtest under non-reactive simulation, MoEAD achieves a mean PDMS of 89.98 
+
+across three inference-noise seeds, with a peak of 90.04 . On an NVIDIA RTX PRO 6000 at batch size one, expanding the candidate pool from 20 to 100 adds only 1.0 ms for MoEAD, compared with 23.0 ms for repeated DiffusionDrive sampling with the same ranker in eager FP32. MoEAD runs at 39.2 FPS with 322 MB of peak GPU memory and reaches 110.4 FPS with FP32 CUDA Graph replay. Compared with WAM-Diff at its default reduced precision on the same GPU, MoEAD in eager FP32 achieves a 167-fold inference speedup and uses approximately 1 /82 of the peak GPU memory. 
+
+These results suggest that sharing computation across specialized experts can expand the range of driving behaviors considered within a limited inference budget. The 5.15-point gap between the frozen Selector and the candidate-pool oracle on held-out validation highlights the potential for improving trajectory selection. Future work will investigate joint generator–scorer training, differentiable road-boundary supervision, reactive closed-loop evaluation, and deployment on resource-constrained automotive hardware. 
+
+Acknowledgments 
+
+This work was supported by the National Natural Science Foundation of China (Grant 62406270) and the Shanghai Rising-Star Program (Grant 24YF2748800). 
+
+References              
+
+> [1] Cheng Chi, Zhenjia Xu, Siyuan Feng, Eric Cousineau, Yilun Du, Benjamin Burchfiel, Russ Tedrake, and Shuran Song. 2025. Diffusion Policy: Visuomotor Policy Learning via Action Diffusion. The International Journal of Robotics Research
+> 44, 10–11 (2025), 1684–1704. [2] Kashyap Chitta, Aditya Prakash, Bernhard Jaeger, Zehao Yu, Katrin Renz, and Andreas Geiger. 2023. TransFuser: Imitation with Transformer-Based Sensor Fusion for Autonomous Driving. IEEE Transactions on Pattern Analysis and Machine Intelligence 45, 11 (2023), 12878–12895. [3] Damai Dai, Chengqi Deng, Chenggang Zhao, R. X. Xu, Huazuo Gao, Deli Chen, Jiashi Li, Wangding Zeng, Xingkai Yu, Y. Wu, Zhenda Xie, Y. K. Li, Panpan Huang, Fuli Luo, Chong Ruan, Zhifang Sui, and Wenfeng Liang. 2024. DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models. In Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) . Association for Computational Linguistics, Bangkok, Thailand, 1280–1297. [4] Daniel Dauner, Marcel Hallgarten, Tianyu Li, Xinshuo Weng, Zhiyu Huang, Zetong Yang, Hongyang Li, Igor Gilitschen-ski, Boris Ivanovic, Marco Pavone, Andreas Geiger, and Kashyap Chitta. 2024. NAVSIM: Data-Driven Non-Reactive Autonomous Vehicle Simulation and Benchmarking. In Advances in Neural Information Processing Systems (NeurIPS) ,Vol. 37. Curran Associates, Inc., Red Hook, NY, USA, 28706–28719. [5] William Fedus, Barret Zoph, and Noam Shazeer. 2022. Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity. Journal of Machine Learning Research 23, 120 (2022), 1–39. [6] Renju Feng, Rukang Wang, Ning Xi, Jianguo Yu, Liping Lu, Pan Zhou, and Duanfeng Chu. 2026. D 3-MoE: Dual Disentan-gled Diffusion Mixture-of-Experts for Style-Controllable End-to-End Autonomous Driving. arXiv:2606.04884 [cs.RO]
+
+MoEAD: Efficient Heterogeneous MoE for Real-Time Driving 17 
+
+[7] Renju Feng, Ning Xi, Duanfeng Chu, Rukang Wang, Zejian Deng, Anzheng Wang, Liping Lu, Jinxiang Wang, and Yanjun Huang. 2026. ARTEMIS: Autoregressive End-to-End Trajectory Planning with Mixture of Experts for Autonomous Driving. IEEE Robotics and Automation Letters 11, 1 (2026), 226–233. [8] Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and Weizhu Chen. 2022. LoRA: Low-Rank Adaptation of Large Language Models. In International Conference on Learning Representations (ICLR) . OpenReview.net, Virtual Event, 26 pages. [9] Yihan Hu, Jiazhi Yang, Li Chen, Keyu Li, Chonghao Sima, Xizhou Zhu, Siqi Chai, Senyao Du, Tianwei Lin, Wenhai Wang, Lewei Lu, Xiaosong Jia, Qiang Liu, Jifeng Dai, Yu Qiao, and Hongyang Li. 2023. Planning-Oriented Autonomous Driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) . IEEE, New York, NY, USA, 17853–17862. [10] Bo Jiang, Shaoyu Chen, Hao Gao, Bencheng Liao, Qian Zhang, Wenyu Liu, and Xinggang Wang. 2026. VADv2: End-to-End Vectorized Autonomous Driving via Probabilistic Planning. In International Conference on Learning Representations (ICLR) . OpenReview.net, Rio de Janeiro, Brazil, 68886–68900. [11] Bo Jiang, Shaoyu Chen, Qing Xu, Bencheng Liao, Jiajie Chen, Helong Zhou, Qian Zhang, Wenyu Liu, Chang Huang, and Xinggang Wang. 2023. VAD: Vectorized Scene Representation for Efficient Autonomous Driving. In Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV) . IEEE, New York, NY, USA, 8340–8350. [12] Haowen Jiang, Xinyu Huang, You Lu, Dingji Wang, Yuheng Cao, Chaofeng Sha, Bihuan Chen, Keyu Chen, and Xin Peng. 2026. ExpertAD: Enhancing Autonomous Driving Systems with Mixture of Experts. In Proceedings of the AAAI Conference on Artificial Intelligence (AAAI) , Vol. 40. AAAI Press, Washington, DC, USA, 5378–5387. [13] Yingyan Li, Yuqi Wang, Yang Liu, Jiawei He, Lue Fan, and Zhaoxiang Zhang. 2025. End-to-End Driving with Online Trajectory Evaluation via BEV World Model. In Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV) . IEEE, New York, NY, USA, 27137–27146. [14] Yaguang Li, Jiaru Zhang, Chuheng Wei, Can Cui, and Ziran Wang. 2026. Designing Versatile Samples for Learned Trajectory Scoring. arXiv:2609.01799 [cs.RO] [15] Zhenxin Li, Kailin Li, Shihao Wang, Shiyi Lan, Zhiding Yu, Yishen Ji, Zhiqi Li, Ziyue Zhu, Jan Kautz, Zuxuan Wu, Yu-Gang Jiang, and Jose M. Alvarez. 2024. Hydra-MDP: End-to-End Multimodal Planning with Multi-Target Hydra-Distillation. arXiv:2406.06978 [cs.CV] [16] Bencheng Liao, Shaoyu Chen, Haoran Yin, Bo Jiang, Cheng Wang, Sixu Yan, Xinbang Zhang, Xiangyu Li, Ying Zhang, Qian Zhang, and Xinggang Wang. 2025. DiffusionDrive: Truncated Diffusion Model for End-to-End Autonomous Driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) . IEEE, New York, NY, USA, 12037–12047. [17] Bo Liu, Xingchao Liu, Xiaojie Jin, Peter Stone, and Qiang Liu. 2021. Conflict-Averse Gradient Descent for Multi-Task Learning. In Advances in Neural Information Processing Systems (NeurIPS) , Vol. 34. Curran Associates, Inc., Red Hook, NY, USA, 18878–18890. [18] Aviv Navon, Aviv Shamsian, Idan Achituve, Haggai Maron, Kenji Kawaguchi, Gal Chechik, and Ethan Fetaya. 2022. Multi-Task Learning as a Bargaining Game. In Proceedings of the 39th International Conference on Machine Learning (ICML) . PMLR, Baltimore, MD, USA, 16428–16446. [19] Dmitry Senushkin, Nikolay Patakin, Arseny Kuznetsov, and Anton Konushin. 2023. Independent Component Alignment for Multi-Task Learning. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) .IEEE, New York, NY, USA, 20083–20093. [20] Haochen Tian, Tianyu Li, Haochen Liu, Jiazhi Yang, Yihang Qiu, Guang Li, Junli Wang, Yinfeng Gao, Zhang Zhang, Liang Wang, Hangjun Ye, Long Chen, and Hongyang Li. 2026. SimScale: Learning to Drive via Real-World Simulation at Scale. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) . IEEE, New York, NY, USA, 36365–36374. [21] Xiaoyu Tian, Junru Gu, Bailin Li, Yicheng Liu, Yang Wang, Zhiyong Zhao, Kun Zhan, Peng Jia, XianPeng Lang, and Hang Zhao. 2025. DriveVLM: The Convergence of Autonomous Driving and Large Vision-Language Models. In 
+
+Proceedings of The 8th Conference on Robot Learning (CoRL) (Proceedings of Machine Learning Research, Vol. 270) . PMLR, Munich, Germany, 4698–4726. [22] Junli Wang, Zhihua Hua, Xueyi Liu, Zebin Xing, Haochen Tian, Kun Ma, Hangjun Ye, Guang Chen, Long Chen, and Qichao Zhang. 2026. Beyond Imitation: Learning Safe End-to-End Autonomous Driving from Hard Negatives. arXiv:2605.19771 [cs.RO] Accepted to ECCV 2026. [23] Xinshuo Weng, Boris Ivanovic, Yan Wang, Yue Wang, and Marco Pavone. 2024. PARA-Drive: Parallelized Architecture for Real-Time Autonomous Driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) . IEEE, New York, NY, USA, 15449–15458. [24] Zebin Xing, Pengxuan Yang, Linbo Wang, Yichen Zhang, Yiming Hu, Yupeng Zheng, Junli Wang, Yinfeng Gao, Guang Li, Kun Ma, Long Chen, Zhongpu Xia, Qichao Zhang, Hangjun Ye, and Dongbin Zhao. 2025. TrajMoE: Scene-Adaptive Trajectory Planning with Mixture of Experts and Reinforcement Learning. arXiv:2512.07135 [cs.CV] 18 Zhang et al. 
+
+[25] Zebin Xing, Xingyu Zhang, Yang Hu, Bo Jiang, Tong He, Qian Zhang, Xiaoxiao Long, and Wei Yin. 2025. GoalFlow: Goal-Driven Flow Matching for Multimodal Trajectories Generation in End-to-End Autonomous Driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) . IEEE, New York, NY, USA, 1602–1611. [26] Mingwang Xu, Jiahao Cui, Feipeng Cai, Hanlin Shang, Zhihao Zhu, Shan Luan, Yifang Xu, Neng Zhang, Yaoyi Li, Jia Cai, and Siyu Zhu. 2025. WAM-Diff: A Masked Diffusion VLA Framework with MoE and Online Reinforcement Learning for Autonomous Driving. arXiv:2512.11872 [cs.RO] [27] Tianyi Yan, Tao Tang, Xingtai Gui, Yongkang Li, Jiasen Zheng, Weiyao Huang, Lingdong Kong, Wencheng Han, Xia Zhou, Xueyang Zhang, Yifei Zhan, Kun Zhan, Cheng-zhong Xu, and Jianbing Shen. 2026. AD-R1: Closed-Loop Reinforcement Learning for End-to-End Autonomous Driving with Impartial World Models. arXiv:2511.20325 [cs.CV] CVPR 2026 Findings. [28] Zhenjie Yang, Yilin Chai, Xiaosong Jia, Qifeng Li, Yuqian Shao, Xuekai Zhu, Haisheng Su, and Junchi Yan. 2026. DriveMoE: Mixture-of-Experts for Vision-Language-Action Model in End-to-End Autonomous Driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) . IEEE, New York, NY, USA, 10678–10688. [29] Rui Yu, Xianghang Zhang, Runkai Zhao, Huaicheng Yan, and Meng Wang. 2025. DistillDrive: End-to-End Multi-Mode Autonomous Driving Distillation by Isomorphic Hetero-Source Planning Model. In Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV) . IEEE, New York, NY, USA, 26188–26197. [30] Tianhe Yu, Saurabh Kumar, Abhishek Gupta, Sergey Levine, Karol Hausman, and Chelsea Finn. 2020. Gradient Surgery for Multi-Task Learning. In Advances in Neural Information Processing Systems (NeurIPS) , Vol. 33. Curran Associates, Inc., Red Hook, NY, USA, 5824–5836. [31] Lvmin Zhang, Anyi Rao, and Maneesh Agrawala. 2023. Adding Conditional Control to Text-to-Image Diffusion Models. In Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV) . IEEE, New York, NY, USA, 3813–3824. [32] Zhiyu Zheng, Shaoyu Chen, Haoran Yin, Xinbang Zhang, Jialv Zou, Xinggang Wang, Qian Zhang, and Lefei Zhang. 2026. ResAD: Normalized Residual Trajectory Modeling for End-to-End Autonomous Driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) . IEEE, New York, NY, USA, 3729–3739. [33] Jialv Zou, Shaoyu Chen, Bencheng Liao, Zhiyu Zheng, Yuehao Song, Lefei Zhang, Qian Zhang, Wenyu Liu, and Xinggang Wang. 2025. DiffusionDriveV2: Reinforcement Learning-Constrained Truncated Diffusion Modeling in End-to-End Autonomous Driving. arXiv:2512.07745 [cs.CV] 
+
+A Full Hyperparameter Specification 
+
+Table 7 summarizes all architectural, training, AnchorGrad, and selector hyperparameters used in MoEAD. All training runs employ 4-GPU DistributedDataParallel (DDP); per-task gradients on 
+
+Θbase and Θreg are aggregated across workers before solving Eqs. (10)–(12), ensuring consistent coordinated updates across processes. 
+
+Table 7. Complete hyperparameter specification for MoEAD.    
+
+> Category / Parameter Value Frozen Perception Backbone Pretrained ResNet-34 TransFuser (56.49M) Decoder Layers /
+
+𝑑 model / Heads 2 / 256 / 8  
+
+> Trainable Decoder Params (Hetero / Hom) 12,563,770 (12.56M) / 13,097,258 (13.10M) Expert FFN Hidden Width (Hetero / Hom)
+
+512 / 998  
+
+> Sparse Router Top-
+
+2 of 4, 9-D geometric summary + ego status, 𝜎 train = 0.1 
+
+> Diffusion Schedule (Train / Infer)
+
+𝑇 trunc = 50 / 2-step DDIM ( 𝑡 init =8, 𝑘 ∈ { 10 , 0})Training Epochs / GPUs / Total Batch 20 / 4 GPUs / 128 (32 per GPU; best ckpt at Epoch 19 by val composite 𝐿 1)Optimizer / Weight Decay / Grad Clip AdamW / 1 × 10 −4 / 1.0 
+
+> Learning Rates (MoE / Shared)
+
+2 × 10 −4 / 4 × 10 −5 (300-step linear warmup, cosine decay to 0.05 ×)Loss Weights ( 𝜆 opt , 𝜆 1:4 , 𝜆 sh ) 1.0, 0.6, 0.2
+
+> Loss Weights (
+
+𝜆 cls , 𝜆 gt , 𝜆 bal , 𝜆 gt-exp ) 0.5, 0.5, 0.01 , 0.02 
+
+> Temperatures (
+
+𝜏 reg , 𝜏 cls ) / GT Tie-Break 0.12 , 0.08 / −0.005  
+
+> AnchorGrad Radius
+
+𝑐 / Caps ( 𝜌 1:4 , 𝜌 5) 0.5 / ( 0.65 , 0.30 ), 30 simplex projected-gradient steps Frozen Trajectory Ranker 1-layer 4-head Cross-Attn, 𝑑 =128 , 435,334 trainable params (+2,304 buffers) Safety Check (𝛼 dac , 𝛼 obs , 𝛽 𝑐 ) (0.02 , 0.04 , 0.02 ) calibrated once on 2,000 held-out validation scenes MoEAD: Efficient Heterogeneous MoE for Real-Time Driving 19 
+
+B Offline Multi-Behavior Target Formulas and Validation Audit 
+
+On navtrain (85,109 training scenes), each of the 𝑁 =20 prior trajectory anchors stores 6 closed-loop simulator-scored variants 𝑗 ∈ { 0, . . . , 5} (𝑗 =0: base DiffusionDrive rollout; 𝑗 ∈ { 1, . . . , 5}:precomputed single-metric residual reference trajectories) annotated with closed-loop sub-metrics 
+
+(NC 𝑗 , DAC 𝑗 , TTC 𝑗 , Comf. 𝑗 , EP 𝑗 , PDMS 𝑗 ). Denoting the collision-free on-road feasible set by F =
+
+{ 𝑗 : NC 𝑗 ≥ 0.99 ∧ DAC 𝑗 ≥ 0.99 }, trajectory arc length by arc 𝑗 =∑︁ 𝐻 ℎ=1 ∥𝑝 𝑗,ℎ − 𝑝 𝑗,ℎ −1 ∥2, mean heading-change rate by curv 𝑗 = 1 
+
+> 𝐻 −1
+
+∑︁ 𝐻 ℎ=2 |𝜓 𝑗,ℎ − 𝜓 𝑗,ℎ −1 |, and mean lateral deviation from base variant 𝑗 =0 by 𝑑 lat ,𝑗 = 1
+
+> 𝐻
+
+∑︁ 𝐻 ℎ=1 ∥𝑝 𝑗,ℎ − 𝑝 0,ℎ ∥2, per-anchor supervision target indices 𝑗 ★ 
+
+> 𝑏
+
+are defined as: 
+
+• Fused (Optimal PDMS): 𝑗 ★ 
+
+> opt
+
+= arg max 𝑗 PDMS 𝑗 ;
+
+• Shared (Base Identity): 𝑗 ★ 
+
+> sh
+
+= 0; 
+
+• Progress : maximizes 0 .05 arc 𝑗 + EP 𝑗 + 0.1 PDMS 𝑗 for 𝑗 ∈ F (fallback PDMS 𝑗 − 10 if 𝑗 ∉ F ); 
+
+• Turn : 𝑗 ★ 
+
+> turn
+
+= arg max 𝑗 (︁ 2.0 DAC 𝑗 + 1.0 NC 𝑗 + 0.3 Comf. 𝑗 + 0.1 PDMS 𝑗 − 0.05 curv 𝑗 )︁ ;
+
+• Yield : maximizes 2 .0 TTC 𝑗 + 1.2 PDMS 𝑗 + 0.3 Comf. 𝑗 − 0.002 arc 𝑗 over feasible 𝑗 ∈ F , with fallback 2 .0 NC 𝑗 DAC 𝑗 TTC 𝑗 + 0.6 PDMS 𝑗 when 𝑗 ∉ F ;
+
+• Lane Change : maximizes 1 .2 PDMS 𝑗 + 0.15 min (𝑑 lat ,𝑗 , 2.5) + 0.3 TTC 𝑗 over feasible 𝑗 ∈ F , with fallback PDMS 𝑗 − 10 when 𝑗 ∉ F .
+
+B.1 Held-Out Validation Audit of SafeBank-100 and Safety Coefficients 
+
+Candidate pool filtering and the exponents in Eq. (14) were calibrated on 2,000 held-out validation scenes prior to test evaluation: the full 120-candidate pool achieved 93 .6532 validation PDMS (93 .7737 with Safety Check; 120-candidate oracle 99 .0124), whereas excluding the 20 standalone 
+
+Progress candidates ( SafeBank-100 ) achieved higher validation PDMS both before (93 .6810) and after (93 .8063, leaving a 5 .15-point selection gap relative to the 98 .9530 validation oracle) calibrating (𝛼 dac , 𝛼 obs , 𝛽 𝑐 ) = (0.02 , 0.04 , 0.02 ) (a soft-gated 120-candidate variant Guarded-120 with progression discount 𝛾 prog =0.985 reached 93 .8105 on validation). 
+
+C Sampling Variance, Deterministic ( 𝑧 =0), and Antithetic Verification 
+
+To assess robustness to initial DDIM Gaussian sampling noise at 𝑡 init =8, Table 8 reports results across three independent noise seeds (42, 43, 44), deterministic zero-noise inference ( 𝑧 = 0), and antithetic 2-draw sampling ( {+ 𝑧, −𝑧 }, 200 candidates) across all 12,146 navtest scenes. MoEAD exhibits low sampling variance (89 .9846 ± 0.0624 PDMS across seeds, with two seeds above 90 .0), and soft-gated Guarded-120 yields virtually identical performance (89 .9838 ± 0.0667, peak 90 .0410). 
+
+D Four-Stage Latency Breakdown and Parameter Accounting 
+
+Table 9 decomposes single-frame ( batch_size=1 ) latency across all four pipeline stages on an NVIDIA RTX PRO 6000 GPU (50 warmup iterations followed by 200 timed iterations; measured in a separate per-stage profiling run, accounting for the minor 0.2 ms eager-mode difference from Table 6). Under static FP32 CUDA Graph compilation, the 0 .25 m Safety Check takes 0.066 ms (<0.8% of total runtime), and outputs match eager FP32 execution across a 200-scene verification subset (100.0% Top-1 selection agreement; FP16 CUDA Graph runs in 7.19 ms / 139.1 FPS with 89.0% Top-1 agreement and 0.074 m ADE). Within the 12.56M trainable Hetero-MoE decoder (12,563,770 parameters), the warm-started shared base and heads account for 4.23M, the four behavior experts for 8.20M (4.10M active per trajectory query under Top-2 routing), and the router for 0.136M; combined with the frozen TransFuser backbone (56.49M, including an unused 0.269M auxiliary 2D 20 Zhang et al. 
+
+Table 8. Multi-seed evaluation, deterministic ( 𝑧 =0) inference, and antithetic 2-draw verification across all 12,146 NAVSIM navtest scenes. 
+
+Evaluation Mode / Seed NC ↑ DAC ↑ TTC ↑ Comf. ↑ EP ↑ PDMS ↑
+
+MoEAD-20 (+ Safety Check) — Seed 42 / 43 / 44 98.06 97.42 93.91 99.99 85.51 89.63 / 89.69 / 89.69 ( 89.67 ± 0.03 )MoEAD-120 (w/o Safety Check) — Seed 42 / 43 / 44 98.08 97.45 93.89 99.98 85.62 89.60 / 89.78 / 89.78 ( 89.72 ± 0.08 )MoEAD-120 (+ Safety Check) — Seed 42 / 43 / 44 98.10 97.61 93.97 99.99 85.73 89.80 / 89.96 / 89.91 ( 89.89 ± 0.07 )MoEAD ( SafeBank-100 , w/o Safety) — Seed 42 / 43 / 44 98.15 97.46 94.19 99.98 85.55 89.75 / 89.87 / 89.88 ( 89.83 ± 0.06 )MoEAD ( SafeBank-100 + Safety) — Seed 42 98.18 97.57 94.12 100.00 85.60 89.8972 MoEAD ( SafeBank-100 + Safety) — Seed 43 98.11 97.72 94.20 99.98 85.68 90.0393 
+
+MoEAD ( SafeBank-100 + Safety) — Seed 44 98.20 97.60 94.32 99.98 85.65 90.0173 MoEAD ( SafeBank-100 + Safety) — 3-Seed Mean 98.16 97.63 94.21 99.99 85.64 89.9846 ± 0.0624 
+
+MoEAD ( Guarded-120 + Safety) — 3-Seed Mean (Peak) 98.16 97.63 94.21 99.99 85.65 89.9838 ± 0.0667 ( 90.0410 )Deterministic Zero-Noise ( 𝑧 =0) — Native 20c (w/o Ranker) 98.15 96.19 94.65 100.00 83.57 88.5502 Deterministic Zero-Noise ( 𝑧 =0) — SafeBank-100 + Safety 97.98 97.46 93.76 99.98 85.68 89.6731 Antithetic 2-Draw ( ±𝑧 , 200c) + Safety 98.06 97.65 94.23 99.98 85.62 89.9662 
+
+box head) and frozen Ranker (0.435M), total / per-query active / multi-branch touched parameters are 69.49M / 65.12M / 69.22M. 
+
+Table 9. Four-stage single-frame latency breakdown ( batch_size=1 , NVIDIA RTX PRO 6000). 
+
+Execution Mode Planner Configuration Stage A: Perception Stage B: 2-Step Decoder Stage C: Frozen Ranker Stage D: 0.25m Safety Total (ms) FPS ↑
+
+Eager FP32 DiffusionDrive (Native 20c) 7.50 (57.4%) 5.57 (42.6%) 0.000 (0.0%) 0.000 (0.0%) 13.08 76.5 Eager FP32 DiffusionDrive (5-draw 100c + Ranker) 7.92 (21.9%) 27.42 (75.9%) 0.804 (2.2%) 0.000 (0.0%) 36.15 27.7 Eager FP32 MoEAD-20 (+ Ranker + Safety) 7.71 (32.0%) 15.20 (63.0%) 0.759 (3.1%) 0.456 (1.9%) 24.13 41.5 Eager FP32 MoEAD ( SafeBank-100 + Safety) 7.72 (30.5%) 16.34 (64.6%) 0.762 (3.0%) 0.458 (1.8%) 25.28 39.6 CUDA Graph FP32 DiffusionDrive (Native 20c) 4.24 (77.4%) 1.24 (22.6%) 0.000 (0.0%) 0.000 (0.0%) 5.47 182.7 CUDA Graph FP32 MoEAD-20 (+ Ranker + Safety) 4.24 (48.2%) 4.34 (49.4%) 0.150 (1.7%) 0.062 (0.7%) 8.79 113.8 CUDA Graph FP32 MoEAD ( SafeBank-100 + Safety) 4.23 (46.8%) 4.59 (50.7%) 0.164 (1.8%) 0.066 (0.7%) 9.06 110.4 
+
+CUDA Graph FP16 MoEAD ( SafeBank-100 + Safety) 3.04 (42.3%) 3.96 (55.1%) 0.113 (1.6%) 0.069 (1.0%) 7.19 139.1

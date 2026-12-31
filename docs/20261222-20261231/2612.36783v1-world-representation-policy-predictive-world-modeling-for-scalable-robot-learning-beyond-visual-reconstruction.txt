@@ -1,0 +1,291 @@
+Title: World Representation Policy: Predictive World Modeling for Scalable Robot Learning Beyond Visual Reconstruction
+
+URL Source: https://arxiv.org/pdf/2612.36783v1
+
+Published Time: Wed, 23 Dec 2026 03:16:35 GMT
+
+Number of Pages: 6
+
+Markdown Content:
+# World Representation Policy: Predictive World Modeling for Scalable Robot Learning Beyond Visual Reconstruction 
+
+Nan Sun 1,15,16* , Runze Suo 2,3,15,16* , Yongkun Yang 1* , Lishan Yang 4* , Wenxuan Song 5* ,Qinlei Xie 1, Ryan Ruihan Gao 6, Yujia Zeng 7, Qiwei Li 8,15,16 , Kangchen Lv 1,15,16 , Jiaxi Song 1,15,16 ,Jun Guo 1,15,16 , Long Qian 9,15,16 , Wen Ye 10,15,16 , Mengzhen Liu 8,15,16 , Zhengshen Zhang 14,15,16 , Xiaoshen Han 11,15,16 ,Jiahang Cao 11,15,16 , Hengkai Tan 1, Qize Yu 8, Hang Lai 15,16 , Heyun Wang 15,16 , Jihong Zhu 12 ,Xuanhan Wang 13 , Xinghang Li 15,16†‡ , Tao Kong 15,16‡ , Jingkuan Song 2,13‡ , David Hsu 14‡ , Huaping Liu 1‡ 
+
+> 1
+
+THU 2SII 3Fudan 4U. of Adelaide 5HKUST(GZ) 6UW 7UC Berkeley 8PKU 
+
+> 9
+
+XJTU 10 CASIA 11 SJTU 12 U. of York 13 Tongji 14 NUS 15 Xiaomi Robotics 
+
+> 16
+
+Beijing Key Laboratory of Intelligent Driving Foundation Models and Simulation 
+
+> *
+
+Equal contribution †Project lead ‡Corresponding authors 
+
+## Abstract 
+
+Scaling robot learning requires models that can extract transferable knowledge from diverse sources of interaction experience. Yet, exist-ing predictive world models largely rely on reconstruction-oriented visual representations, potentially allocating modeling capacity to appearance details rather than dynamics relevant to control. We ar-gue that the key to scalable robot learning lies not in reconstructing the visual future, but in learning what aspects of the future matter for action. To this end, we introduce World Representation Pol-icy (WRP), a unified world-action model that learns future dynam-ics directly in semantic, spatiotemporal, and geometric representa-tion spaces. By shifting future prediction from visual reconstruc-tion to action-relevant representation learning, WRP enables scalable pretraining across heterogeneous interaction data. Notably, pretrain-ing WRP exclusively on 10,000 hours of egocentric videos achieves downstream policy performance comparable to pretraining on 1,000 hours of real-world robot trajectories, while joint pretraining on both sources yields further improvements. Extensive evaluations demon-strate that WRP achieves competitive performance on LIBERO-Plus and RoboTwin 2.0, alongside superior generalization across diverse real-world manipulation tasks. The dataset, model weights, and code will be released. 
+
+## 1 Introduction 
+
+Scaling robot learning requires leveraging diverse sources of interaction experience [22]. While teleoperated robot demon-strations provide precise action supervision, their collection remains costly [5]. Large-scale egocentric videos offer di-verse physical interactions but introduce moving viewpoints and embodiment gaps [27]. World-action models (WAMs), such as LingBot-VA [12] and DreamZero [31], jointly pre-dict future visual states and actions, often in reconstruction-oriented Video-VAE spaces. Yet, prior work on visual nav-igation shows that task-relevant, domain-invariant input rep-resentations can improve transfer without retaining every ap-pearance detail [1]. This motivates a related question for pre-dictive policy learning: Which aspects of future observations should a world-action model predict to support transferable robot control? 
+
+Emerging WAMs investigate alternatives to RGB pre-diction. Flex-π [30] augments RGB prediction with se-mantic and geometric streams, while ReWAM [9] devel-ops action-grounded representations based on DINO fea-tures. EgoWAM [11] and OpenWAM [29] study future pre-diction and scalable pretraining across interaction data. Re-cent work [18] further examines predictive targets and their integration. Inspired also by cross-task transfer in Taskon-omy [33], we ask not only which representations are useful individually, but how their joint prediction affects policy learn-ing. We introduce World Representation Policy (WRP) , a world-action model that emphasizes the prediction of action-relevant future representations for generalizable robot control. WRP retains a Mixture-of-Transformers (MoT) design with a world-prediction backbone and a DiT action expert. Its distinction lies in directly predicting semantic, spatiotempo-ral, and geometric features without a future RGB reconstruc-tion target or a separately learned latent bottleneck. Selective cross-stream attention couples these prediction objectives with action learning. Full predictive supervision during pretraining and stream dropout during post-training further separate learn-ing from deployment requirements. We examine whether this predictive formulation can bet-ter utilize heterogeneous human and robot experience, scal-ing pretraining to 20,000 hours of egocentric videos and 2,300 hours of robot trajectories from public datasets. Rather than treating the combination of data sources as novel in itself, we demonstrate that WRP facilitates human-to-robot transfer and enables synergistic learning from human and robot data. WRP achieves competitive performance on LIBERO-Plus [7] and RoboTwin 2.0 [4], while demonstrating strong generalization across diverse real-world manipulation tasks. Our main contributions are threefold: • A Study of Future Prediction Targets for Control. We systematically compare individual and combined visual targets. In Sec. 4.2, RGB is the strongest individual tar-get, whereas jointly predicting semantic, spatiotemporal, and geometric features without RGB improves the point 1arXiv:2612.36783v1 [cs.RO] 22 Dec 2026 Prediction targets Representation interfaces                        
+
+> (a) Single target
+> Action RGB
+> World-action model
+> Obs. Instruction
+> (b) Multi-target
+> Action RGB DINO 3D
+> World-action model
+> Obs. Instruction
+> (c) Direct representation
+> Action Feature
+> World-action model
+> Obs. Instruction Encoder Feature Future frames
+> (d) Learnable latent
+> Action Latent World State
+> World-action model
+> Obs. Ins. Learnable queries Dec. Encoder Feature Future frames
+> (e) Dedicated latent space
+> Action z
+> World-action model
+> Obs. Instruction Encoder
+> z
+> Future frames
+> dedicated autoencoder
+> Video frames Enc. zDec. x̂Encoder Feature Video frames
+
+Figure 1. Future world-prediction paradigms for world-action models. We categorize world-prediction targets and representation inter-faces independently of the action output, which is common to these policies. 
+
+estimates by 6.7 and 2.4 points on the two benchmarks. • Direct Multi-Representation World-Action Learning. 
+
+WRP integrates distinct non-RGB prediction streams with an action expert through selective cross-stream at-tention, enabling transferable predictive knowledge to be learned from heterogeneous human and robot interac-tions. • Generalizable Robot Manipulation. WRP achieves competitive performance on simulation benchmarks and improved generalization across diverse real-world tasks, highlighting the effectiveness of future representation prediction and heterogeneous pretraining. 
+
+## 2 Future World-Prediction Paradigms 
+
+We characterize world-action models along two dimensions: the targets of future prediction and the interfaces used to or-ganize them (Fig. 1). Here, predictive representation learn-ing refers to learning model features and dynamics through prediction in predefined or separately learned feature spaces, rather than necessarily learning the target encoders them-selves. 
+
+World Prediction Targets. In the MoT formulation, a world-prediction backbone and an action expert jointly model future observations and actions. Our taxonomy concerns only the former, as action prediction is shared across all settings. • Single world-representation target. Defines future world prediction through a single representation, in-cluding (1) reconstruction-oriented visual latents (Wan Video-VAE [26]), (2) semantic features (DINOv3 [25]), (3) spatiotemporal features (V-JEPA 2.1 [21]), or (4) 3D geometric representations (Pointmaps [28]). • Multiple world-representation targets. Characterizes the future world through multiple representations, ei-ther in separate prediction streams, as in Flex-π [30], or through a unified latent space trained with multiple ob-jectives, as in GE-Act 2.0 [19]. 
+
+Representation Interfaces. The second dimension concerns how the prediction space is defined: • Direct representation prediction. Directly adopts ex-isting pretrained representations or established geometric formulations as prediction targets. • Learnable latent prediction. Introduces learnable queries or latent bottlenecks jointly optimized with the world model, as in EgoWAM [11] and ReWAM [9]. • Dedicated latent-space prediction. Constructs a new latent space tailored to robotic control using pretrained representations as supervisory signals, as in the control-oriented autoencoder of GE-Act 2.0 [19]. These two dimensions characterize what to predict and how to organize predictive information, respectively. Our empiri-cal findings in Sec. 4 guide the design of WRP. 
+
+## 3 World Representation Policy 
+
+WRP is a world-action model that uses direct multi-representation prediction to support robot control. We retain joint world and action modeling while replacing future RGB prediction with distinct non-RGB feature objectives. The de-sign combines selective cross-stream attention, full represen-tation supervision during pretraining, and flexible stream se-lection during post-training. 
+
+3.1 Multi-Representation World-Action Learning 
+
+As illustrated in Fig. 2, WRP follows a MoT architecture com-prising a pretrained Wan2.2-TI2V-5B world-prediction back-bone [26] and a DiT action expert. The world streams predict DINO features, V-JEPA features, and 3D pointmaps, while the action expert predicts robot actions. WRP removes the future RGB prediction objective while retaining current RGB tokens encoded by the pretrained Video-VAE as visual condi-tioning anchors. Following Flex-π [30], we also encode 3D pointmaps using the Video-VAE. WRP directly predicts each representation in its respective feature space without introduc-ing a learned aggregation bottleneck. Given the current observation ot, language instruction l, and proprioceptive state st, WRP conditions on current visual to-kens and a concatenated language-state sequence. All streams access the language-state sequence through cross-attention. 2Figure 2. Overview of World Representation Policy. WRP jointly predicts future semantic, spatiotemporal, and 3D geometric features with a Wan-based world backbone and robot actions with a DiT action expert. Selective cross-stream attention enables information exchange while preserving representation-specific inductive biases. Stream dropout during post-training enables flexible action generation under varying computational budgets. 
+
+For each future representation m ∈ M , a target encoder pro-vides supervision: 
+
+zmt+∆ = Em(ot+∆ ), m ∈ M . (1) Modality-specific projections align feature dimensions with the shared backbone. WRP couples world prediction and action generation through layer-selective cross-stream attention. In early and late layers, visual streams attend within their respective modalities, while action tokens attend to all current observa-tions and themselves. Intermediate layers additionally enable cross-modal visual attention and allow action tokens to attend to future representations. Current tokens cannot attend to fu-ture tokens, and visual tokens cannot attend to actions. During post-training, stream dropout selectively removes future rep-resentation streams while retaining all current tokens and the action expert. We jointly optimize world prediction and action generation using a unified flow-matching objective: 
+
+LWRP = Ex, S,τ,ϵ [︄∑︂ 
+
+> k∈S
+
+λkqk(x)ℓk]︄ ,ℓk =⃦⃦ vkθ (yS 
+
+> τ
+
+, c, τ ) − ukτ⃦⃦ 22 .
+
+(2) Here, S = Mact ∪{ a} comprises the active future representa-tion streams Mact ⊆ M and the always-active action expert 
+
+a. All representation streams remain active during pretrain-ing. yS 
+
+> τ
+
+= {ykτ }k∈S denotes the noisy inputs subject to the attention mask, and c denotes the conditioning information. For each stream k, ukτ is the target velocity, λk its loss weight, and qk(x) indicates supervision availability. τ and ϵ denote the flow timestep and sampled noise, respectively. 
+
+3.2 Scalable Pretraining and Flexible Post-Training 
+
+Heterogeneous Experience. We leverage large-scale ego-centric human videos and teleoperated robot trajectories for world-action pretraining. To facilitate consistent representa-tion learning across human and robot experience, we trans-form egocentric videos into fixed-view observations through depth and camera pose estimation, geometric reprojection, and inpainting of disoccluded regions. Human hand trajec-tories are represented as relative end-effector poses. 
+
+Full-Representation Pretraining. We jointly pretrain WRP on approximately 20,000 hours of egocentric videos from VI-TRA [13], Xperience [24], EgoVerse [23], EgoDex [8], Ego-Live [14], EgoPro, and EgoStandard [15], together with 2,300 hours of real-world robot trajectories from AgiBot World [3] and DROID [10]. We keep all selected future-representation streams active during pretraining, allowing their prediction objectives to jointly shape the world backbone before intro-ducing reduced-stream inference. 
+
+Flexible Post-Training. Predicting all future representations incurs substantial inference overhead. We therefore introduce stream dropout during post-training, randomly selecting sub-sets of future representation streams to adapt the action ex-pert to varying computational budgets. The action expert can generate actions even without any future streams, allowing reduced-stream or action-only inference without requiring all future features to be generated at deployment. 
+
+## 4 Experiments 
+
+We structure our experiments around three questions: (1) To what extent is future RGB reconstruction necessary for ef-fective world-action learning? (2) How do semantic, spa-tiotemporal, and geometric targets contribute to robot control? (3) How can representation-based pretraining leverage hetero-geneous interaction data, particularly large-scale egocentric videos, for better generalization? 
+
+4.1 Experimental Setup 
+
+Benchmarks. Our evaluation covers three simulation bench-marks: (1) LIBERO [17], which consists of four manipula-tion suites designed to evaluate knowledge transfer across di-verse tasks; (2) LIBERO-Plus [7], which extends LIBERO with seven types of distribution shifts; and (3) RoboTwin 2.0 [4], which comprises 50 diverse bimanual manipulation tasks with extensive domain randomization. 
+
+Baselines. We group WAM baselines by their world-prediction supervision : (1) RGB-oriented prediction , includ-ing LingBot-VA [12], Fast-WAM [32], OpenWAM [29], and 3Table 1. Ablation of future world-prediction targets. We report success rates (%) as mean ± standard deviation over five independent runs.                                                                                                                 
+
+> Setting RGB DINO V-JEPA 3D RoboTwin C2C LIBERO
+> Single world target
+> ✓78.6 ±1.2 93.1 ±0.7
+> ✓76.8 ±1.4 91.6 ±0.8
+> ✓73.5 ±1.6 90.5 ±0.9
+> ✓75.2 ±1.3 91.0 ±0.8 Multiple world targets, w/o RGB
+> ✓✓79.4 ±1.2 92.8 ±0.7
+> ✓✓81.2 ±1.0 93.7 ±0.6
+> ✓✓78.5 ±1.3 92.5 ±0.8
+> ✓✓✓85.3 ±0.9 95.5 ±0.5
+> Multiple world targets, w/ RGB
+> ✓✓77.9 ±1.3 92.0 ±0.8
+> ✓✓76.4 ±1.5 91.7 ±0.9
+> ✓✓78.2 ±1.2 92.4 ±0.7
+> ✓✓✓76.9 ±1.4 91.4 ±0.9
+> ✓✓✓77.3 ±1.3 91.9 ±0.8
+> ✓✓✓75.8 ±1.5 90.9 ±0.9
+> ✓✓✓✓75.1 ±1.6 90.5 ±1.0
+
+HumanWAM [20]; (2) single non-RGB representation , in-cluding EgoWAM [11], JEPA-WAM [16], and ResWAM [6]; and (3) multiple world representations , including Flex-π [30] and GE-Act 2.0 [19]. 
+
+Ablations. Under a unified backbone, we investigate pre-diction targets, cross-stream attention, stream dropout, and pretrained initialization. We further study the effects of ego-centric data scale, fixed-view reprojection, and ego-robot co-training on downstream policy performance. 
+
+4.2 Understanding the Interplay of Predictive Repre-sentations 
+
+We conduct a controlled study using the multi-stream ar-chitecture of Flex-π [30], initialized from Wan2.2-TI2V-5B [26]. Beyond its original prediction targets—video VAE latents [26], DINOv3 features [25], and 3D pointmaps [28]— we introduce a V-JEPA 2.1 stream [21]. Table 1 summarizes the results. 
+
+Reconstruction-oriented representations provide rich standalone supervision. RGB latent prediction outperforms other individual targets, achieving 78.6% on RoboTwin 2.0 Clean2Clean and 93.1% on LIBERO. Its advantage may arise from preserving a broader range of visual information than in-dividual abstract representations, although not all appearance details are relevant to control. 
+
+Complementary representations capture distinct aspects of future dynamics. Jointly predicting DINO, V-JEPA, and 3D pointmaps achieves the highest success rates of 85.3% and 95.5%, surpassing RGB-only prediction by 6.7 and 2.4 per-centage points. These representations provide complementary inductive biases toward semantic correspondences, interaction dynamics, and spatial configurations, compensating for infor-mation discarded by individual representations. 
+
+RGB reconstruction exhibits limited synergy with comple-mentary representations. Unlike non-RGB combinations, adding prediction targets alongside RGB reconstruction yields no consistent gains. We hypothesize that once semantic, spatiotemporal, and geometric information is explicitly mod-
+
+Table 2. Comparison with representative world-action models and ablations of WRP. RoboTwin follows the clean-only training protocol. Each WRP ablation modifies one design choice while keep-ing the remaining settings unchanged. Bold indicates the best result within each group, and underlining denotes the overall best result.                                                                                                        
+
+> Method World Targets RoboTwin 2.0 LIBERO -Plus
+> RGB DINO V-JEPA 3D C2C C2R
+> Reconstruction-oriented
+> LingBot-VA [12] ✓80.7 34.6 69.5
+> Fast-WAM [32] ✓77.8 1.9 51.5 OpenWAM-α[29] ✓89.4 48.7 69.2 HumanWAM [20] ✓92.1 68.9 –
+> Single non-RGB representation
+> JEPA-WAM [16] ✓––79.2 ResWAM [6] ✓––81.1
+> EgoWAM (3D) [11] ✓62.3 26.7 71.1
+> Multiple world representations
+> Flex-π[30] ✓✓✓––80.9
+> GE-Act 2.0 [19] CoAE latent ∗76.7 60.5 80.4
+> Data and representation variants
+> w/o fixed-view reprojection ✓✓✓82.6 46.8 78.4
+> w/ future RGB target ✓✓✓✓86.8 54.7 77.1 Learnable-query aggregation Unified query latent †78.2 39.6 69.1
+> Architectural ablations
+> Random backbone initialization ✓✓✓72.4 22.6 64.8 Stream dropout during pretraining ✓✓✓80.3 35.8 71.6 w/o RGB observation anchor ✓✓✓84.7 48.7 75.6 No cross-stream attention ✓✓✓88.1 59.6 79.0 Full-layer cross-stream attention ✓✓✓90.6 66.5 81.5 WRP (Ours) ✓✓✓93.5 74.8 84.2
+> ∗GE-Act 2.0 predicts future states in a unified latent space, learned through RGB recon-struction and multi-teacher feature alignment with SigLIP, V-JEPA, and DINO.
+> †DINO, V-JEPA, and 3D future representations are aggregated by learnable query tokens into a unified predictive latent, rather than being directly predicted in separate streams.
+
+eled, RGB prediction introduces redundant appearance super-vision and potentially competing optimization signals. This highlights the importance of representational complementar-ity over reconstruction fidelity for action generation. 
+
+4.3 Exploring the Design Choices of WRP 
+
+Table 2 evaluates WRP, a Wan2.2-TI2V-5B-initialized model pretrained on 20K hours of fixed-view egocentric videos and 2.3K hours of robot trajectories, which directly predicts future semantic, spatiotemporal, and 3D representations. 
+
+Direct multi-target prediction enables effective future modeling. WRP achieves 93.5% C2C and 74.8% C2R, out-performing HumanWAM (92.1% and 68.9%) and GE-Act 2.0 (76.7% and 60.5%). Adding future RGB prediction or aggre-gating representations into learnable queries reduces perfor-mance to 76.8%/44.7% and 78.2%/39.6%, respectively. This supports direct prediction of distinct future representations over pixel reconstruction or unified-latent aggregation. 
+
+WRP effectively leverages large-scale egocentric experi-ence. Despite using fewer egocentric video hours than Hu-manWAM (20K vs. 50K), WRP achieves gains of 1.4 and 5.9 percentage points on C2C and C2R. This demonstrates the ef-fectiveness of WRP’s representation-learning architecture in extracting action-relevant knowledge from human interaction. 
+
+Structured interaction benefits representation learning. 
+
+Selective cross-stream attention outperforms both isolated streams and full-layer interaction, reaching 93.5%/74.8% on 4ID OOD Stage 1 Stage 2                                                   
+
+> Waste Cleanup
+> 70 30 80 80 90
+> 35 10 42.5 37.5 55
+> π0.5
+> Fast-WAM Human WAM Flex-πWRP (Ours)
+> Pick trash into bin
+> 123
+> Wipe trash into bin
+> 456
+> Whiteboard Erasing
+> 80 40 80 90 90
+> 40 17.5 37.5 57.5 52.5
+> π0.5
+> Fast-WAM Human WAM Flex-πWRP (Ours)
+> Grasp eraser
+> 123
+> Erase, put eraser back
+> 345
+> Phone Packing
+> 80 40 70 80 90
+> 37.5 12.5 35 40 50
+> π0.5
+> Fast-WAM Human WAM Flex-πWRP (Ours)
+> Place phone in box
+> 123
+> Close lid bimanually
+> 456
+> Rice Cooker Loading
+> 70 30 80 80 90
+> 32.5 7.5 45 37.5 52.5
+> π0.5
+> Fast-WAM Human WAM Flex-πWRP (Ours)
+> Open lid
+> 123
+> Scoop rice, pour in
+> 456
+> Bookshelf Organization
+> 40 10 60 60 80
+> 10 2.5 20 15 27.5
+> π0.5
+> Fast-WAM Human WAM Flex-πWRP (Ours)
+> Grasp and pick up book
+> 12
+> Lift up, insert into shelf
+> 345
+
+Figure 3. Real-world results and task overview. Bars: success rates (%); blue = best, teal = second best. Images: two stages per task; semi-transparent overlays show earlier states, the solid scene shows the final state, and numbers indicate the execution order. 
+
+C2C/C2R. Removing the RGB observation anchor or apply-ing stream dropout during pretraining also degrades perfor-mance. These results highlight the importance of preserving pretrained visual priors, jointly supervising all streams, and enabling selective information exchange. 
+
+4.4 Scaling Heterogeneous Interaction Data 
+
+Robot data collection is costly, motivating pretraining from abundant egocentric videos. Figure 4 outlines comparisons across human and robot data scales. 
+
+WRP extracts transferable knowledge from egocentric videos. Notably, 10K hours of egocentric videos alone achieve 75.9% C2C, 36.9% C2R, and 68.9% on LIBERO-Plus, closely matching robot-only pretraining with 1K hours. This highlights the potential of WRP to leverage large-scale human interaction experience as a scalable alternative to costly robot collection. 
+
+Heterogeneous pretraining enhances generalization. Com-bining 10K hours of egocentric videos with 2.3K hours of robot trajectories improves performance to 91.7% C2C, 72.4% C2R, and 82.8% on LIBERO-Plus, substantially outperform-ing either data source alone. The 35.5-point C2R gain over ego-only pretraining highlights the importance of integrating human experience with embodiment-specific supervision. 
+
+Scaling egocentric data consistently improves perfor-mance. With robot data fixed at 2.3K hours, increasing ego-centric pretraining from 5K to 20K hours steadily improves performance. Notably, doubling egocentric data from 10K to 20K hours brings further gains across all three reported met-rics, demonstrating the continued benefits of scaling egocen-tric experience for world-action learning. 
+
+4.5 Real-World Evaluation 
+
+Experimental Setup. We evaluate WRP on five real-world manipulation tasks: (1) Waste Cleanup , (2) Whiteboard Erasing , (3) Phone Packing , (4) Rice Cooker Loading , and (5) Bookshelf Organization . Experiments are conducted on ARX AC One and LIFT-2S robots, with inference performed on an NVIDIA RTX 5090 GPU. We consider one in-domain (ID) condition, clean , and four out-of-distribution (OOD) con-ditions: (1) random object displacement during execution , (2) distractors , (3) unseen tablecloths , and (4) varying illumina-
+
+Figure 4. Scaling egocentric and robot pretraining data. Despite an initial performance drop at 1K hours, scaling egocentric data con-sistently improves policy performance, both alone and in combina-tion with robot data. 
+
+Figure 5. Representation invariance under distribution shifts. t-SNE projections visualize the feature distributions of ID (green) and OOD (blue) samples across different representations. Lower mean proxy A-distance indicates lower domain separability. 
+
+tion . Each task is evaluated with 10 trials per condition, re-sulting in 250 trials per method. 
+
+Results and Analysis. Fig. 3 illustrates the comparison with 
+
+π0.5, Fast-WAM, HumanWAM, and Flex-π. The results place WRP at 55.6% overall success, with the highest score on four of five tasks. These results suggest that direct prediction of fu-ture semantic, spatiotemporal, and geometric representations supports generalizable robot manipulation without relying on pixel reconstruction. We further examine the robustness of different future pre-diction targets to distribution shifts across five real-world ma-nipulation tasks. Figure 5 presents t-SNE projections along-side the mean proxy A-distance [2]. The t-SNE projections reveal distinct ID and OOD clusters for RGB latents, whereas non-RGB representations exhibit substantially greater over-5lap. This trend is consistent with the quantitative results, with the proxy A-distance decreasing from 1.62 for RGB to 1.08 for DINO, 0.92 for V-JEPA, and 0.86 for 3D. WRP achieves the lowest distance of 0.78, representing a 51.9% re-duction relative to RGB. These results demonstrate that WRP learns more domain-invariant representations, providing ev-idence that jointly predicting semantic, spatiotemporal, and geometric features improves robustness to distribution shifts and supports policy generalization across environments. 
+
+## 5 Conclusion 
+
+Our study suggests that representation learning plays an im-portant role in scaling world-action models, alongside data and model scale. A world model can learn underlying struc-ture without explicitly reconstructing the visual future, and its predictive knowledge can extend beyond a particular embodi-ment. By reconsidering what to predict, we identify represen-tation learning as a promising basis for extracting transferable knowledge from heterogeneous interactions. Furthermore, our findings suggest that learning world knowledge and utilizing it need not require the same level of complexity: rich repre-sentation supervision during pretraining can support simpler prediction at deployment. Together, these insights point to-ward a broader paradigm for robot learning, in which world modeling emphasizes the transferability and utility of predic-tive knowledge alongside the fidelity of generated futures. 
+
+## References 
+
+[1] Ai et al. Invariance is key to generalization: Examining the role of representation in sim-to-real transfer for visual navigation. arXiv preprint arXiv:2310.15020 , 2023. URL https://arxiv.org/ abs/2310.15020 .[2] Ben-David et al. A theory of learning from different do-mains. Machine Learning , 79(1–2):151–175, 2010. doi: 10.1007/ s10994-009-5152-4. [3] Qingwen Bu et al. AgiBot World Colosseo: A large-scale manip-ulation platform for scalable and intelligent embodied systems. In 
+
+IROS , 2025. URL https://arxiv.org/abs/2503.06669 .[4] Tianxing Chen et al. RoboTwin 2.0: A scalable data generator and benchmark with strong domain randomization for robust biman-ual robotic manipulation. In ICML , volume 306 of PMLR , pages 13673–13699. PMLR, 2026. URL https://proceedings. mlr.press/v306/chen26j.html .[5] Cheng Chi et al. Universal manipulation interface: In-the-wild robot teaching without in-the-wild robots. In RSS , 2024. doi: 10.15607/ RSS.2024.XX.045. [6] Fan et al. Reswam: Learning what changes, not what stays, for world-action models. arXiv preprint arXiv:2611.19559 , 2026. URL 
+
+https://arxiv.org/abs/2611.19559 .[7] Senyu Fei et al. Libero-plus: In-depth robustness analysis of vision-language-action models, 2025. URL https://arxiv.org/ abs/2510.13626 .[8] Ryan Hoque et al. EgoDex: Learning dexterous manipulation from large-scale egocentric video, 2025. URL https://arxiv.org/ abs/2505.11709 .[9] Jiang et al. Rethinking representations for world-action modeling, 2026. URL https://arxiv.org/abs/2609.38163 .[10] Khazatsky et al. DROID: A large-scale in-the-wild robot manipula-tion dataset. In RSS , 2024. doi: 10.15607/RSS.2024.XX.120. URL 
+
+https://arxiv.org/abs/2403.12945 .[11] Baoyu Li et al. EgoWAM: World action models beyond pixels with in-the-wild egocentric human data, 2026. URL https://arxiv. org/abs/2607.08436 .[12] Lin Li et al. Causal world modeling for robot control, 2026. URL 
+
+https://arxiv.org/abs/2601.21998 .[13] Qixiu Li et al. Scalable vision-language-action model pretraining for robotic manipulation with real-life human activity videos. arXiv preprint arXiv:2510.21571 , 2025. URL https://arxiv.org/ abs/2510.21571 .[14] Yihang Li et al. EgoLive: A large-scale egocentric dataset from real-world human tasks, 2026. URL https://arxiv.org/abs/ 2604.23570 .[15] Lightwheel. EgoSuite-Open100K: A fully annotated open egocentric human dataset. Hugging Face Dataset, 2026. URL https://huggingface.co/collections/ LightwheelAI/egosuite-open100k .[16] Yihan Lin et al. Jepa-wam: Learning vision-language-action policies with joint-embedding world modeling. arXiv preprint arXiv:2608.09381 , 2026. URL https://arxiv.org/abs/ 2608.09381 .[17] Bo Liu et al. Libero: Benchmarking knowledge transfer for lifelong robot learning, 2023. URL https://arxiv.org/abs/2306. 03310 .[18] Kai Liu et al. What visual representations do world action models need?, 2026. URL https://arxiv.org/abs/2610.13024 .[19] Renhang Liu et al. Ge-act 2.0: Pretraining and scaling a world-action model for robotic manipulation, 2026. URL https:// arxiv.org/abs/2609.05588 .[20] Juncheng Ma et al. Open-humanwam: An open recipe for scaling human and robot experience for embodied foundation models. arXiv preprint arXiv:2611.06817 , 2026. URL https://arxiv.org/ abs/2611.06817 .[21] Lorenzo Mur-Labadia et al. V-JEPA 2.1: Unlocking dense features in video self-supervised learning, 2026. URL https://arxiv. org/abs/2603.14482 .[22] Open X-Embodiment Collaboration. Open x-embodiment: Robotic learning datasets and rt-x models. In ICRA , pages 6892–6903, 2024. doi: 10.1109/ICRA57147.2024.10611477. URL https: //arxiv.org/abs/2310.08864 .[23] Ryan Punamiya et al. EgoVerse: An egocentric human dataset for robot learning from around the world. In RSS , 2026. URL https: //arxiv.org/abs/2604.07607 .[24] Ropedia. Xperience-10M: A large-scale egocentric multi-modal dataset with structured 3d/4d annotations. Hugging Face Dataset, 2026. URL https://huggingface.co/ datasets/ropedia-ai/xperience-10m .[25] Oriane Siméoni et al. DINOv3, 2025. URL https://arxiv. org/abs/2508.10104 .[26] Wan Team. Wan: Open and advanced large-scale video generative models. arXiv preprint arXiv:2503.20314 , 2025. URL https: //arxiv.org/abs/2503.20314 .[27] Chen Wang et al. MimicPlay: Long-horizon imitation learning by watching human play. In CoRL , volume 229 of PMLR , pages 201–221, 2023. URL https://proceedings.mlr.press/ v229/wang23a.html .[28] Shuzhe Wang et al. DUSt3R: Geometric 3d vision made easy. In 
+
+CVPR , pages 20697–20709, 2024. URL https://arxiv.org/ abs/2312.14132 .[29] Yuran Wang et al. OpenWAM: An open, modular exploration towards systematic world-action model pretraining, 2026. URL 
+
+https://arxiv.org/abs/2609.07398 .[30] Ge Yan et al. Flex-π: A multi-stream world-action model with com-pute flexibility, 2026. URL https://arxiv.org/abs/2608. 10860 .[31] Seonghyeon Ye et al. World action models are zero-shot policies, 2026. URL https://arxiv.org/abs/2602.15922 .[32] Yuan et al. Fast-wam: Do world action models need test-time future imagination? preprint arXiv:2603.16666 , 2026. URL https: //arxiv.org/abs/2603.16666 .[33] Zamir et al. Taskonomy: Disentangling task transfer learning. In 
+
+Proceedings of the IEEE Conference on Computer Vision and Pat-tern Recognition (CVPR) , pages 3712–3722, 2018. doi: 10.1109/ CVPR.2018.00391. 
+
+6

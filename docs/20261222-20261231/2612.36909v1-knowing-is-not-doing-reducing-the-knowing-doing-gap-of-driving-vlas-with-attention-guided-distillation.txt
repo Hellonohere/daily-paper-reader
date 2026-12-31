@@ -1,0 +1,551 @@
+Title: Knowing Is Not Doing: Reducing the Knowing-Doing Gap of Driving VLAs with Attention-Guided Distillation
+
+URL Source: https://arxiv.org/pdf/2612.36909v1
+
+Published Time: Wed, 23 Dec 2026 03:31:03 GMT
+
+Number of Pages: 16
+
+Markdown Content:
+# Knowing Is Not Doing: Reducing the Knowing–Doing Gap of Driving VLAs with Attention-Guided Distillation 
+
+## Shamoun Gergi 1,2 Truls Nyberg 1,2 Yunus Emre Sahin 2 Olov Andersson 11KTH Royal Institute of Technology 2TRATON Group R&D 
+
+## Abstract 
+
+Recent driving vision-language-action models (VLAs) are trained to predict explicit spatiotemporal information about their surroundings. However, our analysis reveals that this knowledge does not always translate into safe actions. For example, in roughly one-third of Qwen-Drive’s NAVSIM navtest collisions, its planned trajectory intersects its own forecasts of surrounding vehicles. This suggests that the VLA’s scene representation contains collision-relevant in-formation that its action expert does not reliably act on. We demonstrate this knowing-doing gap for two recent VLAs with different types of spatiotemporal knowledge, namely Qwen-Drive and DriveVLA-W0. To address the gap, we introduce RAWD ( Reweighted Attention With self-
+
+Distillation). During training, a teacher network increases the action expert’s attention to hazard tokens identified by the model itself. A student learns to reproduce this behavior, so that the model can be deployed without additional infer-ence cost. On NAVSIM navtest, RAWD reduces collisions by 29% for Qwen-Drive and 27% for DriveVLA-W0, while re-ducing time-to-collision violations by 25% and 19% respec-tively. In contrast, plain trajectory-imitation fine-tuning on the same data reduces neither. The gains transfer zero-shot to nuReasoning, reducing agent collisions by 13% and 8%, and to closed-loop evaluation on held-out AlpaSim PAI-AV scenes, reducing time-to-collision infractions by 7% and 10%. Additionally, supervision based on ground-truth per-ception yields smaller collision reductions than supervision guided by the model’s explicit spatiotemporal knowledge. Project page: https://gergi.tech/rawd. 
+
+## 1. Introduction 
+
+End-to-end driving models are moving from task-specific networks [4, 8, 10] to vision-language-action models (VLAs) that reuse a pretrained vision-language backbone with an action decoder [2, 11, 12, 25, 26, 32, 33]. Re-cent VLA models carry spatiotemporal knowledge of the scene through a 3D perception head [32], or a world model Collision avoided RAWD             
+
+> The model learns to assign greater attention to hazard tokens identified through its explicit spatiotemporal scene understanding.
+> navtest
+> open-loop collisions −29% −27%
+> navtest
+> open-loop TTC violations −25% −19%
+> nuReasoning
+> zero-shot agent collisions −13% −8%
+> AlpaSim
+> closed-loop TTC infractions −7% −10%
+> Detection at t 0Qwen-Drive's 4 s plan Qwen-Drive + RAWD ego Qwen-Drive's forecast at t 0+ 4 s, using the predicted bounding-box velocity
+
+1. The hazard is detected by the VLA 
+
+2. In 32% of collisions, the plan intersects the VLA's hazard forecast 
+
+3. Results at a glance fewer failures than the base model  
+
+> Qwen-Drive + RAWD DriveVLA-W0 + RAWD
+
+Figure 1. The knowing–doing gap. (1) The vehicle ahead is de-tected by the VLA’s perception head. (2) The planned trajectory intersects the VLA’s own forecast of the vehicle ahead. RAWD trains the action expert to increase the attention on hazard tokens, extracted from the model’s explicit spatiotemporal scene under-standing. (3) Across two VLAs and three benchmarks, RAWD reduces failures relative to the base models (Sec. 5). 
+
+that predicts the next frame [12]. This motivates a question that, to our knowledge, has not previously been examined at benchmark scale: Do driving VLAs fail because they lack 
+
+1arXiv:2612.36909v1 [cs.CV] 22 Dec 2026 knowledge of a hazard, or because they fail to translate that knowledge into safe actions? We find that, in many collision cases, the models encode spatiotemporal information about the hazard but fail to act accordingly. Our analysis therefore examines the knowing-doing gap between a model’s spa-tiotemporal knowledge of the scene and its actions, comple-menting prior work on the gap between language rationales and driving actions [20]. We study two recent open-source VLAs that both de-code actions with a flow-matching expert [14] attending to the VLM’s key–value cache, but carry explicit knowledge about the scene in different ways. Qwen-Drive [32] has a BEV perception head, and DriveVLA-W0 [12] has a world model. For both models, we observe the same phenomenon in NAVSIM navtest [5]: • Collision despite the forecast: In roughly one-third of Qwen-Drive’s collision cases, the planned trajectory intersects the constant-velocity extrapolation of a de-tected vehicle, based on the VLA’s velocity estimate (Fig. 1). Separately, DriveVLA-W0’s world-model at-tention is concentrated on the hazard: its most-attended 
+
+world model tokens overlap the hazard 3–5 × as fre-quently as an equally sized random sample (Sec. 3). • Baseline hazard attention analysis: Contrary to ex-pectations, the action expert in both Qwen-Drive and DriveVLA-W0 does not exhibit increased attention to hazard objects with which they collide, compared to non-hazardous lead vehicles, as shown in Fig. 2. • Increased attention improves outcomes: Increasing the action expert’s attention to hazard image tokens prevents a quarter to a third of collisions. These observations suggest a knowing–doing gap: in many collision cases, the models encode information about the hazard but fail to translate it into a safe action. We address this gap with RAWD ( Reweighted Attention 
+
+With self-Distillation, Fig. 3), which is a self-distillation method that does not require ground truth labels. A teacher network increases the action expert’s attention to image to-kens identified as hazards using the model’s explicit spa-tiotemporal knowledge of the scene. For Qwen-Drive, these hazard tokens are extracted from the perception head, while for DriveVLA-W0, they are identified by the world model (Sec. 4). The resulting attention behavior is distilled into a 
+
+student action expert using Low-Rank Adaptation (LoRA) [7]. At inference, the student requires no perception mod-ule, world-model pass, or explicit attention modification, adding no latency. These components are used only for self-supervision during training and require no ground-truth la-bels. Because the model itself serves as the teacher, the method can be viewed as context distillation [22]. 
+
+Contributions: 
+
+1. We provide a benchmark-scale analysis of the knowing– doing gap in two recent driving VLAs with different forms of explicit scene knowledge. Unlike prior work on the language–action gap, we focus on the VLAs’ ex-plicit spatiotemporal knowledge of the scene. 2. We introduce RAWD, a self-distillation framework that trains the model to attend more to hazard objects. It derives supervision from the model’s spatiotemporal knowledge, helping bridge the knowing–doing gap. The distilled model adds no inference cost. 3. We show that standard fine-tuning and ground-truth per-ception supervision are less effective than supervision derived from the model’s explicit knowledge. These re-sults support the presence of a knowing–doing gap: the model has access to relevant information but does not attend to it sufficiently when generating actions. 4. We demonstrate consistent gains across three bench-marks: open-loop evaluation on NAVSIM, zero-shot transfer to a new vehicle with nuReasoning, and closed-loop evaluation using AlpaSim (Fig. 1). 
+
+## 2. Related work 
+
+Driving VLAs. VLAs are gaining increasing attention as a promising paradigm for autonomous driving, owing to their ability to unify visual perception, semantic reasoning, and action generation [12, 23, 26, 31–33]. Recent VLAs add a perception head [32] or a world model that predicts future frames [12] as auxiliary supervision. RAWD is a plug-in that uses such auxiliary knowledge to reduce collisions. 
+
+Knowing–doing and consistency gaps. A similar knowing–doing gap describes LLM agents whose language rationales are correct but whose actions are greedy [21]. In robot navigation, probing shows that VLAs encode collision-relevant signals that behavior cloning fails to act on [24]. In driving, the consistency between a VLA’s lan-guage reasoning and its trajectory has been measured and optimized [15, 20, 25, 31]. Our gap is between the explicit 
+
+spatiotemporal knowledge of the model and its action, and we reduce it without ground-truth labels. 
+
+Attention steering. Inference-time attention steering has been used for LLMs [29] and against hallucination in VLMs [1, 28]. Concurrently, a bounded bias is ap-plied to the visual tokens of detector-localized actors, pro-ducing graded changes in the resulting trajectories [19]. These methods steer at inference with an external localizer. RAWD uses steering only as a training-time teacher, with the model’s own spatiotemporal knowledge as the localizer, avoiding any additional inference latency. 
+
+Attention supervision and distillation. Previous work has used semantic maps to supervise a driving model’s at-tention [18]. Privileged-teacher distillation [3, 30] uses ground-truth states, while attention transfer [27] and knowl-edge distillation [6] transfer a stronger model’s knowledge. Our teacher has no external privileged input: it is the same model, steered by its spatiotemporal knowledge. 2Qwen W0    
+
+> 0.00 0.25 0.50 0.75 1.00 1.25
+> attention vs. lead vehicle
+> 0.97× 0.91×
+> non-hazard lead vehicle
+> Hazard versus lead-vehicle attention
+> Qwen W0 random
+> 010 20 30 40
+> % of collisions fixed  36% 30% 6%
+> Raised attention corrects the action
+
+Figure 2. Attention analysis on navtest collisions. Left : The 
+
+action expert in both VLAs does not exhibit increased attention toward hazard objects compared to non-hazardous lead vehicles. 
+
+Right : fraction of collisions resolved by increasing the action ex-pert’s attention logits on the hazard tokens. Ground-truth hazard tokens are used only for this diagnostic. RAWD extracts hazard tokens from the model’s perception head or world model. 
+
+## 3. The knowing–doing gap 
+
+Before introducing our method, we quantitatively charac-terize the knowing–doing gap by assessing whether VLA models’ spatiotemporal representations encode hazards in at-fault collisions. We conduct this analysis on NAVSIM’s 
+
+navtest benchmark under open-loop evaluation at the offi-cial 4 s horizon. Qwen-Drive-1.0-4B [32] processes three front-camera views over four timesteps and represents the scene through a perception head predicting 3D boxes, their velocities, and a drivable-area map. DriveVLA-W0 [12] processes one front-camera view over two timesteps and represents scene dynamics through an autoregressive world model predicting the next frame’s visual tokens (1 s future). Both generate trajectories with flow-matching action ex-perts that attend to the VLM’s key–value cache. 
+
+Collisions despite the spatiotemporal knowledge. For each navtest at-fault collision, we assess whether the model’s spatiotemporal knowledge contains information about the hazard at t0. Since Qwen-Drive’s perception head outputs 3D bounding boxes and estimates each object’s ve-locity, we perform constant-velocity extrapolation of de-tected agents. In 32% of the collision cases, the extrapolated bounding box intersects the planned trajectory. This illus-trates the knowing–doing gap: the model plans a trajectory that leads to an easily predictable collision based on its own spatiotemporal knowledge. For DriveVLA-W0, the spa-tiotemporal knowledge is represented in the world model. For each image token of the predicted frame, we analyze its attention over the current-frame tokens, conditioned on the model’s own trajectory, and average over tokens, heads and layers. Across k ∈ (0 .2% , 10%) , the k most-attended tokens overlap the hazard 3–5 times as often as an equally sized random sample of image tokens (sensitivity sweep in Sec. B). This suggests that, although the world model en-codes information about the hazard object, the action expert does not adequately account for it: its predicted trajectory still collides with the hazard. 
+
+Increased hazard attention corrects the action. Manually 
+
+increasing the action expert’s attention logits for ground-truth hazard tokens produces graded changes to the plan, resolving 36% of Qwen-Drive’s collisions and 29.7% of DriveVLA-W0’s (Fig. 2). However, such attention modi-fications are not feasible at run time because ground-truth labels are unavailable. Instead, we seek to teach this be-havior without external inference-time checks, additional model parameters, or increased inference latency. We there-fore introduce RAWD, which teaches the action expert to prioritize hazard tokens identified from its own spatiotem-poral knowledge. 
+
+## 4. Method 
+
+RAWD is a self-distillation framework for VLAs that pre-dict explicit spatiotemporal scene representations and use transformer-based action experts. A teacher network raises attention on hazard tokens identified by the model’s explicit scene understanding. The student action expert learns this behavior without needing access to the scene representa-tion, avoiding any additional latency during deployment. 
+
+Hazard token extraction. For both Qwen-Drive and DriveVLA-W0, we follow the same principle: we identify hazard tokens using the spatiotemporal information avail-able to each model. • Qwen-Drive’s perception head predicts 3D boxes with ve-locities and a drivable-area map. We check the base plan against this perception: a frame is classified as a conflict if the planned trajectory overlaps a detected bounding box at any future timestep. The box position is extrapolated using the object’s estimated velocity under a constant-velocity assumption. The hazard tokens H are the image tokens covered by detections within the driving corridor at t0, obtained by projecting the bounding-box corners into the current-frame camera views. More details are presented in Sec. A. • DriveVLA-W0 lacks explicit object detections but in-cludes a world model that predicts the next frame. As dis-cussed in Sec. 3, its k most-attended world-model tokens overlap the collision object 3–5 times more often than an equally sized random sample. We define the hazard-token set H as the top 2% of world-model tokens by attention at t0. A sensitivity analysis shows that our findings are robust to the choice of threshold (Sec. B). 
+
+Teacher. The teacher is identical to the frozen action expert, except that it assigns greater attention to hazard tokens. This is achieved through log-gain bias . In layer ℓ, head h and query q, the action expert attends to the VLM-cache with 
+
+Aℓ,h q = softmax (︂ Qℓ,h q Kℓ,h ⊤ 
+
+> √d
+
++ β)︂ , (1) 3Target 
+
+> Attention
+> (AT)
+> Target
+> Trajectory
+> (τT)
+> Student
+> Attention
+> (AS)
+> Student
+> Trajectory
+> (τS)
+
+ℒ     
+
+> = training and inference = training only
+> ❄= frozen 🔥 = trainable
+
+# RAWD                  
+
+> Explicit
+> Spatiotemporal
+> Knowledge (p)
+> Qwen-Drive: perception head ❄
+> DriveVLA-W0: world model ❄
+> VLM backbone ❄
+> Vision Encoder ❄
+> Teacher block ❄
+> Random denoising step k,
+> the student's own
+> noisy plan zk
+> Action Expert Student
+> (Q/K-LoRA 🔥 )
+> Teacher block
+> Hazard Tokens H
+> Action Expert with log-gain bias
+> Yes No
+> Accepted?
+> (optional)
+> 𝒞
+> p
+> 𝒞
+> Base plan τb
+> H
+> (A,τ)
+> return ( A,τ)return ( Ab,τb)
+> KV cache ( 𝒞 )
+> Action Expert ( E)❄
+
+Figure 3. RAWD. During training, the frozen action expert E plans a base trajectory τb at a random denoising step k from the student’s noisy state zk . The model’s spatiotemporal signal p (perception head or world model) selects hazard tokens H. The same frozen expert increases attention to H, producing the teacher’s attention and trajectory. An optional, model-specific self-check determines whether to accept the teacher’s target. Otherwise, the base plan and attention serve as targets. At inference, only the VLM backbone and student run. 
+
+where Qℓ,h q ∈ R1×d is the query of the action token q,
+
+Kℓ,h ∈ RN ×d stacks the keys of the cached tokens N , and d
+
+is the head dimension. The bias β ∈ RN is the only change to the standard attention: it has one entry per cached token, shared across layers, heads and queries. We set its entries to βj = log g for every hazard token j ∈ H and βj = 0 
+
+otherwise, which multiplies each hazard token’s unnormal-ized attention weight by g. We define g as the gain at which the hazard tokens receive as much attention as the rest of the image tokens together, measured offline on NAVSIM’s 
+
+navtrain split ( g = 211 for Qwen-Drive and g = 38 for DriveVLA-W0). Therefore, g is not tuned but measured, with the same rule for both VLAs. This yields the mod-ified attention ¯A and the resulting action-expert trajectory 
+
+τ . Here, ¯A = [ ¯A1, . . . , ¯AL] is the attention averaged over heads and queries at each of the L layers: 
+
+¯Aℓ = 1
+
+nh nqnh∑︂ 
+
+> h=1
+> nq
+
+∑︂ 
+
+> q=1
+
+Aℓ,h q , ℓ = 1 , . . . , L. (2) Qwen-Drive’s perception enables an additional self-check: we accept the modified teacher target ( ¯A, τ ) only if it improves upon the base plan ( ¯Ab, τ b) according to an energy function derived from Qwen-Drive’s perception (see Sec. A). This check is unavailable for DriveVLA-W0, which does not provide explicit bounding boxes. 
+
+Student. The student adds rank-16 LoRA adapters into the query and key projections of all expert layers. The VLM, the perception head or world model, and all other weights stay frozen. The loss is defined as 
+
+L = w[︂ λatt ∑︂ 
+
+> ℓ
+
+KL (︁ ¯AℓT ∥ ¯AℓS)︁ + λτ ρ(τS , τ T )]︂ , (3) where ¯AℓS is the student’s attention in layer ℓ, averaged over heads and queries. τS is its predicted trajectory, and 
+
+ρ is the Smooth-L1 (Huber) loss over the trajectory’s way-points. ¯AℓT and τT are the targets: the teacher’s modi-fied output ( ¯Aℓ, τ ) on accepted frames, or the frozen ex-pert’s base plan ( ¯Aℓb, τ b) otherwise. The hyperparameter 
+
+w weights accepted teacher frames, prioritizing samples where the teacher improves upon the baseline. The co-efficients λatt and λτ weight the attention and trajectory losses. We use attention matching for Qwen-Drive and tra-jectory matching for DriveVLA-W0, and the choice is sup-ported by the ablation in Sec. D. Because only the query and key projections are modified, the student retains the original model’s inference procedure, requiring no perception head, world-model passes, or attention biases. 
+
+## 5. Experiments 
+
+Benchmarks. (1) We perform open-loop evaluation on 
+
+NAVSIM navtest [5] (12,146 scenes), at the official 4 s hori-zon. For Qwen-Drive’s native 5 s plans, we also perform extended NAVSIM evaluations at 5 s. (2) Zero-shot eval-uation is performed on nuReasoning [9], using a new ve-hicle and camera rig. The evaluation dataset consists of 1,000 clips from 506 long-tail drive logs (12,358 annotated frames) scored with the official devkit and with NAVSIM’s PDM scorer. (3) We also conduct closed-loop evaluation in 
+
+AlpaSim [17] on held-out NuRec PAI-AV scenes [16], using 20-second rollouts with non-reactive traffic. We obtain at-fault collision metrics from AlpaSim and also compute time to collision according to NAVSIM’s rule. 
+
+Baselines. We compare RAWD against five baselines. (1) 
+
+Base model : Qwen-Drive and DriveVLA-W0 evaluated zero-shot, without additional training. (2) Plain fine-tuning :the base models fine-tuned with trajectory imitation on the same data and for the same number of training steps as RAWD. (3) Random-token control : a variant of RAWD in 4Table 1. The main results (navtest , 12,146 scenes). The different baselines are presented in Sec. 5. Solved : base failures that the model solves; new : passing scenes it breaks, both as a share of the base failures. The models are trained over 3 seeds, where every seed is significant ( p ≤ 2 · 10 −8, McNemar). We report results for one seed of the braking controllers ( †), which are rule-based and require no training. The full sweep over D and d is in Sec. H. In this table, we report the braking controllers with the fewest collisions on navtest .Collisions TTC violations Model count ( ↓) net ( ↓) solved ( ↑) new ( ↓) count ( ↓) net ( ↓) ∆PDMS ( ↑)Qwen-Drive (base) 196 – – – 546 – –Plain fine-tuning 209 ± 18 +6 ± 9% 11 ± 5% 17 ± 5% 580 ± 31 +6 ± 6% −1.53 ± 0.29                                                                                                                                                                                                                                                      
+
+> RAWD with ground-truth hazard tokens 153 ±8−22 ±4% 26 ±4% 4±0% 455 ±27 −17 ±5% +0 .33 ±0.04
+> RAWD with random token control 178 ±4−9±2% 13 ±1% 4±1% 509 ±4−7±1% +0 .18 ±0.02
+> RAWD without self-check 184 ±23 −6±12% 72 ±2%66 ±13% 414 ±46 −24 ±8% −2.69 ±0.79
+> Braking controller A †(D=3 m/s 2)157 −20% 34% 14% 493 −10% −0.78 Braking controller B †(d=8 m) 172 −12% 33% 21% 495 −9% −0.75
+> RAWD (ours) 139 ±6−29 ±3% 36 ±2% 7±1% 411 ±2−25 ±0% +0.43 ±0.04
+> Qwen-Drive (base, 5s horizon) 481 –––1036 ––RAWD with ground-truth hazard tokens (5s horizon) 409 ±7−15 ±1% 22 ±2% 7±1% 900 ±34 −13 ±3% +0 .64 ±0.08
+> RAWD with random token control (5 s horizon) 452 ±5−6±1% 9±1% 3±0%1000 ±6−3±1% +0 .29 ±0.05
+> RAWD (ours, 5s horizon) 380 ±11 −21 ±2% 29 ±2% 9±0% 841 ±17 −19 ±2% +1.01 ±0.06
+> DriveVLA-W0 (base) 225 –––608 ––Plain fine-tuning 228 ±6+1 ±2% 9±1% 10 ±2% 640 ±14 +5 ±2% +0 .28 ±0.23
+> RAWD with random token control 209 ±3−7±1% 11 ±1% 4±1% 612 ±5+1 ±1% +0.40 ±0.10
+> RAWD (ours) 164 ±2−27 ±1% 31 ±1% 4±1% 495 ±7−19 ±1% +0 .38 ±0.17
+
+which hazard tokens are selected randomly from the vision tokens. This baseline tests whether explicit model knowl-edge improves hazard token selection. (4) Ground-truth hazard tokens (Qwen-Drive only): A variant of RAWD in which hazard tokens are extracted from ground-truth 3D boxes rather than the perception head’s predictions. The self-check trigger continues to use the model’s own per-ception. Thus, the teacher differs only in the hazard token extraction mechanism. (5) Rule-based braking controller :When the self-check flags the base plan, a rule-based con-troller preserves its path and decelerates along it, either at a fixed rate D (controller A) or at a rate sufficient to stop 
+
+d meters before the predicted conflict (controller B). We sweep over D and d (Sec. H) and compare RAWD with the braking controllers that achieve the fewest net collisions. 
+
+Metrics. Because RAWD targets failures on near-saturated benchmarks, we report aggregate scores alongside failure counts for collisions and time-to-collision (TTC) violations. For each failure type, let B be the number of failures in the baseline. We define solved as the fraction of these failures that pass after applying RAWD, and new as the number of previously passing scenes that fail after applying RAWD, divided by B. The net change is solved minus new . We report paired 95% bootstrap confidence intervals and use McNemar’s test for failure counts. 
+
+Training. Every student is trained for 2,000 steps on nav-train with AdamW at a learning rate of 2 × 10 −4 (3 seeds). The protocol is fixed in advance, and we always report the final checkpoint. For closed-loop evaluation, we train on half navtrain , half AlpaSim recordings of PAI-AV scenes disjoint from the evaluation ( NAVSIM + PAI ). For Qwen-
+
+Table 2. navtest sub-scores (×100 , higher is better). Shading: 
+
+best , second , third per column. RAWD shows greatest im-provement in the collision terms (NC, TTC). Method Type NC DAC TTC EP PDMS TransFuser [4] E2E 97.7 92.8 92.8 79.2 84.0 DiffusionDrive [13] E2E 98.2 96.2 94.7 82.2 88.1 AutoVLA [33] VLA 98.4 95.6 98.0 81.9 89.1 ReCogDrive [26] VLA 97.9 97.3 94.9 87.3 90.8 DriveMA [31] VLA 98.7 97.8 95.5 86.7 91.2 RefineDrive [23] (contemporous) VLA 98.7 98.2 95.9 87.2 91.7                               
+
+> Qwen-Drive-RL (reported) VLA 98.6 98.2 95.9 84.8 90.7 DriveVLA-W0 (reported, flow matching) VLA 98.4 95.3 95.2 80.9 87.2 Qwen-Drive-RL (our eval) VLA 98.4 98.1 95.5 84.3 90.2 + RAWD (3 seeds) VLA 98.9 98.3 96.6 83.8 90.7 DriveVLA-W0 (our eval, flow matching) VLA 98.2 94.7 95.0 80.4 86.5 + RAWD (3 seeds) VLA 98.7 95.0 95.9 79.8 86.9
+
+Drive, the perception head used by the teacher is separately adapted to the PAI-AV recordings, but the distillation itself uses no labels. 
+
+5.1. Open-loop evaluation: NAVSIM 
+
+Tab. 1 gives the main open-loop result. For both VLAs, RAWD removes about a quarter to a third of the collisions (29 ± 3% for Qwen-Drive and 27 ± 1% for DriveVLA-W0, over three seeds each) solving 31–36% of the base’s collisions while introducing 4–7%. TTC violations drop by 25% and 19%. The effect holds at Qwen-Drive’s na-tive 5 s horizon ( −21% collisions, −19% TTC), where more of its failures lie. In PDMS the gain is +0 .43 and 
+
++0 .38 (Tab. 2), concentrated in the collision terms, with ego 5100 200 500 1,000 2,000 5,000 scenes with TTC <  T                
+
+> -32% -29% -25% -25% -21% -17% -11% -8% -7% -5% -4%
+> NAVSIM threshold (0.9 s)
+> Qwen-Drive, 4 s horizon (official)
+> base ours (3 seeds)
+> 0.0 0.3 0.6 0.9 1.2 1.5 1.8 2.1 2.4 2.7 3.0
+> TTC threshold T(s)
+> 100 200 500 1,000 2,000 5,000 scenes with TTC <  T
+> -28% -24% -24% -19% -16% -14% -14% -11% -9% -8% -6%
+> DriveVLA-W0, 4 s horizon (official)
+> base ours (3 seeds)
+
+Figure 4. TTC at different thresholds T (navtest ). The plot shows the number of scenes with TTC violations (on a log scale) at threshold T and the relative change. The reduction is greatest for imminent conflicts and diminishes toward 3 s, where most vio-lations arise from ordinary car-following. 
+
+progress slightly lower ( −0.5 to −0.6). The results agree closely across seeds (at most ±0.17 PDMS and ±6 colli-sions). The gains do not depend on static objects: RAWD solves 33% of Qwen-Drive’s collisions with objects mov-ing at ≥ 3 m/s at t0 (DriveVLA-W0: 28%), against 38% (DriveVLA-W0: 30%) with static ones (Sec. C), showing that the increased attention helps for both static and mov-ing hazards. Among the collisions in which the base plan intersects the model’s own forecast, RAWD solves 39%, showing that the gains hold where the knowing–doing gap is most explicit. Fig. 4 reports results across different TTC thresholds on NAVSIM. The reduction is greatest for imminent conflicts (−32 ±3% and −28 ±1% at contact) and diminishes as TTC approaches 3 s. This pattern suggests that RAWD primar-ily addresses hazards the model is close to violating, rather than reducing speed generally. Fig. 6 presents qualitative examples of avoided collisions. 
+
+Ego progress. The trained student brakes selectively with Qwen-Drive as backbone. In scenes where the base plan is collision-free, the median planned distance at 4 s is reduced by only 0.07 m, whereas in scenes where the base plan col-lides, it is reduced by a median of 0.5 m. DriveVLA-W0’s student exhibits more uniform caution, reducing planned 
+
+Table 3. navhard two-stage evaluation using the official NAVSIM v2.2 scorer on 450 + 5,462 scenes. Qwen-Drive Stage 1 Stage 2 EPDMS Base (our eval.) 75.6 40.1 30.4 RAWD (3 seeds) 76.7 ± 0.7 42.0 ± 0.3 32.2 ± 0.5 
+
+Random-token control 75.7 40.5 30.5 1.0 0.5 0.0 0.5 1.0     
+
+> lateral offset (m)
+> 010 20 30 40
+> along the base path (m)
+> Qwen-Drive (209)
+> 1.0 0.5 0.0 0.5 1.0
+> lateral offset (m)
+> DriveVLA-W0 (210)
+
+Figure 5. Collision-avoidance maneuvers. Student plans for ev-ery avoided navtest collision (3 seeds pooled), projected into the base plan’s frame, with the base path aligned to the vertical axis 
+
+distance by approximately 0.5 m in both groups. Despite these differences, ego progress in scenes where the base plan is collision-free decreases by only 1.2% for Qwen-Drive and 1.4% for DriveVLA-W0. This suggests that both students largely preserve progress when the base plan is al-ready collision-free. 
+
+Rule-based braking. A rule that brakes when the model’s constant-velocity forecasts predict a collision with the planned path resolves almost as many collisions as RAWD (33–34% vs. 36%). However, it also brakes in safe scenes and introduces 14–21% new collisions. This limits the to-tal reduction to at most 20% (at 3 m/s 2, the best deceler-ation on navtest) and lowers PDMS by 0.5–1.1 for every deceleration from 1 to 8 m/s 2 (Tab. 1, Tab. 11). Braking harder solves no more collisions: it only adds new ones and, above 4 m/s 2, violates the comfort bound. Addition-ally, the rule reduces ego progress by 1.5–2.6 points (vs. 0.5 for RAWD). Fig. 5 shows all collision-avoidance paths and illustrates that RAWD also avoids collisions through lateral shifts, not only braking. 
+
+navhard. On NAVSIM’s more challenging two-stage benchmark, RAWD improves Qwen-Drive’s EPDMS by 
+
+1.8±0.5 across three seeds, while the random-token control shows little change ( +0 .1; Tab. 3). The base model’s score remains well below those of navhard -specialized methods (EPDMS 41–51), consistent with the baseline models not being state of the art on this benchmark. 
+
+Statistical power. NAVSIM’s navtest split is near-6Qwen-Drive curve      
+
+> Hazard detected Base attention Student attention (ours)
+> car: 1.5× the base attention
+> Base plan Ours
+> Qwen-Drive stopped car
+> car: 1.6× the base attention
+> DriveVLA-W0 curve
+> car: 1.4× the base attention Figure 6. Collision-avoidance examples (navtest ). Three base-plan collisions avoided by RAWD. Rows show Qwen-Drive in a curve, Qwen-Drive behind a stopped car, and DriveVLA-W0 in a curve. After distillation, the student’s attention on hazard tokens increases, without inference-time attention edits. Bird’s-eye views show trajectories at maximum overlap.
+
+saturated, leaving only hundreds of baseline failures. Be-cause both models are evaluated on the same scenes, we use exact paired McNemar tests, which assess only scenes where their outcomes differ. For both VLAs, every seed shows a statistically significant reduction in failures ( p ≤
+
+2 · 10 −8). The reduction is also observed across larger fail-ure pools: at the 5 s horizon (481 collisions and 1,036 TTC violations), throughout the TTC sweep (up to 5,263 near-conflicts, with significant results at every threshold, Fig. 4), and across 12,358 nuReasoning frames (Sec. 5.3). Controls evaluated on the same scenes show no comparable effect. 
+
+5.2. Own knowledge versus external supervision 
+
+RAWD trains the action expert to attend to information al-ready existing in the model. Tab. 1 tests whether the model’s 
+
+own explicit knowledge matters. Raising the attention on random tokens with the same gain solves 7–9% of the colli-sions in both VLAs, against 27%–29% for the model’s own hazard tokens trained on the same data (DriveVLA-W0: collisions p = 3 · 10 −8, TTC p = 7 · 10 −16 ; Qwen-Drive: 
+
+p = 3 · 10 −5 and 7 · 10 −9). More surprisingly, replacing the model’s own hazard tokens with tokens extracted from ground-truth bounding boxes using the same pipeline leaves more collisions ( −22% vs. −29% for RAWD , 3 seeds each). Compared scene by scene, the difference is signifi-cant for collisions and TTC violations (Sec. I). RAWD fixes more of the base model’s collisions, while ground-truth to-kens break fewer passing scenes. 
+
+Comparison with plain fine-tuning. Plain fine-tuning of the same LoRA on the same data and steps, with the logged human trajectory as target, does not reduce collisions for ei-ther VLA (Tab. 1). It shifts Qwen-Drive’s RL-tuned planner toward imitation-based behavior and degrades performance across all failure categories ( −1.5 PDMS). On DriveVLA-W0, it improves PDMS by +0 .28 , driven by off-road and progress, but leaves collisions and TTC unchanged. Against it, RAWD has 27–41% fewer collisions ( p ≤ 2 · 10 −12 ). 
+
+5.3. Zero-shot transfer: nuReasoning 
+
+nuReasoning evaluates transfer to unseen conditions with-out additional training, including a new vehicle, a camera rig with a narrower field of view, and previously unseen cities. The safety gains transfer for both VLAs (Tab. 4): agent collisions drop by 13 ± 1% (Qwen-Drive) and 8 ± 1% 
+
+(DriveVLA-W0, 3 seeds each) under the official devkit, and TTC violations by 5–6%. The gains are smaller than on 
+
+navtest , as expected under the distribution shift. 
+
+5.4. Closed-loop evaluation: AlpaSim PAI-AV 
+
+In closed-loop evaluation, the model’s errors compound over 20 s, on scenes from a different fleet. AlpaSim is not deterministic, and the same model’s TTC outcome differs between rollouts. Therefore, we average three rollouts per scene. Both students lower the agent-ahead TTC infrac-tion, by 7% (Qwen-Drive) and 10% (DriveVLA-W0), sig-nificantly against the base (Tab. 4). For Qwen-Drive the reduction is significant on all three TTC metrics against the base, and on two of three against a random-token control trained on the same data. DriveVLA-W0 beats its control on two TTC-infraction metrics and on at-fault collisions. The control does not differ significantly from the base on any metric. This suggests that the observed gain stems from attending to hazards represented in the model’s own spatiotemporal representation rather than from training on 
+
+PAI-AV images. Applying DriveVLA-W0’s teacher live at inference gives the same TTC reduction as its distilled stu-7Table 4. Beyond navtest. (a) Zero-shot nuReasoning validation (b) Held-out AlpaSim PAI-AV scenes in closed loop (20 s, 3 rollouts per scene, students trained on a mix of NAVSIM and PAI). In the control evaluations, hazard tokens are selected at random from the image tokens. Bold indicates significance (95% bootstrap).                                                                                                                                    
+
+> (a) Zero-shot on nuReasoning (open loop, NAVSIM-trained students, 3 seeds) Qwen-Drive DriveVLA-W0 Failure ( ↓)base →ours net ∆, pp base →ours net ∆, pp Agent collision (official) 5.24% →4.57% −13 %−0.66 ±0.05 9.49% →8.76% −8%−0.73 ±0.10
+> TTC violation (PDM, 4 s) 7.24% →6.85% −5%−0.39 ±0.11 11.36% →10.73% −6%−0.62 ±0.22
+> Collision (PDM, 4 s) 7.48% →7.14% −4% −0.34 ±0.10 11.51% →10.71% −7%−0.80 ±0.27
+> (b) Closed loop on held-out AlpaSim PAI-AV scenes (20 s, NAVSIM + PAI students) Qwen-Drive DriveVLA-W0 Metric ( ↓)Base Ours Control Ours −base Ours −ctrl. Base Ours Control Ours −base Ours −ctrl. TTC, agent ahead 26.7% 24.8% 25.6% −2.0−0.9 33.0% 29.7% 33.8% −3.4−4.2
+> TTC, not behind 41.0% 38.5% 40.1% −2.5−1.746.1% 45.1% 47.4% −1.0 −2.4
+> Min TTC <1s45.2% 43.7% 45.2% −1.4−1.547.0% 47.2% 47.8% +0.3 −0.6 At-fault collision 6.5% 6.2% 6.0% −0.3 +0.2 6.1% 5.2% 6.7% −1.0−1.5
+> Table 5. Inference cost on one A100, batch size 1. Qwen-Drive: 60 navtest scenes. DriveVLA-W0: per planning call in the Al-paSim driver. Latency per plan Qwen-Drive DriveVLA-W0 Base 0.83 s 0.47 s
+> RAWD (LoRA merged) 0.83 s 0.47 s
+> Teacher at inference 1.75 s ( 2.1×)0.90 s ( 1.9×)
+
+dent ( −9% vs. −10% ), and distillation retains the teacher’s closed-loop benefit at no extra inference cost. 
+
+5.5. Distillation versus inference-time steering 
+
+Although the teacher can reduce the knowing–doing gap through inference-time attention steering, distilling its be-havior into a student offers two benefits. (i) Teacher infer-ence incurs approximately twice the computational cost. It must perform a perception-head or world-model pass, gen-erate an initial plan, select the hazard tokens, and gener-ate a second plan, corresponding to 2.1× and 1.9× the la-tency of a base plan (Tab. 5). The student merges its LoRA into the query and key projections and runs without addi-tional latency, as presented in Sec. 4. (ii) The teacher is not better. In closed-loop evaluation, DriveVLA-W0’s teacher applied live lowers the agent-ahead TTC infraction by 9%, while the student lowers the infractions by 10%. On navtest ,the student avoids slightly more collisions than the teacher (−27 ± 1% against −21% ) and receives a higher PDMS (+0 .38 against +0 .32 ). 
+
+## 6. Limitations 
+
+• A spatiotemporal head is required. RAWD relies on a spatiotemporal head from which hazard tokens can be ex-tracted. Future work could extend the approach to VLAs without a perception head or world model, for example, by training a hazard probe directly on the VLA’s internal features. A learned hazard probe could also eliminate the need for the current constant-velocity forecasting. • Language consistency is not studied. RAWD adapts only the action expert and leaves the VLM backbone frozen, meaning that the model’s language output is un-changed. Future work could measure whether the im-proved actions are more consistent with the model’s un-changed language output. 
+
+## 7. Conclusion 
+
+Driving VLAs may carry information about the hazards through their perception modules or world models, yet still plan trajectories that fail to avoid them, suggesting that their action experts do not sufficiently use this information. RAWD addresses this gap by using the model’s own spa-tiotemporal knowledge to guide training and distilling the resulting attention patterns into the action expert. Across two architecturally distinct VLAs and three benchmarks, RAWD reduces open-loop collisions by approximately one-quarter to one-third, generalizes zero-shot to a new vehi-cle, and reduces time-to-collision infractions in closed-loop evaluation. These gains require neither additional inference computation nor ground-truth labels. 8LLM Usage Statement 
+
+Claude Opus 5.5 (Anthropic) assisted throughout this project. Under the authors’ direction, the agent imple-mented experiment and analysis code and visualization scripts, submitted and monitored compute jobs, and com-puted statistics. The authors defined the research ques-tions, methods and constraints, decided which experiments to run, and wrote the final text. Furthermore, the authors verified implementations through reproduction checks and inspection of intermediate outputs and visualizations, and reviewed, edited or approved all LLM-generated content. The LLM checked grammar and also drafted initial versions of some passages, which the authors substantially rewrote. The authors take full responsibility for the paper’s content. 
+
+## Acknowledgments 
+
+We gratefully acknowledge the support of the Wallenberg AI, Autonomous Systems and Software Program (WASP), funded by the Knut and Alice Wallenberg Foundation. We also thank Vinnova for funding this research through the Strategic Vehicle Research and Innovation (FFI) program. The computations were enabled by the Berzelius super-computer at the National Supercomputer Centre (NSC) at Link¨ oping University. 
+
+## References 
+
+[1] Kazi Hasan Ibn Arif, Sajib Acharjee Dip, Khizar Hussain, Lang Zhang, and Chris Thomas. Paint: Paying attention to informed tokens to mitigate hallucination in large vision-language model. arXiv preprint arXiv:2501.12206 , 2025. [2] Kevin Black, Noah Brown, Danny Driess, Adnan Esmail, Michael Equi, Chelsea Finn, Niccolo Fusai, Lachy Groom, Karol Hausman, Brian Ichter, et al. pi 0: A vision-language-action flow model for general robot control. arXiv preprint arXiv:2410.24164 , 2024. [3] Dian Chen, Brady Zhou, Vladlen Koltun, and Philipp Kr¨ ahenb¨ uhl. Learning by cheating. In Conference on robot learning , pages 66–75. PMLR, 2020. [4] Kashyap Chitta, Aditya Prakash, Bernhard Jaeger, Zehao Yu, Katrin Renz, and Andreas Geiger. Transfuser: Imitation with transformer-based sensor fusion for autonomous driv-ing. IEEE transactions on pattern analysis and machine in-telligence , 45(11):12878–12895, 2022. [5] Daniel Dauner, Marcel Hallgarten, Tianyu Li, Xinshuo Weng, Zhiyu Huang, Zetong Yang, Hongyang Li, Igor Gilitschenski, Boris Ivanovic, Marco Pavone, et al. Navsim: Data-driven non-reactive autonomous vehicle simulation and benchmarking. Advances in Neural Information Processing Systems , 37:28706–28719, 2024. [6] Geoffrey Hinton, Oriol Vinyals, and Jeff Dean. Distill-ing the knowledge in a neural network. arXiv preprint arXiv:1503.02531 , 2015. [7] Edward J Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and Weizhu Chen. Lora: Low-rank adaptation of large language models. arXiv preprint arXiv:2106.09685 , 2021. [8] Yihan Hu, Jiazhi Yang, Li Chen, Keyu Li, Chonghao Sima, Xizhou Zhu, Siqi Chai, Senyao Du, Tianwei Lin, Wenhai Wang, et al. Planning-oriented autonomous driving. In 
+
+2023 IEEE/CVF Conference on Computer Vision and Pat-tern Recognition (CVPR) , pages 17853–17862. IEEE, 2023. [9] Zhiyu Huang, Johnson Liu, Rui Song, Zewei Zhou, Ruin-ing Yang, Yun Zhang, Tianhui Cai, Hanyin Zhang, Mingx-uan Gao, Valeria Xu, et al. nureasoning: A reasoning-centric dataset and benchmark for long-tail autonomous driv-ing. arXiv preprint arXiv:2605.31572 , 2026. [10] Bo Jiang, Shaoyu Chen, Qing Xu, Bencheng Liao, Jiajie Chen, Helong Zhou, Qian Zhang, Wenyu Liu, Chang Huang, and Xinggang Wang. Vad: Vectorized scene representation for efficient autonomous driving. In 2023 IEEE/CVF In-ternational Conference on Computer Vision (ICCV) , pages 8306–8316. IEEE, 2023. [11] Moo Jin Kim, Karl Pertsch, Siddharth Karamcheti, Ted Xiao, Ashwin Balakrishna, Suraj Nair, Rafael Rafailov, Ethan Foster, Grace Lam, Pannag Sanketi, et al. Openvla: An open-source vision-language-action model. arXiv preprint arXiv:2406.09246 , 2024. [12] Yingyan Li, Shuyao Shang, Weisong Liu, Bing Zhan, Haochen Wang, Yuqi Wang, Yuntao Chen, Xiaoman Wang, Yasong An, Chufeng Tang, et al. Drivevla-w0: World mod-els amplify data scaling law in autonomous driving. In In-ternational Conference on Learning Representations , pages 7890–7911, 2026. [13] Bencheng Liao, Shaoyu Chen, Haoran Yin, Bo Jiang, Cheng Wang, Sixu Yan, Xinbang Zhang, Xiangyu Li, Ying Zhang, Qian Zhang, et al. Diffusiondrive: Truncated diffusion model for end-to-end autonomous driving. In 2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 12037–12047. IEEE, 2025. [14] Yaron Lipman, Ricky TQ Chen, Heli Ben-Hamu, Maximil-ian Nickel, and Matt Le. Flow matching for generative mod-eling. arXiv preprint arXiv:2210.02747 , 2022. [15] Nicanor Mayumu, Xiaoheng Deng, and Patrick Mukala. Is vla reasoning faithful? probing safety of chain-of-causation in autonomous driving models. arXiv preprint arXiv:2605.17268 , 2026. [16] NVIDIA. Nvidia omniverse nurec: Neural reconstruction and 3d gaussian splatting libraries. https://github. com/NVIDIA/NuRec , 2026. Apache-2.0 License. [17] NVIDIA, Yulong Cao, Riccardo de Lutio, Sanja Fidler, Guillermo Garcia Cobo, Zan Gojcic, Maximilian Igl, Boris Ivanovic, Peter Karkus, Janick Martinez Esturo, Marco Pavone, Aaron Smith, Ellie Tanimura, Michal Tyszkiewicz, Michael Watson, Qi Wu, and Le Zhang. Alpasim: A mod-ular, lightweight, and data-driven research simulator for au-tonomous driving, 2025. [18] Diego Porres, Yi Xiao, Gabriel Villalonga, Alexandre Levy, and Antonio M L´ opez. Guiding attention in end-to-end driv-ing models. In 2024 IEEE Intelligent Vehicles Symposium (IV) , pages 2353–2360. IEEE, 2024. [19] Darshan Nagendra Prasad, Lars Ullrich, and Knut Graichen. 
+
+9Inference-time attention steering for vision-language-action driving models. arXiv preprint arXiv:2608.17095 , 2026. [20] Katrin Renz, Long Chen, Elahe Arani, and Oleg Sinavski. Simlingo: Vision-only closed-loop autonomous driving with language-action alignment. In 2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 11993–12003. IEEE, 2025. [21] Thomas Schmied, J¨ org Bornschein, Jordi Grau-Moya, Markus Wulfmeier, and Razvan Pascanu. Llms are greedy agents: Effects of rl fine-tuning on decision-making abili-ties. In International Conference on Learning Representa-tions , pages 127538–127571, 2026. [22] Charlie Snell, Dan Klein, and Ruiqi Zhong. Learning by distilling context. arXiv preprint arXiv:2209.15189 , 2022. [23] Zhe Sun, Ziyi Luo, Yehao Lu, Lei Zhou, and Xi Li. Refinedrive: Reliable failure-guided learning for vision-language-action driving. arXiv preprint arXiv:2609.35078 ,2026. [24] Qingzi Wang, Xiyang Wu, Guangyao Shi, Dianwei Chen, Xianfeng Yang, and Dinesh Manocha. Act on what you see: Unlocking safe social navigation in vision-language-action models. arXiv preprint arXiv:2606.10495 , 2026. [25] Yan Wang, Wenjie Luo, Junjie Bai, Yulong Cao, Tong Che, Ke Chen, Yuxiao Chen, Jenna Diamond, Yifan Ding, Wen-hao Ding, et al. Alpamayo-r1: Bridging reasoning and action prediction for generalizable autonomous driving in the long tail. arXiv preprint arXiv:2511.00088 , 2025. [26] Kaixin Xiong, Xiangyu Guo, Fang Li, Sixu Yan, Gangwei Xu, Lijun Zhou, Long Chen, Haiyang Sun, Bing Wang, Kun Ma, et al. Recogdrive: A reinforced cognitive framework for end-to-end autonomous driving. In International Conference on Learning Representations , pages 157518–157556, 2026. [27] Sergey Zagoruyko and Nikos Komodakis. Paying more at-tention to attention: Improving the performance of convolu-tional neural networks via attention transfer. arXiv preprint arXiv:1612.03928 , 2016. [28] Jiacheng Zhang, Feng Liu, Chao Du, and Tianyu Pang. Adavboost: Mitigating hallucinations in lvlms via token-level adaptive visual attention boosting. arXiv e-prints , pages arXiv–2602, 2026. [29] Qingru Zhang, Chandan Singh, Liyuan Liu, Xiaodong Liu, Bin Yu, Jianfeng Gao, and Tuo Zhao. Tell your model where to attend: Post-hoc attention steering for llms. In In-ternational Conference on Learning Representations , pages 42411–42430, 2024. [30] Zhejun Zhang, Alexander Liniger, Dengxin Dai, Fisher Yu, and Luc Van Gool. End-to-end urban driving by imitat-ing a reinforcement learning coach. In 2021 IEEE/CVF In-ternational Conference on Computer Vision (ICCV) , pages 15202–15212. IEEE, 2021. [31] Weicheng Zheng, Yixin Huang, Qiao Sun, Derun Li, et al. Drivema: Rethinking language interfaces in driving vlas with one-step meta-actions. arXiv preprint arXiv:2605.31271 ,2026. [32] Xin Zhou, Zongchuang Zhao, Zhibo Yang, Mingsheng Li, Humen Zhong, Shuai Bai, Du Chu, Ruizhe Chen, Zhaohai Li, Jun Tang, et al. Qwen-drive-1.0: An initial step towards a vision-language foundation model for autonomous driving. 
+
+arXiv preprint arXiv:2609.00111 , 2026. [33] Zewei Zhou, Tianhui Cai, Seth Zhao, Yun Zhang, Zhiyu Huang, Bolei Zhou, and Jiaqi Ma. Autovla: A vision-language-action model for end-to-end autonomous driv-ing with adaptive reasoning and reinforcement fine-tuning. 
+
+Advances in Neural Information Processing Systems , 38: 27920–27956, 2026. 
+
+10 Appendix A. Teacher design 
+
+In the main text, Sec. 4 and Fig. 3 describe the components of RAWD shared by both VLAs. Here, we detail implementation differences arising from their distinct spatiotemporal representations. 
+
+A.1. Qwen-Drive 
+
+The teacher operates in three steps: (1) a trigger activates the teacher in data samples identified as unsafe from the model’s spatiotemporal perception; (2) a hazard selection mechanism selects the hazard tokens; and (3) a self-check accepts the modified attention and trajectory targets only if they improve on the base plan. 
+
+(1) Trigger. First, a base plan is obtained from the frozen action expert. A conflict occurs when (i) any corner of the planned ego bounding box ( t1: T ) leaves its perceived drivable area, or (ii) when the planned ego box collides with a vehicle detection ,extrapolated according to its estimated velocity. The model’s perception predicts the failure its plan is about to commit. With the intuition that drivers should attend to near-collision objects, we also define a near-conflict trigger where the teacher is additionally triggered on near-conflict scenarios (Tab. 6). We define a hazard energy , based on the model’s explicit spatiotemporal knowledge. The hazard energy is non-zero already when the plan comes within a margin of the hazard object, described by 
+
+E = Edrv + Ecol , (4) 
+
+Edrv = 14T
+
+> T
+
+∑︂ 
+
+> t=1 4
+
+∑︂ 
+
+> q=1
+
+[︁ 
+
+md − d(ct,q )]︁ 2+, (5) 
+
+μt,j = ∆ ⊤
+
+> t,j
+
+(︁ Σego  
+
+> t
+
++ Σ j)︁ −1∆t,j , ∆t,j = pego  
+
+> t
+
+− pt,j , (6) 
+
+Ecol = 1
+
+T
+
+> T
+
+∑︂ 
+
+> t=1
+
+∑︂ j[︁ 
+
+mc − μt,j ]︁ 2+. (7) Here, t = 1 , . . . , T indexes the plan’s simulated time steps, and ct,q denotes the coordinates of corner q of the ego vehicle at step t, where q ∈ { 1, 2, 3, 4}. The function d(·) gives the signed distance to the nearest non-drivable cell in the model’s perceived map (positive on the road). The drivable-area margin is md = 0 .3 m. The ego vehicle’s center is pego  
+
+> t
+
+, and pt,j 
+
+is the center of detection j, extrapolated using its estimated velocity. The matrix Σ = R(ψ) diag (︁ (ℓ/ 2) 2, (w/ 2) 2)︁ R(ψ)⊤
+
+describes a vehicle as an ellipse, with length ℓ, width w, and heading ψ, and μt,j ≤ 1 indicates that the two vehicles overlap. The collision margin is mc = 1 .5. Finally, [·]+ = max( ·, 0) , so E = 0 when the plan satisfies both margins. 
+
+(2) Hazard selection. The trigger in (1) identifies conflict and near-conflict scenes from the dataset. The hazard selection mechanism identifies the hazard-relevant image tokens at t0. This part requires no forecast, but needs only current-frame detections. For each sample flagged by the trigger, we select detections in the driving corridor , defined as the region 0–40 m ahead and within ±2.5 m laterally. We project their bounding boxes onto the image tokens to obtain the hazard tokens H.The attention of these hazard tokens is modified according to Sec. 4. 
+
+(3) Self-check. We check the teacher’s attention-modified plan against the model’s explicit perception and accept it as a training target only if it introduces no new conflict, and at least halves the hazard energy of an existing conflict. We distill accepted samples with weight w = 2 (Eq. (3)). For rejected samples, we use the frozen model’s base plan and attention, 
+
+( ¯Ab, τ b), as the target, anchoring the student to the base model with w = 1 . The self-check is important: Tab. 6 shows how it reduces the number of introduced collisions significantly ( 97% → 0% ). 11 Table 6. Qwen-Drive trigger variants (teacher) evaluated on 1,923 navtest scenes: 196 collisions, 227 off-road events, and 1,500 passing scenes. This is a teacher-only analysis; no student training is included. Entries are percentages of the 196 baseline collisions. Solved 
+
+denotes collisions removed, and New denotes collisions introduced. Net is New minus Solved . The results show the importance of the near-conflict trigger and the self-check. Applied in every scene Self-check-accepted scenes Teacher design Solved ( ↑) New ( ↓) Net ( ↓) Solved ( ↑) New ( ↓) Net ( ↓)
+
+Conflict trigger 45% +97% +52% 8% 0% −8% 
+
+Near-conflict trigger (RAWD) 45% +97% +52% 12% 0% −12 %
+
+A.2. DriveVLA-W0 
+
+Because DriveVLA-W0 does not provide explicit bounding boxes, we cannot apply the trigger or the self-check . We use the hazard-selection mechanism described in Sec. 4 in the main text. The equal share rule (Sec. 4) yields g = 38 , and a full sensitivity sweep is reported in Tab. 7. 
+
+Table 7. DriveVLA-W0 teacher gain, full training (seed 0, same recipe; only the gain changes). We use ×38 , DriveVLA-W0’s equal-share gain (Sec. 4), the same rule as Qwen-Drive’s. 
+
+navtest (sensitivity analysis) Gain Collisions TTC ∆PDMS base 225 608 –
+
+×10 194 ( −14%) 535 ( −12%) +0.41 
+
+×30 171 ( −24%) 518 ( −15%) +0.43 
+
+×38 (equal share) 166 ( −26%) 502 ( −17%) +0.50 
+
+×50 163 ( −28%) 493 ( −19%) +0.57 
+
+×100 149 ( −34%) 502 ( −17%) +0.10 
+
+## B. Sensitivity analysis: number of world-model tokens (DriveVLA-W0) 
+
+As described in Sec. 4, DriveVLA-W0 defines the hazard tokens as the k current-frame world-model tokens receiving the most attention, where the default k selects 2% of the image tokens. Tab. 8 reports the analysis from Sec. 3 across different values of k. For every tested k from 1 to 58 (0.2–10% of the image tokens), the selected tokens fall on the collision object 3.3–5.4 times more often than expected based on the object’s share of the image. This suggests that the world model has learned to attend more to dangerous objects. For this analysis, collisions are identified using ground-truth boxes. Panel (b) of Tab. 8 repeats a part of the sweep using the full downstream task: for each k, we recalibrate the gain g, train a student, and evaluate its performance. Neither sweep seeks to identify the optimal k; both assess sensitivity to its choice. We chose k = 2% in advance and did not retune it based on this analysis of navtest .12 Table 8. Sensitivity Sweep over the number of world model tokens k (172 navtest at-fault collisions, 576 current-frame tokens). Bold: used in RAWD. 
+
+(a) Teacher-side sensitivity sweep. Top-k tokens on hazard : the fraction of the k most-attended world-model tokens that lie on the hit object. Hazard’s share of image : the collision object’s tokens as a fraction of all tokens, averaged over collisions. This is the expected fraction for k randomly chosen tokens. “vs. chance” : their ratio, e.g. 16 .9% /4.3% = 3 .9× at k = 11 .top-k tokens’ top-k tokens hazard’s share 
+
+k share of image on hazard of image vs. chance 1 0.2% 23.3% 4.3% 5.4 ×
+
+3 0.5% 19.2% 4.3% 4.5 ×
+
+5 0.9% 17.9% 4.3% 4.2 ×
+
+8 1.4% 17.0% 4.3% 4.0 ×
+
+11 1.9% 16.9% 4.3% 3.9 ×
+
+16 2.8% 17.2% 4.3% 4.0 ×
+
+22 3.8% 17.0% 4.3% 4.0 ×
+
+33 5.7% 16.1% 4.3% 3.8 ×
+
+44 7.6% 15.3% 4.3% 3.6 ×
+
+58 10.1% 14.3% 4.3% 3.3 ×
+
+(b) Training a student at different values of k. Note that the gain g needs to be calibrated for each k.
+
+navtest 
+
+k tokens g collisions (net) TTC net ∆PDMS 3 0.5% 172 −22% −12% +0 .30 
+
+5 0.9% 94 −21% −12% +0 .23 
+
+11 1.9% 38 −26% −17% +0 .50 
+
+22 3.8% 18 −23% −19% +0 .42 
+
+44 7.6% 8 −25% −19% +0 .62 
+
+## C. Hazard vehicle speed analysis 
+
+To test whether RAWD only helps with hazards that need no forecasting, we split the base model’s navtest collisions by the ground-truth speed of the hit object at t0 (Tab. 9). Ground truth is used only for this diagnosis. The analysis is not limited to static objects: 53 of Qwen-Drive’s 193 collisions (DriveVLA-W0: 46 of 217) involve objects moving at ≥ 3 m/s. RAWD solves them at a similar rate to static ones: 33% vs. 38% for Qwen-Drive and 28% vs. 30% for DriveVLA-W0, as means over 3 seeds. The hardest subset is the moving objects whose current footprint the plan does not cross. Avoiding these requires anticipating where the object will be. RAWD still solves 17% of them for Qwen-Drive and 21% for DriveVLA-W0. For Qwen-Drive we also split by whether the model’s own constant-velocity forecast hits its plan. The collisions it foresees are solved at 39% and the others at 36%. 
+
+Table 9. Hazard vehicle speed analysis. Base collisions by the hit object’s true speed at t0 on navtest. Solved : collisions without an at-fault collision after RAWD, mean ± std over 3 seeds. We bin the collisions whose object is present at t0: 193/196 for Qwen-Drive and 217/225 for DriveVLA-W0. In the other 3 and 8, the object first appears 0.5–3.5 s later and has no speed at t0.
+
+Qwen-Drive DriveVLA-W0 Hit object at t0 Coll. Solved Coll. Solved static ( < 0.5 m/s) 92 38 ± 1% 119 30 ± 0% slow (0.5–3 m/s) 48 35 ± 5% 52 38 ± 3% moving ( ≥ 3 m/s) 53 33 ± 4% 46 28 ± 2% all 193 36 ± 2% 217 31 ± 1% 
+
+≥ 0.5 m/s, not through its t0 footprint 18 17 ± 6% 26 21 ± 2% 13 D. Loss terms                                        
+
+> Table 10. Loss terms. Same teacher and student, 2,000 steps. Loss Collisions (net) TTC (net) ∆PDMS
+> (a) Qwen-Drive (navtest 4 s; base 196 / 546)
+> trajectory + attention (3 seeds) 160 ±5(−18%) 478 ±10 (−13%) +0.39 ±0.01
+> trajectory only 161 ( −18%) 472 ( −14%) +0.36
+> attention only (3 seeds) 139 ±6(−29%) 411 ±2(−25%) +0.43 ±0.04
+> (b) DriveVLA-W0 (base 225 / 608)
+> trajectory + attention 174 ( −23%) 499 ( −18%) −0.26
+> trajectory only 166 (−26%) 502 (−17%) +0.50
+> attention only 195 ( −13%) 613 ( +1%) −1.91
+
+Accepted teacher frames receive weight w = 2 ; all others receive w = 1 . Qwen-Drive uses λatt = 10 and λτ = 0 , while DriveVLA-W0 uses λatt = 0 and λτ = 1 . As shown in Tab. 10, the best distillation target differs between the two VLAs: Qwen-Drive learns most from the teacher’s attention, whereas attention-only matching damages DriveVLA-W0’s planner, for which trajectories are the better target. To understand this difference, we examine why attention-only distillation is weaker on DriveVLA-W0. Its teacher is safe: across navtest scenes, it fixes 55 collisions and introduces 11. But its attention is difficult to copy. On 300 navtest scenes, the teacher shifts 23 pp of the action expert’s attention onto the 11 selected tokens. The attention-only student shifts only about half as much, and directs just 5.2% of attention to those tokens, compared with the teacher’s 24.3%. Instead, it spreads attention over other current-frame tokens (+7.5 pp, versus the teacher’s −9.3 pp). As a result, its plans end up 6× farther from the teacher’s than those of the trajectory-only student, and it introduces 402 new off-road scenes, compared with 82. DriveVLA-W0 may struggle to localize the hazard because it has no explicit representation of the selected tokens. They are simply the tokens its world model attends to, chosen anew in each scene. Qwen-Drive, by contrast, defines its hazard tokens using its own 3D detections, image tokens covered by bounding boxes in the driving corridor. Because the model represents these regions explicitly, the student can learn where they are. Consistent with this, attention matching moves Qwen-Drive’s plans only 1.6× as far from the teacher’s as trajectory matching does, compared with 6.1× for DriveVLA-W0. It also introduces no more new failures than trajectory matching: 12 versus 15 collisions and 14 versus 18 off-road scenes. 
+
+## E. Off-road failures 
+
+In addition to addressing collisions, the Qwen-Drive teacher uses the model’s drivable-area map, as described in Sec. A. The direct effect on off-road failures is modest: they decrease from 230 to 208 ± 3 on navtest . We therefore focus on collision outcomes when presenting the results in Sec. 5. Future work may investigate ways to further reduce off-road failures. 
+
+## F. Closed-loop details 
+
+Simulator variation. Re-running the same model on the same scenes changes its TTC outcome in 8–9% of the scenes between two rollouts and 13–16% across three. We therefore average three rollouts per scene. 
+
+AlpaSim nuPlan track. On 1,475 reconstructed navtest scenes with 5 s rollouts, Qwen-Drive’s NAVSIM student passes as many scenes as the base (96.5%; +0 .1 pp [ −0.5, +0 .6]) and lowers the few TTC infractions (7 →4). This supports no regression in domain. Because the baseline has few collisions, there is limited room for improvement on the nuPlan track. 
+
+## G. nuReasoning protocol 
+
+The official nuReasoning scorer flags the logged human trajectory in work zones, and reports an 11.7% collision-failure rate of the ground truth trajectories, almost entirely from static cones beside the lane. Agent collisions are unaffected: along the human trajectory, their rate is 0.2%. For all evaluated models, we report only agent collisions in all validation samples, but report PDM collisions and TTC only on frames where the human trajectory scores clean. DriveVLA-W0 plans 4 s, while the official scorer extrapolates its predictions through a fifth second at constant velocity and yaw rate. As a result, DriveVLA-W0’s NPS is not comparable to Qwen-Drive’s. 14 H. Rule-based braking 
+
+A simpler use of the model’s own knowledge is to brake whenever it predicts a collision, without any training. We apply the self-check of RAWD (Sec. A) to Qwen-Drive’s base plan: detections (score ≥ 0.3) ahead of the ego, extrapolated at constant velocity, against the 4 s plan. This flags 680 navtest scenes. In a flagged scene, the plan keeps its path but its speed profile is replaced, and it is never faster than the base plan along the path. All other scenes keep the base plan. We test two rules (Tab. 11 and Tab. 12): • Controller A, constant deceleration D: we sweep D ∈ { 1, . . . , 8} m/s 2. NAVSIM’s comfort bound is about 4 m/s 2.• Controller B, stop before conflict : the smallest constant deceleration that stops the ego a margin d before the plan’s position at the first predicted hit, capped at Dmax . If stopping in time would need more than Dmax , the ego brakes at Dmax and stops where that allows. We sweep d ∈ { 0, 1, 2, 4, 6, 8} m and Dmax ∈ { 4, 8} m/s 2.Both sweeps are selected on navtest itself, which gives the braking controllers a test-set tuning advantage. Even so, the best setting of either rule stays well behind RAWD. Constant braking at 3 m/s 2 reduces collisions by 20% (RAWD: 29% ) at a cost of −0.78 PDMS (RAWD: +0 .43 ). The best stop rule ( d = 8 m, Dmax = 4 m/s 2) reduces them by 12% at −0.75 . However, they also lose progress in every flagged scene, including the false positives. Braking harder solves no more collisions, and above 4 m/s 2 it violates the comfort bound in up to 158 scenes. The model’s forecast is enough to know that something is wrong. Acting well on it needs the plan to change in a scene-specific way, which a fixed rule cannot provide. 
+
+Table 11. Controller A: constant deceleration (navtest, 4 s). Whenever Qwen-Drive’s own forecasts flag a collision (680 scenes), its plan keeps its path but brakes at a constant deceleration. No deceleration comes close to RAWD: braking harder solves no more collisions, creates new ones, and breaks the comfort bound above 4 m/s 2.Collisions TTC Braking count net solved new count net EC fails ∆PDMS none (base) 196 – – – 546 – 0 –1 m/s 2 166 −15% 29% 14% 505 −8% 0 −0.49 2 m/s 2 160 −18% 33% 14% 501 −8% 0 −0.69 3 m/s 2 157 −20 % 34% 14% 493 −10% 0 −0.78 4 m/s 2 163 −17% 34% 17% 490 −10% 11 −0.87 5 m/s 2 165 −16% 34% 18% 487 −11% 38 −0.92 6 m/s 2 164 −16% 34% 18% 483 −12% 113 −1.02 8 m/s 2 167 −15% 34% 19% 486 −11% 158 −1.10 RAWD (3 seeds) 139 ± 6 −29% 36% 7% 411 ± 2 −25% – +0.43 Table 12. Controller B, stop before conflict (navtest, 4 s). The smallest constant deceleration that stops the ego a margin d before the predicted hit. We sweep d ∈ { 0, 1, 2, 4, 6, 8} m and Dmax ∈ { 4, 8} m/s 2.Collisions TTC 
+
+d Dmax count net solved new count net EC fails ∆PDMS 0 m 8 m/s 2 186 −5% 31% 26% 514 −6% 4 −0.59 1 m 8 m/s 2 183 −7% 33% 26% 501 −8% 5 −0.58 2 m 8 m/s 2 183 −7% 33% 27% 498 −9% 5 −0.61 4 m 8 m/s 2 181 −8% 34% 26% 494 −10% 7 −0.66 6 m 8 m/s 2 173 −12% 34% 22% 495 −9% 16 −0.71 8 m 8 m/s 2 173 −12% 33% 21% 497 −9% 22 −0.79 0 m 4 m/s 2 186 −5% 31% 26% 514 −6% 3 −0.59 1 m 4 m/s 2 183 −7% 33% 26% 501 −8% 3 −0.57 2 m 4 m/s 2 183 −7% 33% 27% 498 −9% 3 −0.61 4 m 4 m/s 2 181 −8% 34% 26% 494 −10% 3 −0.66 6 m 4 m/s 2 173 −12% 34% 22% 495 −9% 3 −0.69 8 m 4 m/s 2 172 −12 % 33% 21% 495 −9% 4 −0.75 
+
+15 I. Own versus ground-truth hazard tokens. 
+
+We compare RAWD and the ground-truth-token control on the same navtest scenes, averaging each scene’s outcome over the three training seeds of each method. The main comparison is shown in Tab. 1 in the main text. Additional statistical details are reported in Tab. 13. 
+
+RAWD GT tokens RAWD − GT 4 s Collisions ( ↓) 139 ± 6 153 ± 8 −14 [−23 , −5]TTC violations ( ↓) 411 ± 2 455 ± 27 −44 [−61 , −27 ]
+
+∆PDMS ( ↑) +0 .43 ± 0.04 +0 .33 ± 0.04 +0 .11 [−0.01 , +0 .23 ]5 s Collisions ( ↓) 380 ± 11 409 ± 7 −28 [−44 , −12 ]TTC violations ( ↓) 841 ± 17 900 ± 34 −59 [−80 , −38 ]
+
+∆PDMS ( ↑) +1 .01 ± 0.06 +0 .64 ± 0.08 +0.37 [+0 .20 , +0 .52 ]Collisions solved / new (4 s) 36% / 7% 26% / 4% Teacher accepted (training frames) 13–14% 8–9% Table 13. Own versus ground-truth hazard tokens (Qwen-Drive, navtest , 12,146 scenes; base: 196 / 546 at 4 s, 481 / 1,036 at 5 s). Both use the same trigger, gain and self-check; only the source of the hazard tokens differs. First two columns: mean ± std over 3 training seeds. Last column: paired difference on the same scenes, each scene’s outcome averaged over the 3 seeds of each method, with a 95% bootstrap interval over scenes. Bold: the interval excludes 0. 
+
+16

@@ -1,0 +1,725 @@
+Title: Scenario-Driven Post-Training of End-to-End Autonomous Driving Models via Dual-Source Trajectory Distillation
+
+URL Source: https://arxiv.org/pdf/2612.42813v1
+
+Published Time: Tue, 29 Dec 2026 03:37:16 GMT
+
+Number of Pages: 19
+
+Markdown Content:
+# Scenario-Driven Post-Training of End-to-End Autonomous Driving Models via Dual-Source Trajectory Distillation 
+
+Wei Liu 1 Fengxiang Guo 1 Yonggang Liu 2 Fuxing Wei 1 Zheng Chen 1∗ Bowen Chen 1∗
+
+> 1
+
+Faculty of Transportation Engineering, Kunming University of Science and Technology, Kunming 650050, China 
+
+> 2
+
+State Key Laboratory of Mechanical Transmissions and the College of Mechanical and Vehicle Engineering, Chongqing University, Chongqing 400044, China 
+
+Abstract: Adapting to complex traffic interactions remains challenging for vision-based end-to-end autonomous driving models. Although corrective post-training can improve planning in targeted scenarios, it may compromise previ-ously learned behaviors. Moreover, simply increasing the volume of training data does not necessarily improve adaptation, while repeatedly computing unchanged planning representations incurs unnecessary computational overhead. To address these challenges, this paper proposes a scenario-driven post-training framework that integrates interactive scenario construction, dual-source trajectory distilla-tion, and planning input reuse. Specifically, an interactive scenario suite termed ADISS-20 is introduced, consisting of 20 routes systematically designed to cap-ture diverse traffic interactions, varying levels of complexity, and different road geometries. Corrections from a privileged teacher are integrated with predictions from the initial model to balance behavioral adaptation and preservation, while frozen planning representations are cached and reused across optimization itera-tions to reduce redundant computation. The proposed framework is instantiated on UniAD and evaluated on Bench2Drive v0.0.4 with the teacher disabled. Us-ing 11,055 corrective samples collected from only 15 active routes, the ADISS-20 correction-only model achieves a mean Driving Score of 44.19 across all 220 routes, exceeding the published UniAD reference of 38.69 by 5.50 points. Among five locally evaluated models on 44 development routes, it achieves the high-est Driving Score of 47.19, outperforming the 46.31 baseline and historical 64-route adaptations scoring 40.15 and 37.22. These results, reinforced by progress– penalty decomposition and matched-budget retention analyses, suggest that care-fully designed interactive scenarios can enable effective closed-loop adaptation with substantially reduced requirements for corrective data collection. 
+
+Keywords: Autonomous driving, closed-loop evaluation, dual-source distillation, imitation learning, trajectory planning. 
+
+1 Introduction 
+
+Vision-based driving planners face two decisions at a pedestrian crossing. They must yield as a pedestrian enters the lane and resume driving once the path clears. A correction that teaches a planner to stop can also change how readily it moves forward in other situations. How can a planner learn from interventions while preserving its response to routine traffic? 
+
+> *
+
+Corresponding authors: Zheng Chen (chen@kust.edu.cn) and Bowen Chen (cbw@stu.kust.edu.cn). Other authors: lw@stu.kust.edu.cn, gfx@kust.edu.cn, andylyg@cqu.edu.cn, wfx@kust.edu.cn. Yonggang Liu and Zheng Chen are Senior Members of the IEEE. arXiv:2612.42813v1 [cs.RO] 26 Dec 2026 Routes (R01–R20) 
+
+> 10 Junctions : 10 Corridors · 21.0–78.2 m
+> Interaction Diversity
+> (11 classes: cut-in, yield, crossing)
+> Interaction Complexity
+> (D1: 3 · D2: 7 · D3: 10 tiers)
+> Road Geometry
+> (junction, elevated, curve, straight)
+
+Dual-Source Sample Acquisition 
+
+> Teacher Correction
+> Student run + teacher takeover
+> Corrective trajectory recording
+> Frame-aligned supervision
+> Verified: 11,055 samples · 15 routes · 25 eps
+> Initial-Model Preservation
+> Initial model (teacher off)
+> Initial-model prediction
+> Normal driving behavior
+> Teacher-off autonomous rollout
+> Sample Processing
+> Validity
+> Check
+> Redundancy
+> Control
+> Scenario
+> Organization
+> Dataset
+> Construction
+
+Compact Dual-Source Post-Training Dataset 
+
+> ADISS-20: 11,055 Corr. (15 routes) | B2D: 59,283 Corr. + 9,449 Anchors
+
+(b) Dual-Source Distillation (UniAD) 
+
+UniAD 
+
+Perception 
+
+> (Frozen upstream)
+
+Prediction 
+
+> (Frozen upstream · 256-D attn.)
+
+Planning   
+
+> (Native Regression Branch)
+> 4 trainable tensors · 68,876 params
+> Dual Distillation
+> Trajectory Supervision
+> Lcorr : Corrective Distillation
+> Privileged Teacher · Route-weighted
+> Teacher (Takeover)
+> Frozen Initial Model
+> Student 6-pt prediction (3.0 s)
+> Lret : Retention Distillation
+> Frozen Initial-Model Prediction
+> Independently Averaged Masked MSE
+
++
+
+Ltotal  = Lcorr  + λR · Lret 
+
+Joint Optimization 
+
+> Same Architecture
+> (Native Regression Head)
+> Dual Supervision
+> (Distinct C & R Sources)
+> Planning Input Reuse
+> (Cached 256-D Feature)
+
+(a) Scenario-Driven Data Construction (c) Closed-Loop Evaluation 
+
+Bench2Drive v0.0.4  
+
+> 220 routes across 12 maps
+> Mean Driving Score
+> UniAD (published)
+
+38.69 44.19  
+
+> External difference
+
++5.50  
+
+> One retained score per route
+> 44 routes Mean Driving Score
+> UniAD Base M0
+
+46.31 47.19 44.55  
+
+> B2D Corr. M1
+
+40.15  
+
+> B2D Mixed M1
+
+37.22     
+
+> 050 100
+> Both models 11,055 corrections Retention variant 560 references
+> Teacher off during evaluation
+> Route attributes
+> ﴾Autonomous References: 560 ADISS‐20 · 9,449 B2D Initial‐Model Anchors﴿
+> ADISS‐20 M2 ﴾corrections﴿
+
+Local development 
+
+> ADISS‐20 M2 ADISS‐20 M2 + Ret.
+
+ADISS‐20 M2 training data 
+
+> ADISS-20 Suite
+
+Figure 1: Scenario-driven post-training and evaluation. (a) Teacher interventions supply corrections, and separate drives by the initial planner M0 supply references. (b) The UniAD trajectory head learns from cached inputs with an optional retention loss. (c) The full Bench2Drive evaluation compares the correction-only model 
+
+M2 with a published UniAD score. Local comparisons pair checkpoints on the same development routes. 
+
+End-to-end systems such as ST-P3 [1] and UniAD [2] learn to plan from camera observations. ThinkTwice explores scalable decoders with camera and LiDAR inputs [3], while DriveAdapter decouples perception from planning [4]. Momentum-aware planning addresses consistency across successive decisions [5]. Once the vehicle acts on a plan, its next observation depends on that de-cision. TrafficSim models how multiple road users interact in simulation [6]. Related work couples prediction and planning in both directions [7], refines candidate trajectories in response to other agents [8], and studies collaborative decisions in mixed traffic [9]. As a vehicle acts on its own pre-dictions, small errors can accumulate and lead it into states rarely seen in demonstrations [10, 11]. 
+
+Selecting corrective examples. Safety-critical interactions are rare in routine driving logs [12]. One way to create such encounters is to perturb the trajectories of surrounding vehicles [13, 14] or sam-ple from a learned traffic prior [15]. CAT incorporates adversarial scenarios into closed-loop train-ing [16]. AuthSim generates safety-critical scenarios for testing [17], and behavior diffusion models simulate the actions of traffic participants [18]. Even within a difficult encounter, only part of the drive may require intervention. Imitation learning methods expose learners to deviations by injecting noise during data collection [19] or let a hu-man expert decide when to take control [20]. A teacher with access to privileged information can also provide supervision for a camera-based policy [21, 22]. Other work uses simulated rollouts to fine-tune tokenized traffic models [23] or learns preferences from expert takeovers [24]. A student may struggle to reproduce decisions based on information its sensors cannot provide [25]. The pro-posed method in Figure 1 uses only commands issued while the teacher controls the vehicle. Each command is paired with the student’s planning input from the same instant. 
+
+Defining what to preserve. Continual learning can preserve earlier predictions through distilla-tion [26] or limit changes to parameters important for earlier tasks [27]. In transfer learning, a related strategy penalizes departures from pretrained weights [28]. Driving policies can also be re-fined using rollouts as demonstrations [29] or by adding specialist modules [30]. Here, a retention loss uses trajectories from separate autonomous drives by the initial planner. The choice of refer-ence matters because UniAD can adjust its waypoints for collision avoidance after the trajectory head has produced them [2]. Even the unchanged head can therefore disagree with the plan sent to the controller. Comparing the initial and adapted heads on identical inputs isolates the change in their predictions. 22. Interaction Taxonomy 
+
+> 4 road-user types; 11 verified CARLA ScenarioRunner classes
+> 3. Complexity Tiers
+> Actor topology & conflict D1: 3 · D2: 7 · D3: 10
+> 4. Road Geometry
+> 10 Junctions : 10 Corr. 15 Ground : 5 Elevated straight, turn & curve
+> 5. Route Composition
+> 20 routes (R01–R20) 21.0–78.2 m (μ=43.2 m) XML waypoint polylines Corrective: 15 active (11,055)
+> D1 (Baseline Rule Navigation) D2 (Single-Source Conflict) D3 (Multi-Agent / Occluded / Tight) 0246810 12 14
+> Number of Routes (Total = 20)
+> 21
+> Total = 3
+> 151
+> Total = 7
+> 5122
+> Total = 10
+> 10 Junctions : 10 Corridors 15 Ground : 5 Elevated Length: 21.0–78.2 m (μ = 43.2 m)
+
+(b) Complexity Stratification & Road Geometry        
+
+> Ground 4-Way Junction (8) Elevated 4-Way Junction (2) Ground Multi-Lane Corridor (7) Elevated Highway Corridor (3)
+> 0246810 12 14
+> Routes Carrying Interaction Label (Multi-Label, out of 20)
+> Bus-Lane Compliance Emergency Vehicle Crossing Occluded Obstacle Emergence Static Obstacle Avoidance Pedestrian Crossing Vehicle Cut-in Two-Wheeler Interaction Crossing Conflict Signalized Intersection Multi-Agent Coupling Following & Braking
+> 2 (10%) 2 (10%) 2 (10%) 2 (10%) 2 (10%) 4 (20%) 4 (20%) 5 (25%) 10 (50%) 11 (55%) 11 (55%)
+> 13/20 routes (65%) carry ≥ 3 labels Corrective takeover: 15/20 active (11,055 frames) 5/20 high-baseline routes (initial score ≥ 60)
+
+(c) Multi-Label Interaction Diversity (11 ScenarioRunner Classes)   
+
+> 1. Route source
+> 20 existing routes in partB.xml based on interactions
+> 6. Supervision
+> Reference frames
+> M2: 0 M2 + Ret.: 560
+> 560 references in the retention variant
+> Route attributes include the road users involved, the complexity of the interaction and the geometry of the road.
+
+(a) Organizing ADISS-20 routes for post-training 
+
+> ADISS-20
+> The ADISS-20 routes use CARLA, ScenarioRunner and the supplied maps. Autonomous reference runs require scripted ego overrides to be disabled.
+
+Figure 2: Organization of the ADISS-20 suite. (a) Six stages from route selection in partB.xml to the collection of corrections and autonomous references. (b) Road geometry across three levels of interaction complexity. (c) Coverage of CARLA ScenarioRunner interaction classes. A route may belong to several classes. 
+
+Connecting offline fit to driving behavior. Comparing training objectives on the same observations requires a consistent input to the trajectory head. Frozen weights alone do not guarantee fixed features if trainable prompts enter upstream attention layers [31]. Building on feature reuse in transfer learning [32], the proposed method caches the output of UniAD’s frozen planning attention and updates only the regression head. This permits repeated comparisons on fixed inputs while leaving the deployed architecture unchanged. Nonreactive simulation evaluates plans against predefined motions of other road users [33]. Closed-loop evaluation in CARLA [34], nuPlan [35], and Bench2Drive [36] also captures how a planner’s actions affect subsequent observations. A planner that proceeds farther may encounter more hazards. Because Driving Score (DS) combines progress and penalties, two planners can obtain similar scores while responding differently to the same hazard. The experiments evaluate UniAD [2] on Bench2Drive (B2D) v0.0.4 [36] with the teacher disabled. The full benchmark measures transfer after training on corrections alone from the ADISS-20 sce-nario suite. Local comparisons pair the planners on the same routes. A separate B2D experiment varies the retention weight at a fixed training budget. Three design choices connect training to evaluation. • The ADISS-20 suite organizes 20 routes by interaction type, complexity, and road geom-etry. A control-authority gate admits corrections only from frames in which the teacher drives. Independent autonomous drives supply retention targets. • A dual-source distillation objective combines route-weighted corrections with an indepen-dently normalized retention loss. Offline tests on held-out routes distinguish changes in the trajectory head from downstream adjustments to the online plan. • A training and evaluation procedure reuses frozen planning features across updates and compares retention settings at equal training budgets. A symmetric decomposition of paired driving scores separates the contributions of route progress and infraction penalties. Sections 2 and 3 describe the method and evaluation protocol. Section 4 relates prediction errors to closed-loop outcomes. Sections 5 and 6 discuss the implications for checkpoint selection and summarize the findings. 32 Problem Formulation and Methodology 
+
+The framework in Figure 1 separates two decisions. Control authority determines which trajectory can serve as a training target. The stage at which that trajectory is recorded determines what the retention loss preserves. Both decisions can be studied on fixed planning inputs before examining how an updated planner behaves in closed loop. 
+
+2.1 Control-Authority Gate and Dual-Source Formulation 
+
+For a multi-camera observation history Hi, the frozen upstream network computes the planning input zi = Fϕinit (Hi). The trainable trajectory head Gθ accumulates predicted displacements to obtain future ego waypoints in the ground plane, ˆ︁ Yi(θ) = Gθ (zi). In UniAD Base M0 [2], the regression branch maps zi ∈ R256 to six waypoints at 0.5 s intervals over a 3.0 s horizon. Its four parameter tensors contain 68,876 trainable parameters. Since the upstream weights ϕinit are fixed and the feature computation is independent of the head, ∂z i/∂θ = 0 . The same cached input can therefore serve every training epoch without changing the inference pipeline, as shown in Figures 1(b) and 3. During corrective rollouts, the student drives while a privileged teacher monitors the ground-truth simulator state. A binary control-authority gate admits a corrective pair (zi, Y Ci ) only while the teacher has control. Each pair links the student’s planning input zi to the teacher’s six-waypoint command Y Ci for the same frame. The gate excludes teacher proposals that were never applied. The target is the plan issued at that instant. Using the subsequent path would mix decisions made in response to later observations. In separate rollouts, including those on the ADISS-20 routes in Figure 2, the frozen initial model M0 drives with the teacher disabled to supply autonomous reference pairs (zj , Y Rj ).Any trigger in Table 1 gives the teacher control for a nominal interval of HT = 2 .0 s. Further triggers within the window do not extend it. The progress test defines desired speed as the mean length of the five segments between consecutive waypoints divided by 0.5 s. Trapezoidal integration over 2.0 s gives the mean gap between the desired speeds of the teacher and student. To avoid repeated takeovers for the same obstacle, the gate suppresses further triggers for that obstacle when both controllers command full braking and ego speed is at most 0.1 m/s.                             
+
+> Table 1: Conditions for Teacher Takeover Condition Decision Rule Collision Predicted oriented boxes of the ego vehicle and a vehicle or pedestrian intersect within 3.0 s (sampled at 0.1 s) with a 0.2 m base margin, plus min(0 .6,0.2t)m for lane-following predictions at time t.Lane exit No unprojected driving or parking waypoint exists, or lateral offset exceeds
+> max(0 ,(wlane −wego )/2−0.2) m. Red light The swept vehicle footprint crosses a red-signal stop line with overlapping lateral extent. Conflict Student throttle ≥0.5with zero brake while teacher brake ≥0.5with zero throttle. Stall Teacher commands propulsion without braking while student net speed over 2.0 s is ≤0.1m/s. Progress gap Under sustained teacher propulsion, the 2.0 s time-averaged teacher-minus-student desired speed reaches 0.8 m/s. Recovery Verified evasive motion, a pending static detour, or obstacle recovery requires intervention, subject to the stationary safeguard. Control returns to the student when the window expires unless recovery from a verified static obstacle requires the teacher to apply throttle without braking.
+
+Two filters apply only to corrective data. The first groups consecutive teacher-controlled frames sampled at 20 Hz into intervention segments. A collision, lane departure, off-road excursion, block-age, timeout, or traffic-light infraction excludes the entire segment, including the approach to a failed recovery. Verified transient signal events while stationary are exempt. The second filter limits the 4Observation 
+
+history  Hi
+
+Hi = { It−k:t , Mt, c}
+
+Frozen 
+
+upstream 
+
+φ0
+
+zi = Fφ0(Hi)
+
+Run once 
+
+Cached planning inputs  zi
+
+(fixed across epochs) 
+
+UniAD: 256-D 
+
+> planning-attention representation
+
+zi = Fφ0(Hi) ∈ ℝ256  (∂ zi/∂ θ = 0) 
+
+> Cache Boundary (UniAD Native)
+> Planning Attention Output → Regression Branch
+> Cache Storage & Repeated Loading
+> Frozen 2,453 upstream tensors extracted once
+
+UniAD  Trainable Regression    
+
+> Branch ( Gθ· 4 tensors)
+> Linear
+> 256→256 ReLU Linear
+> 256→12
+> Cumsum
+> 6×2 pts
+
+Ŷi = Gθ(zi) ∈ ℝ6×2  
+
+> planning_head.reg_branch · 68,876 trainable params
+> Updated Every Epoch Across Both Roles
+> Identical input z iand targets as recompute path
+
+Trajectory supervision 
+
+> Teacher (corrective)
+> Frozen initial model (retention)
+> Student (planned)
+
+L = Lcorr  + λR Lret 
+
+θt ← θt−1  − η∇L
+
+Offline optimization (multi-epoch) 
+
+Cached-input 
+
+training (ours)  Build & cache  
+
+> (once · Cost B)
+
+Epoch 1 
+
+Planning update  L     
+
+> Load zi+ update (Cost I+P)
+
+Epoch 2 
+
+Planning update  L     
+
+> Load zi+ update (Cost I+P)
+
+Epoch  R
+
+Planning update  L     
+
+> Load zi+ update (Cost I+P)
+
+Recompute 
+
+baseline 
+
+Epoch 1   
+
+> Recompute
+> upstream ( U)
+> Planning
+> update L
+> (Cost P)
+
+Epoch 2   
+
+> Recompute
+> upstream ( U)
+> Planning
+> update L
+> (Cost P)
+
+Epoch  R  
+
+> Recompute
+> upstream ( U)
+> Planning
+> update L
+> (Cost P)
+
+Frozen upstream 
+
+> (weights fixed)
+
+Trainable computation 
+
+> (repeat per epoch)
+
+Cached inputs 
+
+> (reused 256-D)
+
+Planning module   
+
+> (update θ)
+
+L Trajectory loss       
+
+> (corrective + retention)
+> Conceptual Scope: B﴾cache build﴿ and U﴾per‐epoch recompute﴿ are unmeasured; RTX 4090 head refits average 0.164–0.181 ms/update 632.7﴾ MiB﴿ from stored inputs.
+
+Figure 3: Reuse of cached planning inputs. The upper panel shows how the frozen network computes each input once for repeated trajectory-head updates under (3). The lower panel compares this workflow with re-computing inputs every epoch. Cache construction cost B and recomputation cost U were not measured on matched sensor histories. The reported timings cover head updates only. 
+
+influence of prolonged stops. For each continuous interval in which both ego speed and initial target speed are at most 0.1 m/s, it retains at most 40 evenly spaced frames, including both endpoints. Let C and R denote the sets of eligible corrections and autonomous references in a minibatch. For sample i with target Yi, the coordinate mean squared error (MSE) over six valid waypoints is 
+
+ℓi(Y ) = 112 
+
+6∑︂ 
+
+k=1 
+
+∥Gθ (zi)k − Yik ∥22 . (1) Route weights limit the influence of routes that yield many corrections. For a sample from route 
+
+ρ(i) in round r, the weight w(r)
+
+i follows from the lookup table Wr as 
+
+w(r)
+
+i ={︃ Wr [ρ(i)] , ρ(i) ∈ dom( Wr ),
+
+1, otherwise . (2) Normalizing the two sources separately gives the distillation objective 
+
+L(θ) = ∑︁ i∈C w(r)
+
+i ℓi(Y C )∑︁ 
+
+i∈C w(r)
+
+i
+
++ λR∑︁ j∈R ℓj (Y R)
+
+|R| , (3) where a source absent from the minibatch contributes zero. When both sources are present, the retention weight λR sets the relative weight of the two mean losses independently of the sample count ratio |C| /|R| .
+
+2.2 Target-Stage Alignment and Route-Disjoint Diagnosis 
+
+An autonomous reference Y Rj can be the online plan f online 
+
+j sent to the controller or the initial-head response Gθinit (zj ) before post-processing. Both use the same coordinate system and prediction horizon. However, UniAD can refine decoded waypoints using occupancy-based collision opti-mization [2]. Whenever this step changes a plan, Gθ (zj ) differs from f online 
+
+j even at θ = θinit .5Using a frozen copy of the initial head on the same input zj aligns the reference with the output being trained. The resulting error measures changes in the head’s predictions without including downstream refinements. To prevent leakage between adjacent frames, the offline diagnostic assigns all corrections and ref-erences from a route to the same side of the split. Each step draws 112 corrective and 16 reference frames from independently shuffled streams. The same minibatch indices apply to correction alone with λR = 0 and to both retention targets with λR = 1 . All variants measure reference drift against the frozen initial head. Errors are averaged within each route and then across routes with equal weight. 
+
+2.3 Symmetric Score Decomposition and Event Exposure 
+
+B2D defines the Driving Score as S = CP , where C is route completion expressed as a percentage and P ∈ [0 , 1] is the multiplier remaining after infraction penalties [36]. For two policies evaluated on the same route, ∆ denotes the value for the second policy minus that for the first. An overbar denotes their arithmetic mean. The score difference decomposes as 
+
+∆S = ¯P ∆C⏞ ⏟⏟ ⏞ 
+
+> progress contribution
+
++ ¯C ∆P⏞ ⏟⏟ ⏞ 
+
+> penalty contribution
+
+. (4) This decomposition assigns half of the interaction term to each contribution. Computing both con-tributions before averaging across routes preserves the pairing between progress and penalties on each route. A planner that travels farther has more opportunities to incur infractions. For a route of length L in meters, completed progress is LC/ 100 ,000 km. Each event rate divides the total count by the sum of completed progress across the same routes. Collisions include contact with vehicles, pedestrians, and static objects. Rule violations include running red lights or stop signs, driving outside the route lane, and failing to yield to emergency vehicles. 
+
+3 Experimental Setup 
+
+3.1 Scenario Suites and Benchmark Partitions 
+
+The experiments evaluate UniAD [2] on two scenario suites. The ADISS-20 suite draws on 20 existing urban and highway routes on the OnSite Part B platform [37]. As Figure 2 shows, the suite covers 11 interaction classes and three complexity levels, with equal numbers of junctions and corridors. Two rounds of teacher-assisted driving yielded 11,055 eligible corrections on 15 routes. Table 2 gives the counts by route and round. The retention variant M ret 2 also used 560 autonomous reference frames. For Bench2Drive [36], the official v0.0.4 route file contains 220 routes spanning 12 CARLA maps and 42 distinct scenario types. The experiments use a split stratified by scenario family, with 132 routes for training, 44 for development, and 44 in reserve. Historical training rollouts supplied 59,283 corrections and 9,449 online references. The correction-only model ADISS-20 M2 used no B2D training data. The published UniAD result provides an external reference for the full benchmark. 1 Local paired comparisons and closed-loop ablations use the 44 development routes. The offline diagnostic in Section 4.2 holds out routes within each training pool. For ADISS-20, it reserves 1,343 corrections from three routes and 167 references from R10 alone. For B2D, it reserves 9,781 corrections from 12 routes and 1,889 references from three routes. The remaining samples serve for fitting. 
+
+> 1The external reference comes from the B2D v0.0.4 release at https://github.com/Thinklab-SJTU/Bench2 Drive/blob/0.0.4/docs/v004_update.md.
+
+6Table 2: ADISS-20 Corrective Frames and Second-Round Route Weights Route Round 1 Added Total W2 Route Round 1 Added Total W2                                                                                               
+
+> R01 200 316 516 4.0000 R11 120 0120 4.0000 R02 442 1,082 1,524 1.8858 R12 ————R03 477 1,208 1,685 1.7045 R13 151 0151 4.0000 R04 375 355 730 2.0535 R14 ————R05 1,976 896 2,872 1.0000 R15 348 453 801 3.0000 R06 160 0160 4.0000 R16 211 211 422 3.0000 R07 166 200 366 4.0000 R17 ————R08 483 441 924 3.1082 R18 120 0120 4.0000 R09 233 231 464 3.0000 R19 ————R10 ————R20 200 0200 4.0000
+> All routes Round 1: 5,662 Added: 5,393 Cumulative: 11,055 Dashes mark routes with high baseline scores and no eligible interventions. Second-round inverse-volume weights W2are shown to four decimal places.
+
+3.2 Adaptation Configuration and Evaluation Protocol 
+
+AdamW updates only the UniAD trajectory regression branch for 200 epochs with batches of 128. The learning rate and weight decay are both 10 −4, and the gradient norm is clipped at 1.0. All runs use FP32 with automatic mixed precision and TF32 disabled. On an RTX 4090, cached inputs yielded mean update times of 0.164–0.181 ms and peak memory use of 632.7 MiB. As Figure 3 indicates, these measurements exclude feature extraction and recomputation. The historical selection rule retained the checkpoint with the lowest training loss over the full pool. It selected epoch 198 for both ADISS-20 variants and epochs 192 and 197 for the B2D correction-only and mixed models, respectively. Offline diagnostics sample epochs 1, 5, 10, 20, 50, 100, 150, and 200. The second round of ADISS-20 training uses the route weights in Table 2. All other runs use unit weights. Historical comparisons do not isolate the effect of retention. The ADISS-20 retention variant M ret 2
+
+received 18,200 updates compared with 17,400 for M2. The historical B2D checkpoints also differed in initialization or update budget. To isolate the retention term, a separate B2D experiment compares λR = 0 and λR = 1 under a matched budget. For each of three training seeds, the two runs share initial weights and shuffled minibatches from the full pool of corrections and online references. Both are evaluated at epoch 200 after 107,400 updates. Seed 1 covers all 44 development routes and seeds 2 and 3 cover a shared stratified subset of 12 routes. This yields 68 pairs across 136 closed-loop runs. In all closed-loop evaluations, the student drives in CARLA 0.9.15 [34] with the teacher disabled. Success requires completion without infractions, except those related to speed. Failed runs retain their native scores whenever available. Native event records take precedence over archived sum-maries. Score decomposition and event rates require complete native logs for both runs in a pair. Historical comparisons use Traffic Manager (TM) seed 0. In the matched-budget ablation, the TM seed for each route stays fixed across training seeds and objectives. Sensitivity checks on pairs with matched sensor settings address differences in auxiliary logging on six routes. The 95% percentile intervals use 10,000 paired bootstrap resamples of routes. Sample standard deviation (SD) describes variation across routes or training seeds. Two-sided Wilcoxon signed-rank tests use nonzero paired route differences without adjustment for multiple comparisons. 74 Results and Analysis 
+
+4.1 Closed-Loop Driving Performance on Bench2Drive 
+
+The full benchmark measures transfer from ADISS-20 to Bench2Drive. The local evaluation com-pares five checkpoints on the same development routes. Only the latter provides route-level pairs with the initial planner. 
+
+Table 3: UniAD Performance Across All 220 Bench2Drive v0.0.4 Routes Evaluation Routes Mean DS Median DS UniAD (published reference) 220 38.69 —ADISS-20 M2 (local 220-route) 220 44.19 31.16 ADISS-20 M2 by terminal state 
+
+Completed 102 70.67 67.50 TickRuntime 84 22.52 23.35 Blocked 34 18.32 17.46 The published reference provides only the mean Driving Score. The last three rows partition the local runs by terminal state. Unfinished drives retain their native scores. 
+
+Transfer across benchmarks. Trained on teacher corrections from ADISS-20 alone, M2 scored 44.19 across all 220 routes in Table 3. This mean exceeds the published UniAD score of 38.69 by 5.50 points. Because the reference comes from a separate evaluation, the gap may reflect differences in the evaluation protocol as well as in the planner. 0 20 40 60 80 100         
+
+> Driving Score
+> 015 30 45 60 75
+> Number of routes
+> 24 22 59 28 8523 6342
+> (a) Terminal states across 220 routes
+> Completed TickRuntime Blocked
+> 020 40 60 80 100
+> Driving Score threshold
+> 025 50 75 100
+> Routes at or above threshold (%)
+> (b) Score distribution by map
+> Town12 (130) Town13 (41) Other maps (49)
+
+Figure 4: Student-only Driving Scores for ADISS-20 M2 on Bench2Drive. (a) Each bar groups routes by score and terminal state. All 42 routes in the highest bin scored 100. (b) Each curve gives the fraction of routes reaching a given score threshold, grouped by map. 
+
+In Figure 4, perfect runs account for the entire top bin and lift the mean above the median. Partial credit also matters. Of the 118 unfinished drives, 116 earned positive scores. The mean was 46.42 on Town12 and 40.98 on the other maps combined. 8Table 4: Student-Only Performance on 44 Development Routes by Checkpoint 
+
+Driving Score Paired Change vs. Local M0 Terminal State Checkpoint Mean Median SD Mean 95% Interval + / = / − Completed Timeout Blocked Logs UniAD Base M0 46.31 35.52 36.88 — — — 19 17 8 41 ADISS-20 M2 47.19 34.06 32.82 +0 .88 [−8.54 , 10 .28] 17/17/10 20 17 7 41 ADISS-20 M ret 2 44.55 33.12 31.03 −1.76 [−10 .22 , 6.00] 14/16/14 23 15 6 44 B2D correction 40.15 30.65 31.28 −6.16 [−16 .24 , 3.85] 13/11/20 10 25 9 44 B2D mixed 37.22 33.22 25.25 −9.09 [−19 .51 , 1.12] 17/6/21 8 29 7 38 
+
+SD is the standard deviation across routes. Signs count gains, ties, and losses relative to M0 before rounding. The last column counts routes with complete event records. Archived summaries supply three missing M0
+
+scores. Using the summary values where records disagree gives a baseline mean of 46.16 and a paired difference of +1 .02 for M2.
+
+Excluding the development routes leaves a mean of 43.10 across the remaining 176 routes. Substi-tuting the earlier development runs for the corresponding benchmark runs gives a full-route mean of 43.92. Excluding routes changes the mix of scenarios, whereas substituting attempts leaves that mix unchanged. 
+
+Paired comparison with the local baseline. On the 44 development routes, M2 ranked first by mean Driving Score in Table 4. Its advantage over the local M0 was only 0.88 points. The median change was zero and the 95% interval ranged from −8.54 to 10 .28 . The Wilcoxon test gave p = 0 .562 .Both historical B2D adaptations scored below M0 despite access to a larger correction pool. Within ADISS-20, the retention variant completed the most routes yet scored 2.64 points below M2. Dif-ferences in training budgets and initialization limit what these comparisons can establish about either the data source or retention. Separating these factors requires comparing objectives at a fixed train-ing budget. 
+
+4.2 Diagnosing the Offline–Closed-Loop Gap 
+
+On routes excluded from fitting, agreement with the teacher measures how well the planner gener-alizes a correction. Agreement with the initial head measures how much of its response to routine traffic survives the update. 1 5 10 20 50 100 150 200 012345                                                     
+
+> 1510 20 50 100 150 200 12345Min: Ep. 100
+> 1.761 →1.982
+> 1510 20 50 100 150 200 036912
+> 1.821 →2.403
+> 1510 20 50 100 150 200 0.0 0.5 1.0 1.5 2.0 2.5 3.0
+> 1510 20 50 100 150 200 1.4 1.6 1.8 2.0 2.2 2.4 2.6 2.8
+> Min: Ep. 5
+> 1.574 →1.952 (+24.05%)
+> 1510 20 50 100 150 200 036912
+> 1.108 →2.493 Online: 2.872
+> ADISS-20 MSE (m²) (a) Teacher on fitting routes (b) Teacher on held-out routes (c) Initial head on held-out routes Bench2Drive MSE (m²) (d) Teacher on fitting routes (e) Teacher on held-out routes (f) Initial head on held-out routes
+> Training epoch Correction only ( λ= 0 )Initial-head retention ( λ= 1 )Online-plan retention ( λ= 1 )
+
+Figure 5: Prediction errors on disjoint routes for ADISS-20 above and B2D below. The first two columns compare teacher fit on training and held-out routes. The last column measures drift from the initial head on held-out references. Dashed lines mark the earliest sampled minimum in held-out teacher error under correction alone. Epochs are equally spaced for display. Markers on retention curves alternate for legibility. 
+
+9When training and held-out errors diverge. Under correction alone, held-out teacher error reached its lowest sampled value at epoch 5 on B2D and epoch 100 on ADISS-20. As Figure 5 shows, B2D training error halved between epochs 5 and 200 while held-out error rose by 24.05%. On ADISS-20, held-out error rose more slowly after its minimum. Adding retention changed the pattern. With targets from the initial head, B2D teacher error on held-out routes was lower at epoch 200 than at epoch 5. Over the same interval, disagreement with the initial head more than doubled on held-out reference routes, even as it fell on the fitting routes. Table 5 shows a similar separation on ADISS-20. Close agreement with the initial planner on the training pool therefore gives little assurance that its behavior will persist elsewhere.                                                                           
+
+> Table 5: Route-Disjoint Prediction Errors at Matched Update Counts Teacher MSE Initial-Head MSE Epoch Target Fit Held Out Fit Held Out ADISS-20 100 None 0.734 1.761 12.734 11.879 100 Head 1.298 2.202 0.041 1.821 100 Online 1.307 2.152 0.041 1.894 200 None 0.491 1.982 13.985 12.675 200 Head 0.929 2.243 0.034 2.403 200 Online 0.934 2.184 0.034 2.285
+> Bench2Drive (B2D)
+> 5None 0.942 1.574 10.110 9.053 5Head 2.265 2.442 1.046 1.108 5Online 2.269 2.438 1.040 1.112 200 None 0.471 1.952 10.715 11.354 200 Head 1.092 2.175 0.166 2.493 200 Online 1.021 2.100 0.209 2.872 Entries are route means of coordinate MSE in m 2. None uses λR= 0 . Head and Online use λR= 1 with different training targets. The last two columns always measure drift from Gθinit .
+
+Target-stage alignment. Before any parameter update, the initial head already differed from the online plan. The mean squared discrepancy was 0.02704 m 2 on B2D and 0.00341 m 2 on ADISS-20. Evaluating a frozen copy of the head on the same inputs reduced both discrepancies to numerical precision. Replaying the last frozen attention block also reproduced the cached B2D inputs to within a maximum absolute error of 1.19 × 10 −6.Using the initial head removes the discrepancy at initialization, but it need not minimize drift after training. At epoch 200, the aligned target yielded less held-out drift than the online target on B2D, whereas the ordering reversed on ADISS-20 in Table 5. 
+
+Braking demands in teacher trajectories. The teacher sometimes prescribed little movement while the vehicle was still traveling at speed. Synchronized speed was available for 11,694 corrective frames from 22 B2D routes. In 123 of these frames, the vehicle was moving faster than 2 m/s but the target path covered less than 0.1 m over the next 3 s. The first waypoint provides a second measure of braking demand. Let d be the chord length from the current position to that waypoint and v the current speed. Assuming constant deceleration over 
+
+∆t = 0 .5 s gives the equivalent deceleration 
+
+aeq = 2∆t(︃ v − d
+
+∆t)︃ , (5) which exceeded 8 m/s 2 in 261 frames, or 2.232% of the synchronized sample. Applying the same threshold to the alternative estimate (v − d/ ∆t)/∆t flagged only 0.385% of frames. Both quantities describe the demand implied by a target trajectory. Neither measures the acceleration executed by the vehicle. 10 In ADISS-20, 4,954 of 11,055 corrective frames had zero displacement at every waypoint. This count describes target geometry alone. Without the speed condition used above, it cannot be inter-preted as a comparable rate of abrupt braking. 
+
+4.3 Progress–Penalty Trade-Offs and Matched-Budget Retention 
+
+Two policies can earn similar scores for different reasons. A longer drive can incur more penalties, while early termination can prevent the vehicle from reaching a conflict. The decomposition in (4) separates the contribution of progress from that of the penalty multiplier. Event rates then indicate which infractions accompanied each change.                                                        
+
+> Table 6: ADISS-20 Transfer on Routes With Complete Paired Event Logs 38 Pairs 41 Pairs Metric M0M2M2Mret 2
+> Completion (%) 60.65 71.47 71.47 73.21 Penalty multiplier 0.743 0.648 0.655 0.592 Completed routes 16 17 19 21 Successful routes 9896Completed progress (km) 2.6052 2.9420 3.2234 3.3628 Collision routes 17 23 25 29 Collisions 27 35 37 47 Collisions/km 10.364 11.896 11.479 13.977 Red-light events 0554Rule events 915 15 18 Rule events/km 3.455 5.098 4.654 5.353 Each rate divides the total event count by completed progress in the same column. The M0and M2runs in each pair used the same GPU and Traffic Manager seed 0.
+
+Greater progress with more infractions. On the 38 routes with complete event records for both M0
+
+and M2, mean completion rose by 10.82 percentage points. Penalties absorbed much of the resulting score gain, leaving a net increase of 3.06 points in Figure 6(a). On the six routes without complete event records, M2 scored 12.94 points below M0 on average, reducing the advantage on the full development split to 0.88 points. Table 6 shows that collisions and rule violations increased even per kilometer of completed progress. Four routes illustrate how an increase in completion can coincide with a lower score. On Route 25134, for example, M2 covered 95.89% of the route compared with 70.24% for M0.Three collisions and a lane violation reduced its score to 18.06. The comparison of M2 with M ret 2 uses a different set of 41 routes with complete event records. The retention variant completed two more routes but achieved three fewer successes. Its mean score fell by 5.02 points, of which penalties accounted for 3.92. Collision density also rose. Completing more routes therefore did not translate into more successful drives. 
+
+Retention at a fixed update budget. The matched B2D comparison holds the initialization, batch sequence, and number of updates fixed within each training seed. Adding retention reduced training error against the reference by 97.98% but increased teacher error by 84.60%. The pooled average displacement error nevertheless fell. As Table 7 illustrates, a single error over both sources can obscure a loss of accuracy precisely on the frames that prompted intervention. 11 −75 −50 −25 0 25 50 75 100                  
+
+> Progress contribution (points)
+> −75 −50 −25 025 50 75
+> Penalty contribution (points)
+> ΔS = 0
+> ΔS< 0 ΔS> 0
+> 14 at (0, 0) 21546 19486 11333
+> 25134
+> Mean ΔS +3.06 Prog. +7.735 Pen. −4.677
+> −75 −50 −25 025 50 75 100
+> Progress contribution (points)
+> −75 −50 −25 025 50 75 ΔS = 0
+> ΔS< 0 ΔS> 0
+> 14 at (0, 0)
+> 14×
+> Mean ΔS +0.93 Prog. −0.429 Pen. +1.363
+
+(a) ADISS-20 M2 − local M0 (n = 38 ) (b) B2D, λR = 1 − λR = 0 ( n = 44 )
+
+Regular Prog. ↑ , DS ↓ Mean Origin (0, 0) Figure 6: Progress and penalty contributions to paired Driving Score changes under (4). The shaded side of the diagonal indicates a score loss up to rounding. Red diamonds mark greater progress with a lower score. Blue circles denote other nonzero pairs. Stars mark the means of all pairs, including 14 at the origin in each panel. The inset in (b) enlarges the origin by 14 ×.
+
+Table 7: Matched-Budget B2D Training Fit and 12-Route Scores Across 3 Seeds 
+
+Metric λR = 0 λR = 1 Difference Reference MSE (m 2) 10 .660 ± 0.437 0.215 ± 0.035 −10 .445 ± 0.456 
+
+Teacher MSE (m 2) 0.495 ± 0.006 0.913 ± 0.030 +0 .419 ± 0.036 
+
+Mixed ADE (m) 1.028 ± 0.007 0.760 ± 0.006 −0.269 ± 0.004 
+
+Driving Score 27 .63 ± 2.59 33 .77 ± 6.49 +6 .14 ± 3.91 
+
+Values are means and sample SDs across three training seeds, with 107,400 updates per arm. Differences precede rounding. The first three rows describe training fit. ADE denotes average displacement error. The last row covers the 12 shared development routes. 
+
+Across all 44 development routes, seed 1 yielded mean scores of 43.01 without retention and 43.95 with retention. The paired difference was +0 .93 points before rounding, with a 95% interval from 
+
+−6.24 to 8.00 . The median difference was zero and the Wilcoxon test gave p = 0 .855 .Retention improved the score on 16 routes, left it unchanged on 14, and lowered it on 14. Figure 6(b) shows how this small net change arose. In contrast to ADISS-20 transfer, the penalty contribution was positive and the progress contribution negative. The event records help explain the difference. Five fewer lane departures accounted for much of the fall in rule violations. Both arms recorded 21 collisions, but the shorter distance with retention raised the collision rate slightly, as shown in Table 8. With retention, three fewer drives reached the destination and three more ended in blockage. 12 Table 8: Exposure-Normalized Event Rates in the Matched-Budget B2D Ablation Routes × Seeds λR Dist. (km) Coll. /km Rules /km 
+
+44 × 1 0 2.8319 21 7.415 13 4.591 
+
+44 × 1 1 2.7440 21 7.653 7 2.551 
+
+12 × 3 0 1.4487 14 9.664 4 2.761 
+
+12 × 3 1 1.6393 17 10.371 5 3.050 Distance is completed progress. Each subset row pools 36 runs and overlaps the full split. For seed 1 the mean score change was +1 .81 on 39 pairs with matched sensors and +1 .86 on 38 pairs without auxiliary bird’s-eye-view capture. 
+
+Across the 12 routes common to all three seeds, retention yielded a larger mean change of +6 .14 
+
+points. Yet the route-clustered 95% interval ranged from −1.82 to 14 .03 , and the direction of change reversed across seeds on five routes in Figure 7. Even with seed 1 fixed, the mean change was +5 .80 
+
+on this subset and −0.89 on the other 32 routes. The larger mean on the subset thus depends in part on which routes enter the comparison. Seed 1 Seed 2 Seed 3 
+
+15102 (T12) 27916 (T05) 26828 (T15) 11333 (T12) 36792 (T13) 35330 (T13) 22584 (T12) 18868* (T12) 3502 (T13) 30283 (T13) 19186† (T12) 24758* (T07) 
+
++56.39 −0.09 +50.55 
+
+−32.93 +20.98 +70.06 +40.43 −5.63 +12.18 +3.66 +41.72 +0.51 +28.70 −3.92 +3.92 0.00 +7.57 +10.09 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 +1.52 −4.45 0.00 0.00 −13.11 −26.68 −33.17 −7.31    
+
+> −20 0+20 +40
+
+Mean ΔDS 
+
++35.62 +19.37 +15.66 +15.29 +9.57 +5.89 0.00 0.00 0.00 −0.98 −4.37 −22.39 
+
+Mean +6.14     
+
+> −60 −30 0+30 +60
+
+(a) Per-seed ΔDS (b) Three-seed mean 
+
+Figure 7: Effect of retention on 12 shared B2D routes under fixed traffic. Changes subtract the score at λR = 0 
+
+from that at λR = 1 . (a) Blue indicates gains and red indicates losses across training seeds. White marks ties. (b) Bars rank routes by their mean change across seeds. The dashed line marks the overall mean. ∗Image logging and the auxiliary sensor differed between arms for seed 1. †Both seed 1 runs raised a warning after scoring. Both native scores are retained. 
+
+The route means in Figure 7 show why averaging over seeds leaves this sensitivity intact. A few large gains lift the subset mean, while several routes yield nearly identical scores under both objec-tives. Repeating the same encounters can reveal variation within each route, but it cannot extend the comparison to other kinds of traffic. 13 4.4 Qualitative Fixed-Input Trajectory Analysis 
+
+Figures 8–10 compare the initial and adapted heads on eight recorded Town12 encounters from the B2D training pool. Both heads receive the same cached features at each frame. The adapted head comes from the historical B2D correction-only checkpoint at epoch 192, labeled M1 in the figures. It is distinct from the ADISS-20 model evaluated on the full benchmark. Calibrated camera views locate the conflict. The corresponding OpenDRIVE maps place each prediction relative to lane boundaries and other traffic. Average displacement error measures agreement with the teacher along the path, whereas final displacement error measures agreement at its endpoint. The figures abbreviate these measures as ADE and FDE. Each overlay starts from one recorded state and shows a plan for the next three seconds. The subse-quent camera frames follow the recorded drive. They cannot reveal what would have happened had the vehicle followed either predicted path. −10 −5 0 5 10               
+
+> Rightward x (m)
+> 0510 15 20 25
+> Forward y (m)
+> (c) Ego-Centric BEV + Offline Plans (F2617)
+> M0 22.4 m M1 5.6 m Teacher 2.6 m
+> F2617 · Fixed 256-D
+> ADE / FDE (m) M0 10.80 / 19.83 M1 1.82 / 3.06
+> M1 ep. 192 · 0 ret.
+> t0 · F2580 (2.90 s) — Approach in Lane 2
+> v = 4.9 m/s · L2 ADE 4.99→0.31 m
+> 0612
+> (b) Road-Aligned OpenDRIVE BEV Evolution
+> [400 Recorded 20 Hz Frames, 10 Windows / 9 Gaps, 1.10–22.00 s, Layer A]
+> t0 (F2580, 2.90 s) · 10 actors · v = 4.9 m/s
+> ← Oncoming Travel dir. →
+> Parked (0 m/s)
+> t1 · F2617 (4.75 s) — Primary · Yield Zone
+> Near (<4.9 m): T 2.6 m
+> v = 3.8 m/s · L2 ADE 10.80→1.82 m
+> 0612
+> Lateral (m)
+> t1 (F2617, 4.75 s) · 10 actors · v = 3.8 m/s
+> t2 · F2820 (14.90 s) — Stopped Yielding
+> Near (<4.9 m) T 0.0 m · M1 0.5 m
+> v = 0.0 m/s · L2 ADE 2.94→0.29 m
+> 0612
+> t2 (F2820, 14.90 s) · 18 actors · v = 0.0 m/s
+> t3 · F2962 (22.00 s) — Merged into Lane 1
+> v = 5.1 m/s · L1 ADE 4.77→0.63 m
+> −60 −50 −40 −30 −20 −10 010 20
+> Longitudinal pos. rel. to Parked Obstacle Actor 7368 at s = 0 m (m)
+> 0612
+> t3 (F2962, 22.00 s) · 20 actors · v = 5.1 m/s
+
+(a) Synchronized CAM_FRONT Sequence with Calibrated 3D→2D Offline Trajectory Projection [Route 19832 · ParkedObstacle · Town12] 
+
+> Layer A: Recorded Ego & Past Trail (solid: 20 Hz, dotted: gap) Layer A: Parked Obstacle (7368) Layer A: Traffic Actors (+ Vel.) Layer B: Initial UniAD M0 Layer B: Privileged Teacher Target Layer B: B2D Corr.-only M1 (ep. 192)
+
+Figure 8: Offline replay of a parked-obstacle encounter on Route 19832 in Town12. (a) The camera sequence follows the recorded vehicle from approach through yielding and stopping to the lane change. (b) Road coor-dinates show its path relative to surrounding traffic. (c) The initial and adapted heads receive the same input at the yield point. Their predicted trajectories are shown alongside the teacher target. 
+
+Yielding before a lane change. In Figure 8, a parked vehicle blocks the current lane. Before merging, the planner must decide how far to advance while waiting for a gap. At the yield point, the initial planner projects 22.4 m ahead. The adapted head shortens that projection to 5.6 m, much closer to the teacher’s 2.6 m target. At standstill, both the teacher and the adapted head predict little movement. Once the recorded vehicle has merged, the adapted prediction again extends along the lane. The sequence shows why the yield point is informative. An indiscriminate preference for shorter paths could reduce the error while stopped but would leave the prediction short of the teacher once traffic starts moving again. 14 (a) Route 10364 · F2902 (20.00 s) Vehicle Turning (Left Turn) (FDE 13.35→2.25 m)    
+
+> T outside left FoV
+> v = 4.0 m/s · 19 actors ADE 6.56→1.26 m
+> −15 010 010 20
+> y (m)
+
+OpenDRIVE BEV (b) Route 14382 · F2845 (14.45 s) Pedestrian Crossing (FDE 17.29→2.11 m)    
+
+> v = 5.0 m/s · 11 actors ADE 7.82→0.77 m
+> −15 010 010 20
+> y (m)
+
+OpenDRIVE BEV 
+
+(c) Route 35418 · F3358 (38.20 s) Crossing Bicycle Flow (FDE 8.75→0.60 m)    
+
+> v = 4.9 m/s · 35 actors ADE 5.25→0.79 m
+> −15 010
+> x (m)
+> 010 20
+> y (m)
+
+OpenDRIVE BEV (d) Route 21411 · F3686 (55.20 s) Side-Lane Hazard (Two-Way) (FDE 12.38→2.11 m)    
+
+> v = 4.2 m/s · 9 actors ADE 6.29→1.11 m
+> −15 010
+> x (m)
+> 010 20
+> y (m)
+
+OpenDRIVE BEV 
+
+Multimodal Positive Cases — Calibrated CAM_FRONT Projection & Ego-Centric Town12 OpenDRIVE BEV (Uniform Scale) 
+
+Layer A: Ego Vehicle Layer A: Traffic Actors (+ Vel.) Layer A: Cyclists Layer B: Initial UniAD M0 Layer B: Privileged Teacher Layer B: B2D Corr.-only M1 (ep. 192) Figure 9: Four Town12 encounters in which the adapted head follows the teacher more closely. The camera and map views show (a) a left turn across traffic, (b) a pedestrian crossing, (c) crossing cyclists, and (d) a hazard in the adjacent lane. Arrows in the error labels indicate the change from the initial to the adapted prediction. 
+
+Path direction and forward travel. The paired views in Figure 9 distinguish changes in path shape from changes in distance. At the left turn, the initial path continues ahead while the adapted path curves into the intended lane. At the pedestrian crossing, adaptation reduces lateral drift. In the en-counters with crossing cyclists and an adjacent-lane hazard, the adapted head shortens the predicted path. In both cases the endpoint moves closer to the teacher target. (a) Route 23199 · F2674 (10.00 s) Control Loss      
+
+> Near (<4.9 m): M1 4.7 m
+> Deterioration · v = 4.8 m/s ADE: 2.63 → 5.90 m
+> −10 −5 0510
+
+Rightward x (m) 
+
+> 0510 15 20 25
+> Forward y (m)
+> FDE: 2.05 → 10.19 m 8 actors
+
+(b) Route 9395 · F3184 (33.55 s) Opposite Vehicle Priority      
+
+> Near (<4.9 m): M1 4.2 m
+> Deterioration · v = 0.6 m/s ADE: 1.97 → 4.53 m
+> −10 −5 0510
+
+Rightward x (m) 
+
+> FDE: 4.39 → 7.88 m 5 actors
+
+(c) Route 11738 · F3511 (41.55 s) Enter Actor Flow      
+
+> Near (<4.9 m): T 0.0 m
+> Residual Error · v = 5.1 m/s ADE: 12.13 → 6.72 m
+> −10 −5 0510
+
+Rightward x (m) 
+
+> FDE: 21.65 → 11.76 m 7 actors
+
+Multimodal Deterioration & Residual-Error Cases — Over-Damped Braking & Incomplete Stopping (Town12, Uniform Scale)     
+
+> Layer A: Ego Vehicle Layer A: Traffic Actors (+ Vel.) Layer B: Initial UniAD M0 Layer B: Privileged Teacher Layer B: B2D Corr.-only M1 (ep. 192)
+
+Figure 10: Fixed-input replay of three Town12 encounters. In (a) and (b), the adapted head predicts too little forward travel even though the teacher and initial planner agree on continued motion. In (c), the prediction moves closer to a stationary target but still extends beyond it. Errors measure deviations of the predicted waypoints from the teacher target. 
+
+When the plan falls short or overshoots. On Routes 23199 and 9395 in Figure 10, the initial planner and the teacher agree that the vehicle should continue for 12–15 m. The adapted head predicts less than 5 m in each case. Route 11738 illustrates the converse problem. The teacher requests an immediate stop while the vehicle is moving at 5.1 m/s. Adaptation reduces the endpoint error but still leaves a substantial overshoot. 15 In the first two cases, adaptation increases an error that was small to begin with. In the last case, the error decreases but the planned endpoint still lies beyond the requested stop. Together, the examples distinguish deterioration from incomplete correction. Fixed-input replay cannot establish whether either prediction would cause a collision, timeout, or blockage in closed loop. 
+
+5 Discussion 
+
+5.1 Choosing a Reference and a Stopping Point 
+
+Preserving a trajectory head and imitating a complete planner are different objectives. If the goal is to retain the response of the original trajectory head, a frozen copy of that head provides a reference on the same input and at the same stage of computation. An online plan answers a different question. It incorporates any changes made by the downstream collision optimizer, so its discrepancy with the updated head can include an error that was already present before training. The distinction matters when selecting a checkpoint. A decrease in teacher error on fitting routes may coincide with poorer agreement on other routes. Even when teacher agreement improves on held-out routes, the planner may depart further from the initial response on routine maneuvers. Both errors should inform checkpoint selection. One prospective stopping rule is to specify an acceptable bound on held-out reference error before training. Among checkpoints that satisfy the bound, the one with the lowest held-out teacher error would be selected. The different timings of the error minima in Figure 5 argue against transferring a fixed epoch count between scenario pools. The proposed rule still requires evaluation in closed loop. 
+
+5.2 Interpreting Progress and Penalties 
+
+A vehicle that stops before a junction has no opportunity to collide with crossing traffic there. A vehicle that proceeds encounters the conflict and may still finish despite incurring a penalty. Com-pletion alone favors the latter outcome, while a count of infractions alone can favor the former. The paired comparisons in Figure 6 illustrate why a small net change in score can mask different behaviors. With ADISS-20 corrections, greater progress outweighed heavier penalties on routes with complete event records. Collision and rule-violation rates also increased after accounting for distance. With B2D retention, fewer rule violations accompanied more blockages. Normalization accounts for distance, but routes of equal length can still expose a planner to very different conflicts. Terminal states and event rates remain necessary for interpreting each contribution. 
+
+5.3 Scope and Limitations 
+
+The full benchmark measures how a planner adapted on ADISS-20 performs across Bench2Drive. A local M0 run on the same full benchmark would be needed to separate adaptation from differences in evaluation conditions. The development routes provide a local contrast, but their limited mileage and the variability across routes leave considerable uncertainty about the effects of correction and retention. The 12 routes repeated across training seeds are part of the development split. They provide no independent test of a checkpoint chosen on those routes. A prospective evaluation would need to fix the stopping rule and retention weight before scoring the selected planner. All experiments update a single UniAD regression head. Decoders that adapt earlier layers require a different cache boundary. The timings cover cached head updates alone. An end-to-end comparison would require timing cache construction and full recomputation on the same sensor histories. 16 6 Conclusion 
+
+The proposed framework separates recovery maneuvers under teacher control from routine driving by the initial planner. Matching the reference to the output of the trainable head makes it possible to measure how much that head changes during adaptation. On the development routes with paired event records, UniAD adapted with corrections alone made more progress than the initial planner, but it also incurred more infractions per kilometer. In a sep-arate comparison at a fixed training budget, retention reduced disagreement with the initial planner during training. The closed-loop results did not establish a consistent score gain. Together, the find-ings motivate a practical test for a post-trained planner. It should yield when a conflict arises and resume progress once the road clears. 
+
+References 
+
+[1] S. Hu, L. Chen, P. Wu, H. Li, J. Yan, and D. Tao. ST-P3: End-to-end vision-based autonomous driving via spatial-temporal feature learning. In Computer Vision – ECCV 2022 , pages 533–549. Springer, 2022. doi:10.1007/978-3-031-19839-7_31. [2] Y. Hu, J. Yang, L. Chen, K. Li, C. Sima, X. Zhu, S. Chai, S. Du, T. Lin, W. Wang, L. Lu, X. Jia, Q. Liu, J. Dai, Y. Qiao, and H. Li. Planning-oriented autonomous driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 17853–17862, June 2023. URL https://openaccess.thecvf.com/content/CVPR2023/html/Hu_Planning-Oriented_Autonomous_Driving _CVPR_2023_paper.html. [3] X. Jia, P. Wu, L. Chen, J. Xie, C. He, J. Yan, and H. Li. Think twice before driving: Towards scalable decoders for end-to-end autonomous driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 21983–21994, 2023. URL https://openaccess.thecvf.co m/content/CVPR2023/html/Jia_Think_Twice_Before_Driving_Towards_Scalable_Decoders_for_End-t o-End_Autonomous_CVPR_2023_paper.html. [4] X. Jia, Y. Gao, L. Chen, J. Yan, P. L. Liu, and H. Li. DriveAdapter: Breaking the coupling bar-rier of perception and planning in end-to-end autonomous driving. In Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV) , pages 7953–7963, Oct. 2023. URL https: //openaccess.thecvf.com/content/ICCV2023/html/Jia_DriveAdapter_Breaking_the_Coupling_Bar rier_of_Perception_and_Planning_in_ICCV_2023_paper.html. [5] Z. Song, C. Jia, L. Liu, H. Pan, Y. Zhang, J. Wang, X. Zhang, S. Xu, L. Yang, and Y. Luo. Don’t shake the wheel: Momentum-aware planning in end-to-end autonomous driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 22432–22441, June 2025. URL https://openaccess.thecvf.com/content/CVPR2025/html/Song_Dont_Shake_the_Wheel_Momentum-A ware_Planning_in_End-to-End_Autonomous_Driving_CVPR_2025_paper.html. [6] S. Suo, S. Regalado, S. Casas, and R. Urtasun. TrafficSim: Learning to simulate realistic multi-agent behaviors. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 10400–10409, 2021. URL https://openaccess.thecvf.com/content/CVPR2021/html/Suo_ TrafficSim_Learning_To_Simulate_Realistic_Multi-Agent_Behaviors_CVPR_2021_paper.html. [7] X. Zhao, K. Li, J. Wang, Y. Hu, H. Ren, and Y. Luo. BIPP: Bidirectional interactive prediction and planning toward safe and efficient autonomous driving. IEEE Trans. Intell. Transp. Syst. , pages 1–17, 2026. doi:10.1109/tits.2026.3730243. Early Access. [8] B. Chen, F. Wei, F. Guo, S. Shen, J. Shen, Z. Chen, and X. Shu. Graph-game candidate-mode refinement for interaction-aware multimodal motion planning. IEEE Trans. Veh. Technol. , pages 1–12, Nov. 2026. doi:10.1109/TVT.2026.3756551. Early Access. [9] B. Chen, J. Zheng, F. Guo, F. Wei, Y. Zhang, Y. Liu, Z. Chen, and S. Shen. Collaborative decision making with hybrid deep reinforcement learning for connected and autonomous vehicles in mixed traffic. IEEE Trans. Intell. Transp. Syst. , 26(10):14750–14763, Oct. 2025. doi:10.1109/TITS.2025.3577603. [10] S. Ross, G. Gordon, and D. Bagnell. A reduction of imitation learning and structured prediction to no-regret online learning. In Proceedings of the Fourteenth International Conference on Artificial Intelligence and Statistics , volume 15 of Proceedings of Machine Learning Research , pages 627–635. PMLR, 2011. URL https://proceedings.mlr.press/v15/ross11a.html. [11] M. Bansal, A. Krizhevsky, and A. Ogale. ChauffeurNet: Learning to drive by imitating the best and synthesizing the worst. In Proceedings of Robotics: Science and Systems , Freiburg im Breisgau, Germany, June 2019. doi:10.15607/RSS.2019.XV.031. URL https://roboticsproceedings.org/rss15/p31.html. 
+
+17 [12] W. Ding, C. Xu, M. Arief, H. Lin, B. Li, and D. Zhao. A survey on safety-critical driving scenario generation—a methodological perspective. IEEE Transactions on Intelligent Transportation Systems , 24 (7):6971–6988, 2023. doi:10.1109/TITS.2023.3259322. [13] J. Wang, A. Pun, J. Tu, S. Manivasagam, A. Sadat, S. Casas, M. Ren, and R. Urtasun. AdvSim: Generating safety-critical scenarios for self-driving vehicles. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition (CVPR) , pages 9909–9918, June 2021. URL https://openaccess.thecvf.com/content/CVPR2021/html/Wang_AdvSim_Generating_Safety-Criti cal_Scenarios_for_Self-Driving_Vehicles_CVPR_2021_paper.html. [14] N. Hanselmann, K. Renz, K. Chitta, A. Bhattacharyya, and A. Geiger. KING: Generating safety-critical driving scenarios for robust imitation via kinematics gradients. In Computer Vision – ECCV 2022 , volume 13698, pages 335–352. Springer, 2022. doi:10.1007/978-3-031-19839-7_20. URL https://www.ecva.net /papers/eccv_2022/papers_ECCV/html/843_ECCV_2022_paper.php. [15] D. Rempe, J. Philion, L. J. Guibas, S. Fidler, and O. Litany. Generating useful accident-prone driving scenarios via a learned traffic prior. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 17305–17315, June 2022. URL https://openaccess.thecvf.com/cont ent/CVPR2022/html/Rempe_Generating_Useful_Accident-Prone_Driving_Scenarios_via_a_Learned_T raffic_Prior_CVPR_2022_paper.html. [16] L. Zhang, Z. Peng, Q. Li, and B. Zhou. CAT: Closed-loop adversarial training for safe end-to-end driving. In Proceedings of The 7th Conference on Robot Learning , volume 229 of Proceedings of Machine Learn-ing Research , pages 2357–2372. PMLR, 2023. URL https://proceedings.mlr.press/v229/zhang23g.html. [17] Y. Yang, X. Lu, Z. Zhang, Z. Wu, G. Li, L. Meng, Z. Ding, and Y. Xue. AuthSim: Toward authentic and effective safety-critical scenario generation for autonomous driving tests. IEEE Trans. Intell. Transp. Syst. , 26(10):16128–16143, Oct. 2025. doi:10.1109/tits.2025.3586608. [18] Z. Huang, Z. Zhang, A. Vaidya, Y. Chen, J. Fernández Fisac, and C. Lv. Versatile behavior diffusion for generalized traffic agent simulation. IEEE Trans. Intell. Transp. Syst. , 27(7):8681–8697, July 2026. doi:10.1109/tits.2026.3662886. [19] M. Laskey, J. Lee, R. Fox, A. Dragan, and K. Goldberg. DART: Noise injection for robust imitation learning. In Proceedings of the 1st Annual Conference on Robot Learning , volume 78 of Proceedings of Machine Learning Research , pages 143–156. PMLR, 2017. URL https://proceedings.mlr.press/v78/lask ey17a.html. [20] M. Kelly, C. Sidrane, K. Driggs-Campbell, and M. J. Kochenderfer. HG-DAgger: Interactive imitation learning with human experts. In Proc. IEEE Int. Conf. Robot. Autom. (ICRA) , pages 8077–8083, May 2019. doi:10.1109/icra.2019.8793698. [21] D. Chen, B. Zhou, V. Koltun, and P. Krähenbühl. Learning by cheating. In Proceedings of the Conference on Robot Learning , volume 100 of Proceedings of Machine Learning Research , pages 66–75. PMLR, 2020. URL https://proceedings.mlr.press/v100/chen20a.html. [22] Z. Zhang, A. Liniger, D. Dai, F. Yu, and L. V. Gool. End-to-end urban driving by imitating a reinforcement learning coach. In Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV) ,pages 15222–15232, 2021. URL https://openaccess.thecvf.com/content/ICCV2021/html/Zhang_End-t o-End_Urban_Driving_by_Imitating_a_Reinforcement_Learning_Coach_ICCV_2021_paper.html. [23] Z. Zhang, P. Karkus, M. Igl, W. Ding, Y. Chen, B. Ivanovic, and M. Pavone. Closed-loop supervised fine-tuning of tokenized traffic models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 5422–5432, June 2025. URL https://openaccess.thecvf.com/content/CV PR2025/html/Zhang_Closed-Loop_Supervised_Fine-Tuning_of_Tokenized_Traffic_Models_CVPR_2 025_paper.html. [24] D. Liu, Y. Gao, D. Qian, Q. Zhang, X. Ye, J. Han, Y. Zheng, X. Liu, Z. Xia, D. Ding, Y. Pan, and D. Zhao. TakeAD: Preference-based post-optimization for end-to-end autonomous driving with expert takeover data. IEEE Robot. Autom. Lett. , 11(2):1738–1745, Feb. 2026. doi:10.1109/lra.2025.3643264. [25] L. Nguyen, M. Fauth, B. Jaeger, D. Dauner, M. Igl, A. Geiger, and K. Chitta. LEAD: Minimizing learner-expert asymmetry in end-to-end driving. In Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR) , pages 39775–39785, June 2026. URL https://openaccess.thecvf.com/content/CVPR2026/html/ Nguyen_LEAD_Minimizing_Learner-Expert_Asymmetry_in_End-to-End_Driving_CVPR_2026_paper .html. [26] Z. Li and D. Hoiem. Learning without forgetting. In Computer Vision – ECCV 2016 , pages 614–629. Springer, 2016. doi:10.1007/978-3-319-46493-0_37. 
+
+18 [27] J. Kirkpatrick, R. Pascanu, N. Rabinowitz, J. Veness, G. Desjardins, A. A. Rusu, K. Milan, J. Quan, T. Ramalho, A. Grabska-Barwinska, D. Hassabis, C. Clopath, D. Kumaran, and R. Hadsell. Overcoming catastrophic forgetting in neural networks. Proceedings of the National Academy of Sciences , 114(13): 3521–3526, 2017. doi:10.1073/pnas.1611835114. [28] X. Li, Y. Grandvalet, and F. Davoine. Explicit inductive bias for transfer learning with convolutional networks. In Proc. Int. Conf. Mach. Learn. , pages 2825–2834, 2018. [29] G. Garcia-Cobo, M. Igl, P. Karkus, Z. Zhang, M. Watson, Y. Chen, B. Ivanovic, and M. Pavone. RoaD: Rollouts as demonstrations for closed-loop supervised fine-tuning of autonomous driving policies. In 
+
+Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR), Findings , pages 1000–1009, June 2026. doi:10.1109/cvprf71909.2026.00101. [30] H. Liu, T. Li, H. Yang, L. Chen, C. Wang, K. Guo, H. Tian, H. Li, H. Li, and C. Lv. Reinforced refinement with self-aware expansion for end-to-end autonomous driving. IEEE Transactions on Pattern Analysis and Machine Intelligence , 48(5):5774–5792, May 2026. doi:10.1109/TPAMI.2026.3653866. URL https://ieeexplore.ieee.org/document/11353028/. [31] M. Jia, L. Tang, B.-C. Chen, C. Cardie, S. Belongie, B. Hariharan, and S.-N. Lim. Visual prompt tuning. In Computer Vision – ECCV 2022 , volume 13693 of Lecture Notes in Computer Science , pages 709–727. Springer, 2022. doi:10.1007/978-3-031-19827-4_41. URL https://www.ecva.net/papers/eccv_2022/pa pers_ECCV/html/4175_ECCV_2022_paper.php. [32] Y. Yang, H.-Y. Chiang, G. Li, D. Marculescu, and R. Marculescu. Cache and reuse: Rethinking the effi-ciency of on-device transfer learning. In Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. Workshops (CVPRW) , pages 8040–8049, June 2024. doi:10.1109/cvprw63382.2024.00803. [33] D. Dauner, M. Hallgarten, T. Li, X. Weng, Z. Huang, Z. Yang, H. Li, I. Gilitschenski, B. Ivanovic, M. Pavone, A. Geiger, and K. Chitta. NAVSIM: Data-Driven Non-Reactive Autonomous Vehicle Sim-ulation and Benchmarking. In Advances in Neural Information Processing Systems , volume 37, pages 28706–28719. Curran Associates, Inc., 2024. doi:10.52202/079017-0902. [34] A. Dosovitskiy, G. Ros, F. Codevilla, A. Lopez, and V. Koltun. CARLA: An open urban driving simulator. In Proceedings of the 1st Annual Conference on Robot Learning , volume 78 of Proceedings of Machine Learning Research , pages 1–16. PMLR, 2017. URL https://proceedings.mlr.press/v78/dosovitskiy17a.h tml. [35] N. Karnchanachari, D. Geromichalos, K. S. Tan, N. Li, C. Eriksen, S. Yaghoubi, N. Mehdipour, G. Bernasconi, W. K. Fong, Y. Guo, and H. Caesar. Towards learning-based planning: The nuPlan benchmark for real-world autonomous driving. In 2024 IEEE International Conference on Robotics and Automation (ICRA) , pages 629–636. IEEE, 2024. doi:10.1109/ICRA57147.2024.10610077. URL https://arxiv.org/abs/2403.04133. [36] X. Jia, Z. Yang, Q. Li, Z. Zhang, and J. Yan. Bench2Drive: Towards Multi-Ability Benchmarking of Closed-Loop End-To-End Autonomous Driving. In Advances in Neural Information Processing Systems ,volume 37, pages 819–844. Curran Associates, Inc., 2024. doi:10.52202/079017-0025. URL https: //papers.nips.cc/paper_files/paper/2024/file/017761f94a1cd66d01c041aff85492c4-Paper-Datasets_and_ Benchmarks_Track.pdf. [37] Z.-z. Wang, Y. Tian, J. Sun, Y. Huang, and R.-j. Yu. Construction and rethinking on public service platform for autonomous driving test. Journal of Traffic and Transportation Engineering , 23(6):1–9, 2023. doi:10.19818/j.cnki.1671-1637.2023.06.001. 
+
+19

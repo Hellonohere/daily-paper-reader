@@ -1,0 +1,878 @@
+Title: SpecDrive: Selective Distillation from Perception Specialists for End-to-End Driving
+
+URL Source: https://arxiv.org/pdf/2612.40291v1
+
+Published Time: Fri, 25 Dec 2026 02:00:43 GMT
+
+Number of Pages: 18
+
+Markdown Content:
+# SpecDrive: Selective Distillation from Perception Specialists for End-to-End Driving 
+
+## Yongjae Cho 1∗ Byounggun Park 1∗ Kyungmin Kim 1∗ Chanyoung Lee 1
+
+## Minwoo Jung 2 Jinhee Na 2 Hawook Jeong 2 Soonmin Hwang 1†
+
+> 1
+
+## Hanyang University, Korea 2RideFlux, Korea 
+
+> 1
+
+{dydwo706, okharry1, tnrud17, lcy1221, soonminh }@hanyang.ac.kr 
+
+> 2
+
+{minwooj40, jhna, hawook }@rideflux.com 
+
+## Abstract 
+
+Standalone perception models encode object geometry and road structure, yet their representations are not op-timized for trajectory planning. Transferring this knowl-edge to an end-to-end driving system requires identify-ing planning-relevant information and teaching the plan-ner how to use it. We propose a selective distillation frame-work that transfers knowledge from pretrained detection and mapping models to a camera-only driving planner through two complementary objectives. Probe-Guided BEV KD trains planning-grounded probes on frozen teacher fea-tures to evaluate candidate trajectories, and uses them to selectively transfer only the BEV features and anchor-level responses that govern planning decisions. Refiner KD uses specialist teacher refiners built on the same frozen fea-tures to evaluate and correct the student’s own candidate trajectories, directly supervising candidate scoring and re-finement. With a ResNet-34 backbone, SpecDrive achieves state-of-the-art results across benchmarks, reaching 93.2 PDMS (NAVSIM-v1) and 92.3 EPDMS (NAVSIM-v2) on 
+
+navtest , 45.7 EPDMS on navhard , and 41.2 HD-Score on HUGSIM. 
+
+## 1. Introduction 
+
+End-to-end driving models map sensor observations di-rectly to a future trajectory [27, 31]. Many recent planners generate a set of candidate trajectories, score each one, and select the best [32, 44, 45, 59]. Each score is computed from the learned scene representation, so a cue that this repre-sentation misses cannot inform the decision. Often, a single cue separates similar candidates: a vehicle ahead may mat-ter only to the faster of two candidates on the same path,  
+
+> *Equal contribution.
+> †Corresponding author. (a) End-to-End
+> Perception
+> Planner
+> GT Labels
+> GT Trajectory
+> (b) Planner Distillation
+> Trajectories
+> &Scores
+> Perception
+> Planner
+> Privileged
+> State
+> Planner
+> Teacher
+> (c) Ours
+> Perception
+> Planner
+> Refiner
+> Perception
+> Specialists
+> Teacher
+> Refiner
+> Probe
+> Candidates
+> Scores
+> 0.9
+> 0.6
+> 0.1
+
+Figure 1. Supervision paradigms. (a) Ground-truth labels and tra-jectories. (b) A planner teacher’s trajectories and scores. (c) Ours: perception specialists transfer planning-relevant cues to the stu-dent’s perception through a probe, and a teacher refiner built on them scores the student’s own candidates. 
+
+and a road boundary only to a candidate shifted slightly to-ward it. A cue’s importance thus depends not on its visual prominence but on whether it changes the ranking of the candidates, so even a small, distant, or subtle cue can de-cide the choice. Existing methods shape this representation either with explicit perception tasks [27, 31, 34] (Fig. 1a) or with latent objectives such as future prediction [40, 43]. The former treats perception as auxiliary supervision under the premise that a planner that perceives better should plan better [67]. Some methods do couple perception with planning, opti-mizing both end to end [27], guiding perception with an-chor trajectories [75], or reweighting perception losses with 1arXiv:2612.40291v1 [cs.CV] 24 Dec 2026 attention learned from the planning loss [66]. Yet standard perception losses still evaluate each prediction against an-notated labels rather than whether a cue affects candidate rankings [54], and reweighting these label-level objectives gives limited control over what a shared representation en-codes [41, 42]. Consequently, critical cues receive little ex-plicit emphasis: better auxiliary perception need not yield better planning [34], and several planners remain compet-itive without perception labels [36, 40, 43], even though planning supervision alone provides only sparse trajectory targets. Perception supervision is thus dense but largely blind to candidates, whereas planning supervision is tar-geted but sparse: what matters is not how much supervision the model receives, but which cues reach its decisions, and in what form. A rich source of such cues lies in perception special-ists, models each trained for a single task such as 3D de-tection [46, 52] or online mapping [10, 35]. They encode fine-grained object geometry and road structure that an end-to-end camera encoder trained on sparse trajectory targets tends to miss. Yet their predictions only approximate the an-notations they were trained on, and output-level targets add little beyond those annotations compared with distilling in-termediate features in informative regions [19, 63]. In driv-ing, feature distillation has likewise outperformed auxiliary BEV segmentation [29] and output-only distillation [77], a gain attributed to the decisions carried in the planner teacher’s features [29]. Perception specialists hold the cues a planner misses but make no such decisions, and imitating all of their features draws in driving-irrelevant content [81] and can even hurt [19, 63]. We therefore keep the student’s auxiliary supervision unchanged and distill mainly what tra-jectory evaluation selects: the cues that separate its candi-dates. Existing distillation offers no such route for perception teachers. Perception teachers have mostly been distilled into perception students, transferring features or predic-tions selected by the teacher’s standalone task [8, 65, 72]. End-to-end planners instead learn from planner teachers through the teacher’s own plans, scores, or intermediate fea-tures [7, 15, 74] (Fig. 1b). Neither selects perception fea-tures by how trajectories are evaluated, nor scores the stu-dent’s own candidates directly. This matters because plan-ning mistakes usually happen among close alternatives: a planner teacher shows which trajectory it favors, rather than the scene cues separating close options or how the student’s own candidates compare (Fig. 1b,c, right). We therefore ask 
+
+what a planner should learn from perception teachers, and how that knowledge should enter its decisions .We answer both questions with SpecDrive (Fig. 1c), a camera-only planner trained by Selective Distillation . It in-troduces two training-only objectives, one on the BEV rep-resentation and one on candidate decisions, both grounded in reading frozen teacher features through trajectory evalu-ation. Probe-Guided BEV KD determines what to transfer. For each frozen teacher, a planning-grounded probe learns to score anchor trajectories from the teacher’s BEV; it then both weights student–teacher BEV alignment by the regions and channels it relies on and aligns the anchor features and scores read from the student’s BEV. Refiner KD deter-mines how this knowledge enters decisions. Refiner KD lets teacher refiners built on the frozen specialists’ scores and laterally correct the student’s own candidates, so that the student refiner learns not only how to judge them but also how to correct them. SpecDrive achieves 93.2 and 93.7 PDMS on NAVSIM-v1 navtest with ResNet-34 and ViT-S backbones, the former the best reported for a camera-only ResNet-34 plan-ner. It also reaches 92.3 and 92.5 EPDMS on NAVSIM-v2 
+
+navtest , 45.7 EPDMS on navhard , and the best HD-Score on HUGSIM among the methods we re-evaluate. Our contributions are as follows: • We complement auxiliary perception supervision by dis-tilling perception specialists selectively around the cues that separate a planner’s candidates. • We propose Probe-Guided BEV KD, which selects BEV cues to transfer by their relevance to trajectory evaluation. • We design Refiner KD, supervising the student refiner’s scoring and correction on its own candidates with spe-cialist teacher refiners. • Our model achieves state-of-the-art performance on NAVSIM-v1, NAVSIM-v2, and HUGSIM, with ablations verifying the effectiveness of our distillation designs. 
+
+## 2. Related Work 
+
+End-to-End Autonomous Driving. End-to-end planners typically learn perception and prediction together with plan-ning [26, 27, 30, 31, 58], while others avoid perception an-notations through latent objectives or planning supervision alone [18, 36, 40, 43, 84]. Many score candidate trajecto-ries and select the best [32, 44, 45, 59, 73], or generate and refine them [17, 47, 48, 85]. In these candidate-based plan-ners, each candidate is scored on the model’s own represen-tation and is thus bounded by what that representation cap-tures, whether the scores are supervised by human demon-strations, rule-based metrics [32, 44, 45, 59, 73], or self-distilled EMA targets [47, 73]. 
+
+Distillation for End-to-End Driving. Most distillation methods for end-to-end driving transfer knowledge from teachers that make or evaluate driving decisions. In simu-lation, privileged experts that observe ground-truth states teach actions and trajectories [6, 68, 78], often while also supervising the student’s intermediate features [29, 68, 77, 78], or serve as a frozen planner behind feature-aligned adapters [28]. On real-world logs, students distill rule-based 2Map Refiner 
+
+> Sec 3.3
+> Refiner KD
+> Perception Head Det Teacher BEV Map Teacher BEV
+
+Student Teacher 
+
+> Planner
+> Sec 3.2
+> Probe-Guided BEV KD
+> Sec 3.3
+> Refiner KD
+> E2E Student BEV
+> Task-aware Score
+> Images
+> BEV Encoder
+> Distillation
+> FFN Corridor S ∙AInteraction C ∙A
+> 𝐿 refinerKD
+> Pretrained Module
+> Lateral Control
+> Kinematic Variants x M
+> Anchor accel + lateral
+> Corridor
+> xN
+> Sec 3.3
+> Refiner KD
+> xN
+> Task-aware Score
+> Lateral Control
+> Corridor
+> Ego Status Corridor Token BEV Token
+> Anchors Map
+> FFN Corridor S ∙AInteraction C ∙A
+> Det Refiner
+> Ego Status Corridor Token BEV Token
+> Anchors Det
+> 𝐿 BEVKD E2E Refiner
+
+Figure 2. Overview of SpecDrive. The student scores anchor trajectories, and a refiner scores and laterally corrects kinematic variants of the top candidates. During training, frozen detection and mapping teachers supervise the student BEV through Probe-Guided BEV KD 
+
+(Sec. 3.2), weighted by a trajectory-scoring probe, and the refiner through Refiner KD (Sec. 3.3), with teacher refiners scoring the same candidates. 
+
+scores over a trajectory vocabulary [39, 45], simulator-selected or future-informed trajectories [7, 62], or the fea-tures and mode probabilities of a planner trained on anno-tated scene states [74]. Others compress a larger planner or full-stack model [15, 33] or distill VLMs and LLMs [4, 14, 22, 70]. Across these approaches, the teacher remains a driving planner, evaluator, or language model rather than a standalone perception specialist. Where perception special-ists have been used [25], the student imitated their features indiscriminately without task selection, which can under-perform auxiliary perception supervision [81]. 
+
+Transferring Perception Knowledge to Planners. Be-yond their own auxiliary tasks, planners have mostly ac-quired perception knowledge from other models at the out-put level, reproducing, for example, the projected boxes of an open-set detector [18] or the pseudo semantic la-bels of a segmentation model [84]. Feature-level transfer has mainly targeted perception students: knowledge distil-lation [23, 55] has moved the knowledge of LiDAR or fu-sion detectors into camera detectors [8, 37, 38, 65, 82, 87], typically by imitating features within ground-truth fore-ground regions [8, 65], and has been extended to online mapping [20, 72] and to multi-task networks built from single-task specialists [41, 42]. In each case, the student solves the teacher’s own task, so that task rather than plan-ning decides what is transferred. A recent planner routes frozen foundation-model priors at the scene level using rule-based scores of drafts made with each prior [51]. We instead transfer dense BEV features from detection and mapping specialists into a planner, weighted by a probe that scores trajectories from the teacher BEV rather than by foreground masks [8, 65] or a planner teacher’s bottleneck [15]; teacher refiners built on the same specialists further score and later-ally refine the student’s own candidates. 
+
+## 3. Method 
+
+We aim to transfer planning-relevant knowledge from pre-trained perception models into an end-to-end planner. Be-cause perception models are trained without planning ob-jectives, effective transfer requires capturing both what 
+
+scene features matter and how to read them for trajectory decisions. As shown in Fig. 2, our student pairs a base plan-ner (Sec. 3.1), which proposes anchor trajectories from a BEV feature Fs, with a trajectory refiner (Sec. 3.3) that rescores and laterally refines the top candidates. During training, frozen 3D detection ( b = det) and online mapping (b = map) teachers guide both modules through Probe-Guided BEV KD (Sec. 3.2) on Fs and Refiner KD (Sec. 3.3) on the refiner. We refer to the two objectives together as 
+
+Selective Distillation .
+
+3.1. Base Planner 
+
+Given sensor observations O, the driving command, and the ego status, an end-to-end planner predicts a future trajec-3Planning-Grounded Probe       
+
+> K,V QDet NC TTC EP 256 Anchors
+> Horizon C·A
+> Student BEV
+> 1×1Adapter FFN Score Head
+> Det Map
+> Ego Status Map DAC LK DDC EP
+> Teacher BEV Spatial Weight Channel Weight Student BEV'
+> ⊗
+> 𝐿 gridKD
+> Teacher BEV
+> Anchor Probe
+> P
+> Student BEV'
+> Q
+> 256 Anchors Ego Status K,V
+> Atŝ
+> t
+> zt
+> Asŝ
+> s
+> zs
+> 𝐿 align
+> Δ
+> zt
+> Δ
+> zs
+> 𝐿 sib Channel-wise Align
+> Anchor Probe
+> P
+> Det Map
+> Anchor Probe
+> P
+> Det Map
+> Teacher BEV
+> Grid KD Probe KD
+
+Figure 3. Probe-Guided BEV KD. An anchor probe Pb, trained on each frozen teacher BEV, provides spatial and channel weights for Grid KD and aligns anchor responses in Probe KD .
+
+tory τ = {(xt, y t, ψ t)}Tf
+
+> t=1
+
+. Our student encodes multi-view camera images into a BEV feature Fs ∈ RHW ×C and at-taches two auxiliary heads to it, one for 3D detection and motion prediction and one for drivable-area segmentation, both supervised by ground-truth labels. For planning, we score a fixed set of anchor trajecto-ries, using the PDM score formula [13, 45] as the scoring rule. Each of K fixed anchor trajectories {τk}Kk=1 is en-coded together with the driving command and ego status into an anchor embedding, forming Q ∈ RK×C , which at-tends to Fs and to the outputs of the auxiliary heads. From each embedding, the planner predicts an offset ∆τk, an im-itation score sim  
+
+> k
+
+, and sub-scores ˆsmk for rule-based driving metrics m such as collision, drivable-area compliance, and progress; the offset and imitation score are supervised by the human trajectory, and the sub-scores by the oracle sub-scores of each anchor from a rule-based evaluator. At in-ference, it selects the anchor k∗ with the highest weighted combination Sk of these scores and outputs τk∗ + ∆ τk∗ ,while the top-ranked candidates under Sk are passed to the refiner (Sec. 3.3). We refer to this model, without distilla-tion or refinement, as the base planner. 
+
+3.2. Probe-Guided BEV KD 
+
+While the auxiliary heads in our base planner (Sec. 3.1) reg-ularize the student BEV at the label level, training a com-pact encoder end-to-end with sparse trajectory targets still struggles to capture the fine-grained 3D geometry and road cues that separate similar candidate trajectories. Pretrained perception specialists offer rich domain priors for 3D ob-ject detection and online map construction, yet not all of their dense features matter for driving decisions. To isolate and transfer the cues that govern candidate choices, we pro-pose Probe-Guided BEV KD (Fig. 3). Rather than mim-icking raw teacher features uniformly, a domain-specific 
+
+Planning-Grounded Probe (Pb) acts as a planning lens on each frozen teacher BEV to pinpoint candidate-critical re-gions, channels, and trajectory responses, guiding both Grid KD in BEV space and Probe KD in query space. 
+
+Planning-Grounded Probe. Because perception teach-ers are trained independently of planning, their BEV fea-tures do not explicitly indicate which spatial regions or fea-ture channels govern trajectory safety. To uncover this struc-ture, we attach a multi-head cross-attention anchor probe 
+
+Pb to each frozen teacher BEV F (b) 
+
+> t
+
+and query it with 
+
+K anchor queries (encoded as in Sec. 3.1; Fig. 3, top). Since all anchors overlap near the ego vehicle and diverge over longer horizons, sharing the same full-trajectory scope across heads blends near- and far-range cues. We therefore partition the attention heads across distinct temporal hori-zons Th and corridor widths σh, covering near-field, mid-field, far-field, and full-horizon zones. For head h, anchor k,and BEV cell u, cross-attention is modulated by a horizon-specific Gaussian corridor bias: 
+
+A(b) 
+
+> h,k,u
+
+= Softmax u(︄ qh,k k⊤
+
+> h,u
+
+√Ch
+
+− γ(b)
+
+> h
+
+2σ2
+
+> h
+
+d2
+
+> h,k,u
+
+)︄ , (1) where Ch is the per-head channel dimension, dh,k,u is the minimum distance from cell u to anchor k within hori-zon Th, and γ(b) 
+
+> h
+
+> 0 is a sigmoid-bounded learnable gate. To prevent the probe from memorizing safety scores solely from static anchor geometry, we omit the query skip-connection and predict domain-specific oracle sub-scores purely from the attended BEV features (e.g., collision and time-to-collision for detection; drivable area and lane keep-ing for mapping), projecting dense perception features into a planning-grounded reference space. 
+
+Grid KD. To transfer spatial scene structure without wasting student capacity on background clutter, Grid KD aligns the 1 × 1 adapted student BEV ˆFs with F (b) 
+
+> t
+
+us-ing probe-guided spatial and channel importance weights (Fig. 3, middle). Specifically, the probe’s key-value projec-tion weights induce channel importance w(b) 
+
+> ch
+
+, while com-bining a uniform grid baseline with the corridor around the top-ranked trajectories and the probe’s cross-attention (ag-gregated across anchors by trajectory proximity, coverage, and safety risk) defines spatial importance w(b) 
+
+> cor
+
+. Weighting both the cell-wise difference Du = ˆFs,u − F (b) 
+
+> t,u
+
+and its spatial gradients ( ∇) by w(b) 
+
+> ch
+
+and w(b) 
+
+> cor
+
+selectively distills 4planning-critical obstacles and road boundaries: 
+
+L(b) 
+
+> grid
+
+=∑︂ 
+
+> u
+
+w(b)
+
+> cor ,u
+
+(︂ ∥Du∥2 
+
+> wch
+
++ λg ∥∇ Du∥2
+
+> wch
+
+)︂ , (2) where ∥v∥2 
+
+> wch
+
+=∑︁ Cc=1 w(b)
+
+> ch ,c
+
+v2 
+
+> c
+
+is the channel-weighted L2
+
+norm and λg weights the spatial-gradient term. 
+
+Probe KD. While Grid KD aligns local BEV geom-etry, Probe KD ensures that the student BEV supports fine-grained trajectory discrimination when queried by the shared frozen probe Pb (Fig. 3, bottom). Feeding ˆFs through 
+
+Pb yields student anchor features zs, attention maps As,and safety predictions ˆρs, along with teacher counterparts 
+
+(zt, A t, ˆρt). As illustrated in Sec. 1, candidates sharing a path at different speeds can be separated by a single cue that only the faster one reaches, such as an obstacle ahead or a boundary in the braking zone. We therefore complement anchor-wise response alignment L(b) 
+
+> align
+
+across (z, A, ˆρ) with a pairwise sibling term matching the teacher’s relative fea-ture shift ∆ij z = zj − zi over such same-path anchor pairs 
+
+(i, j ) ∈ S :
+
+L(b) 
+
+> probe
+
+= L(b) 
+
+> align
+
++ λsib ∑︂ 
+
+> (i,j )∈S
+
+πij ℓ(︁ ∆ij zs, ∆ij zt)︁ , (3) where ℓ(·, ·) measures feature distance, πij weights pairs by anchor importance and safety gap, and λsib balances the sibling term. 
+
+3.3. Candidate Scoring and Refinement 
+
+We define a trajectory refiner as a second stage that oper-ates on the base planner’s proposals rather than on all an-chors. For each candidate trajectory derived from these pro-posals, it predicts the rule-based sub-scores from the BEV features along the candidate’s path and corrects the path. Scoring all K anchors from ego-centric queries (Sec. 3.1) lacks fine-grained spatial resolution along individual candi-date paths, while BEV feature alignment (Sec. 3.2) transfers scene structure without directly supervising how perceptual cues translate into safety judgments or corrective steering. Our refiner addresses the first by reading the BEV in a cor-ridor along each candidate path, and Refiner KD addresses the second. 
+
+Trajectory Refiner. Each of the base planner’s top-ranked proposals is expanded with M kinematic variants that alter its acceleration or shift it laterally, yielding the candidates τc. Speed is thus chosen by comparing scored candidates, as in PDM-Closed [12], rather than regressed, since a learned deceleration offset was rarely activated in our preliminary experiments. For each expanded candidate 
+
+τc, our refiner R extracts coarse global BEV tokens via spa-tial pooling, corridor tokens that each summarize a lateral cross-section of the corridor at one position along the path, and a trajectory-ego token. A Transformer decoder applies self-attention over the trajectory and corridor tokens before cross-attending to the global BEV tokens, predicting rule-based sub-scores ˆpc = {ˆpmc } and lateral control offsets ec
+
+that deform τc into a refined trajectory τ ′
+
+> c
+
+.
+
+Domain-Specific Teacher Refiners. Its training candi-dates Ct, a per-scene subset of the fixed anchors (Sec. 3.1) and their kinematic variants, do not depend on the student, so their oracle sub-score labels ymc are precomputed offline with the official NAVSIM scorer. To prevent teachers from hallucinating out-of-domain cues from static trajectory pri-ors, we supervise each teacher refiner R(b) 
+
+> t
+
+only on the sub-scores that match its perception task, denoted Mb: agent-related ones such as collision for detection, road-related ones such as drivable-area compliance for mapping, and ego progress for both. As candidates have no ground-truth lat-eral correction, lateral controls are supervised, on the un-perturbed anchors near the human trajectory, by a differen-tiable surrogate loss Lsur penalizing soft collisions, off-road excursions, progress loss, and kinematic violations: 
+
+L(b) 
+
+> ref
+
+= 1
+
+|C t|∑︂ c∈C t(︂ 
+
+BCE Mb(︁ ˆpt,c , yc)︁ + λsur Lsur (τ ′
+
+> t,c
+
+))︂ ,
+
+(4) where BCE Mb applies per-metric binary cross-entropy to the sub-scores in Mb.
+
+Refiner KD. During end-to-end student training, the stu-dent refiner Rs operates on-policy on the base planner’s own top proposals and variants Cs. Evaluating the frozen teacher refiners on the same student candidates Cs yields Refiner KD: 
+
+Lref-kd = 1
+
+|C s|∑︂ c∈C s(︂ 
+
+KL (︁ ˜pc∥ˆps,c )︁ + λlat ∥es,c − ¯ec∥1)︂ ,
+
+(5) where KL denotes per-metric binary KL over the distilled sub-scores Mkd , which exclude comfort; the calibrated teacher probabilities ˜pc are routed by domain, with agent-related sub-scores from detection, road-related ones from mapping, and progress and the lateral target ¯ec from their mean. The surrogate loss, the refiner architecture and train-ing details, and our preliminary experiments with a learned longitudinal offset are detailed in the supplementary mate-rial. 
+
+3.4. Training and Inference 
+
+Teacher preparation. Before student training, the pre-trained detection and mapping teachers are frozen and their BEV features F (b) 
+
+> t
+
+are cached once; each teacher refiner 
+
+R(b) 
+
+> t
+
+is then fit on these cached features alone with Eq. (4) and frozen, without running the teacher backbones or the student. 5Student training. The student is trained end to end. Each probe Pb is trained alongside the student on its frozen teacher BEV with its own planning loss LPb (Sec. 3.2), while the distillation losses pass no gradient into it. The stu-dent refiner Rs operates on the base planner’s own top pro-posals and their variants Cs; candidate poses are detached, and refiner gradients reach the shared BEV Fs but bypass the planning and auxiliary heads. An asynchronous evalu-ator scores Cs with a one-epoch lag to provide on-policy labels. The total objective is 
+
+L = Lbase + L(s) 
+
+> ref
+
++ Lref-kd 
+
++∑︂ 
+
+> b∈{ det ,map }
+
+(︂ 
+
+L(b) 
+
+> grid
+
++ L(b) 
+
+> probe
+
++ LPb)︂ , (6) where Lbase comprises the planning losses (offset, imitation, and sub-scores; Sec. 3.1) and the auxiliary detection and segmentation losses, and L(s) 
+
+> ref
+
+applies Eq. (4) to Rs on Cs
+
+over all four metrics with the on-policy labels. Loss weights are given in the supplementary material. 
+
+Inference. All teacher modules, including the probes and teacher refiners, are discarded. The base planner ranks the anchors, each of its top-ranked proposals is expanded with M kinematic variants (Sec. 3.3), and the student re-finer scores and refines every resulting candidate; the re-fined trajectory τ ′ 
+
+> s,c ∗
+
+of the highest-scoring candidate c∗ =arg max c Sc is output. 
+
+## 4. Experiments 
+
+4.1. Benchmarks 
+
+NAVSIM. NAVSIM-v1 [13] is a real-world, non-reactive benchmark built on OpenScene [11], a compact redistri-bution of nuPlan [3]. It provides 360-degree sensor cov-erage annotated at 2 Hz with HD maps and 3D boxes and focuses on intention-changing scenarios. We train on the official navtrain split and evaluate on navtest 
+
+(12,146 scenes). Its metric, the Predictive Driver Model Score (PDMS), multiplies no-at-fault collision (NC) and drivable-area compliance (DAC) penalties with a weighted average of time-to-collision (TTC), comfort (Comf.), and ego progress (EP). NAVSIM-v2 [5] moves the benchmark toward closed-loop conditions with a two-stage protocol: stage 2 re-evaluates a plan on perturbed, synthetically rendered obser-vations of the state reached in stage 1, exposing compound-ing errors. Its metric, EPDMS, refines PDMS by adding driving-direction compliance (DDC) and traffic-light com-pliance (TLC) as multiplicative terms and by scoring lane keeping (LK), history comfort (HC), and extended comfort (EC) in addition to TTC and EP. We report both the up-dated official metric after the human-behavior filtering fix 
+
+Table 1. Comparison on NAVSIM-v1 navtest (camera-only, ResNet-34 unless noted). †: trained on 103k navtrain samples (vs. 85k). Bold : best per column; underline: second-best PDMS.                                                                               
+
+> Method NC ↑DAC ↑TTC ↑Comf. ↑EP ↑PDMS ↑
+> Human [13] 100 100 100 99.9 87.5 94.8 UniAD [27] 97.8 91.9 92.9 100 78.8 83.4 Hydra-MDP++ [39] 97.6 96.0 93.1 100 80.4 86.6 MeanFuser [61] 98.6 97.0 95.0 100 82.8 89.0 DriveSuprim †[73] 97.8 97.3 93.6 100 86.7 89.9 iPad [17] 98.6 98.3 94.9 100 88.0 91.7 SparseDriveV2 [59] 98.5 98.4 95.0 99.9 88.6 92.0 DriveSuprim (V2-99) †[73] 98.0 98.2 94.2 100 90.0 92.1 DrivoR (ViT-S) [36] 98.9 98.3 96.2 100 89.1 93.1 SpecDrive 98.6 98.8 94.5 100 91.5 93.2 SpecDrive (ViT-S) 98.8 98.8 95.4 100 91.8 93.7
+
+(EPDMS) and the initial evaluation code prior to the fix (EPDMS ∗) for fair comparison with earlier works. 
+
+HUGSIM. HUGSIM [86] is a photorealistic closed-loop benchmark whose 345 pre-challenge routes are recon-structed from KITTI-360 [49], nuScenes [2], PandaSet [69], and Waymo [57], spanning four datasets and four difficulty levels. The ego is controlled by the planner while the envi-ronment and surrounding agents evolve in closed loop. We follow the zero-shot protocol, apply no HUGSIM-specific training, and report no collision (NC), drivable-area com-pliance (DAC), time-to-collision (TTC), comfort (COM), route completion (RC), and the HUGSIM driving score (HD-Score). Scores are averaged over the routes of each dataset–difficulty pair and then equally over the 16 groups. 
+
+4.2. Implementation Details 
+
+Our student takes three front cameras ( f0 , l0 , r0 ) from the current and previous frames ( 0.5 s apart) at 768 × 432 ,encodes them via an ImageNet-initialized ResNet-34 (or a DINOv2 ViT-S/14 [53] for the ViT-S variant) and a BEVFormer-style temporal encoder into a 100 × 100 × 256 
+
+BEV grid over 0–64 m ahead and ±32 m laterally ( 0.64 mcells), and attaches two auxiliary heads for 3D detec-tion/motion and drivable-area segmentation. During training, BEVFusion and ReSMap, both trained only on navtrain , act as frozen teachers (with offline teacher refiners), and the student is trained end-to-end on the 85k navtrain training samples for 30 epochs on 8 GPUs (global batch 128). Preprocessing, optimizer, and schedule details are provided in the supplementary material. 
+
+4.3. Results on NAVSIM 
+
+NAVSIM-v1. On NAVSIM-v1 (Table 1), our ResNet-34 model reaches 93.2 PDMS, improving by 1.2 points over the strongest ResNet-34 baseline (SparseDriveV2, 92.0) and approaching the human reference (94.8). Under the ViT-S backbone, SpecDrive reaches 93.7 PDMS, surpass-ing DrivoR (93.1) by 0.6 points at the same backbone. 6Table 2. Comparison on NAVSIM-v2 navtest (ResNet-34 unless noted). EPDMS ∗: original evaluator; EPDMS: corrected evaluator; †:version unspecified. Bold / underline: best / second-best EPDMS ∗ and EPDMS. 
+
+Method NC ↑ DAC ↑ DDC ↑ TLC ↑ EP ↑ TTC ↑ LK ↑ HC ↑ EC ↑ EPDMS ∗ ↑ EPDMS ↑
+
+TransFuser [9] 96.9 89.9 97.8 99.7 87.1 95.4 92.7 98.3 87.2 76.7 –Hydra-MDP++ [39] 97.2 97.5 99.4 99.6 83.1 96.5 94.4 98.2 70.9 81.4 –iPad [17] 98.7 97.8 99.1 99.8 84.0 98.0 96.0 98.0 68.2 84.1 –ResAD [85] 97.8 97.2 99.5 99.8 88.2 96.9 97.0 98.4 88.2 85.5 † –DriveSuprim (ViT-L) [73] 98.4 98.6 99.6 99.8 90.5 97.8 97.0 98.3 78.6 87.1 –SafeDrive [34] 99.5 99.0 99.7 99.9 88.6 98.9 97.5 98.2 81.9 87.5 † –DiffusionDriveV2 [88] 97.7 96.6 99.2 99.8 88.9 97.2 96.0 97.8 91.0 85.5 87.5 WoTE [44] 98.5 96.8 98.8 99.8 86.1 97.9 95.5 98.3 82.9 – 87.7 MeanFuser [61] 98.3 97.2 99.6 99.8 87.6 97.4 97.3 98.3 88.2 – 89.5 SparseDriveV2 [59] 98.1 98.1 99.6 99.8 91.1 97.3 96.9 98.2 78.4 86.7 90.1 CLOVER (ViT-S) [1] 99.4 99.3 99.5 99.8 86.9 98.9 95.2 98.2 75.5 87.2 90.4 WA-JEPA (ViT-L) [64] 99.4 98.2 99.7 99.9 87.8 98.9 98.3 98.3 88.1 – 91.7 SpecDrive 98.8 99.3 99.2 99.7 90.1 98.4 95.7 100.0 90.7 88.4 92.3 SpecDrive (ViT-S) 99.1 99.1 99.3 99.7 89.8 98.7 96.0 100.0 90.6 88.7 92.5 
+
+Table 3. Comparison on NAVSIM-v2 navhard (ResNet-34, cor-rected EPDMS). Baselines are from [71, 79, 80]; RAP ∗ is a ResNet-34 reimplementation [79], and DriveSuprim is evaluated with its official checkpoint. Bold / underline: best / second-best EPDMS. 
+
+Stage 1 Stage 2 Method NC DAC TTC EP NC DAC TTC EP EPDMS LTF [9] 96.2 79.5 95.1 84.1 77.7 70.2 75.6 85.1 25.1 DiffusionDrive [48] 96.8 86.0 95.8 84.0 80.1 72.8 76.6 85.9 30.5 RAP ∗ [16] 89.4 71.8 89.6 86.6 90.6 77.6 88.9 71.4 32.8 iPad [17] 96.2 94.9 95.8 82.0 83.6 83.2 79.7 85.4 34.7 DriveSuprim [73] 96.3 87.1 96.4 78.9 84.4 83.4 81.6 84.9 36.6 SpecDrive 96.4 96.4 95.8 83.6 86.2 85.7 83.6 83.9 45.7 
+
+NAVSIM-v2. On navtest (Table 2), SpecDrive achieves the highest corrected EPDMS under both backbones: 92.3 with ResNet-34 (+2.2 over ResNet-34 SparseDriveV2, 90.1) and 92.5 with ViT-S (+2.1 over ViT-S CLOVER, 90.4, and +0.8 over ViT-L WA-JEPA, 91.7). On 
+
+navhard (Table 3), where all entries use a ResNet-34 backbone, SpecDrive also leads in corrected EPDMS (45.7, +9.1 over DriveSuprim). 
+
+Qualitative results. Fig. 4 compares planned trajectories at an urban intersection under a left-turn command, with a vehicle approaching in the opposing lane. DrivoR and SparseDriveV2 cut sharply toward that lane and collide with the vehicle at 3.8 s and 3.0 s, respectively, whereas Spec-Drive follows the expert’s turning path and keeps at least 1.79 m of clearance. 
+
+4.4. Results on HUGSIM 
+
+In Table 4, SpecDrive obtains the best HD-Score (41.2), DAC (97.7), and RC (52.0). FPD-Drive, which distills from a planner teacher that observes future states [7], attains higher NC and TTC (73.3 and 70.7 vs. 65.6 and 61.0), whereas SpecDrive completes more of each route (RC 52.0 vs. 46.5) with higher comfort (COM 97.3 vs. 83.3), for a Expert DrivoR SparseDriveV2 SpecDrive Ego Ego @ collision / closest Vehicle     
+
+> FL FFR
+> Collision Collision
+> Safe
+> Cameras All Trajectories DrivoR
+> Collision @ 3.8 s
+> SparseDriveV2
+> Collision @ 3.0 s
+> Ours (SpecDrive)
+> Min gap 1.79 m @ 4 s
+> Command: Left
+
+Figure 4. Qualitative comparison with SOTA models. Unlike DrivoR and SparseDriveV2, which collide with an oncoming ve-hicle, SpecDrive achieves safe, collision-free driving. 
+
+3.4-point higher HD-Score. 
+
+4.5. Ablation Studies 
+
+Which component contributes. In Table 5, adding the trajectory refiner yields the largest single gain, lifting the base planner from 88.3 to 91.3 EPDMS by scoring and refining candidates along their paths. The refiner decides where to look, a corridor along each candidate, which mainly improves the path-dependent DAC ( +2 .0) and, through scored speed variants, EP ( +4 .8). Adding Probe 7Table 4. Closed-loop results on HUGSIM [86] (345 routes). All baseline results are reproduced under the same evaluation proto-col. Bold / underline: best / second-best HD-Score. Method NC ↑ DAC ↑ TTC ↑ COM ↑ RC ↑ HD-Score ↑
+
+ST-P3 [26] 67.4 90.8 59.4 54.3 43.0 27.5 UniAD [27] 57.0 79.8 40.7 47.2 43.5 21.8 VAD [31] 56.2 74.9 46.8 98.5 25.4 12.5 GenAD [83] 53.1 87.9 44.9 93.2 31.4 17.4 SSR [40] 52.0 66.1 40.6 92.8 20.3 7.9 DrivoR [36] 55.9 95.8 52.1 93.2 49.8 35.0 SparseDriveV2 [59] 55.1 92.2 50.0 97.4 49.0 33.7 FPD-Drive [7] 73.3 97.1 70.7 83.3 46.5 37.8 SpecDrive 65.6 97.7 61.0 97.3 52.0 41.2 
+
+Table 5. Component and teacher ablation on NAVSIM-v2 
+
+navtest (ResNet-34). Top: components added cumulatively with both teachers. Bottom: the full model with a single teacher. 
+
+Bold : best within each group.                                         
+
+> Setting NC ↑DAC ↑TTC ↑EP ↑EPDMS ↑
+> Components (both teachers)
+> Base planner 98.5 96.6 98.0 85.9 88.3 + Refiner 98.4 98.6 97.8 90.7 91.3 + Probe KD 98.4 98.7 98.1 90.6 91.4 + Grid KD 98.6 98.8 98.1 91.0 91.9 + Refiner KD (SpecDrive) 98.8 99.3 98.4 90.1 92.3
+> SpecDrive with a single teacher
+> Det. (BEVFusion) only 99.0 98.9 98.6 90.2 92.1
+> Map (ReSMap) only 98.3 99.0 97.8 90.2 91.6
+
+and Grid KD further raises EPDMS to 91.9. As shown in Fig. 5, the un-distilled student BEV exhibits diffuse acti-vations that bleed into off-road regions, whereas our dis-tilled BEV suppresses background noise and jointly cap-tures the detection teacher’s localized vehicle responses and the mapping teacher’s crisp lane-corridor boundaries. Re-finer distillation then decides what to conclude within each corridor, passing each specialist’s judgment of the hazards it perceives to the student refiner; it lifts NC, TTC, and DAC together and completes the improvement to 92.3 EPDMS. 
+
+Which teacher matters. In Table 5, starting from the refiner-only baseline at 91.3 EPDMS, adding the mapping teacher raises EPDMS to 91.6 via improved drivable-area and lane compliance, whereas the detection teacher alone reaches 92.1 through higher collision avoidance and time-to-collision. Using both teachers achieves the best over-all score of 92.3 EPDMS, confirming their complementary roles across road-structure and object-level hazards. 
+
+Do the gains require privileged teachers? In Table 6, replacing BEVFusion and ReSMap with camera-only BEV-Former and Mask2Map teachers under the same student and distillation setup achieves 92.1 EPDMS, closely matching the 92.3 EPDMS of the multi-modal teachers. The distil-lation benefit thus does not rely on privileged LiDAR or satellite sensors, nor on high standalone teacher accuracy;           
+
+> Front left Front Front right
+> Det. teacher Map teacher No KD Ours
+> Front left Front Front right
+> Det. teacher Map teacher No KD Ours
+
+Figure 5. BEV representations with camera views. Green and blue denote the ground-truth and predicted trajectories; overlaid boxes and lines denote the detection and map ground truth. Top: only ours avoids the collision; bottom: only ours stays in the lane. Table 6. Ablation studies on other teacher perception models. Per-form: accuracy of each teacher (%), mAP for detection and mIoU for mapping. Bold : best EPDMS.       
+
+> Task Teacher Modality Perform ↑EPDMS ↑
+> Detection Mapping BEVFusion [52] ReSMap [35] C&L C&S 81.2 71.6 92.3
+> Detection Mapping BEVFormer [46] Mask2Map [10] CC36.3 47.6 92.1
+
+what matters is how planning-relevant cues are selectively distilled. 
+
+## 5. Conclusion 
+
+We presented SpecDrive, an end-to-end planner trained with Selective Distillation from frozen 3D detection and online mapping specialists. Probe-guided BEV KD selec-tively transfers the BEV features and anchor responses that govern candidate evaluation, while refiner KD supervises candidate scoring and correction from specialist teacher re-finers built on the same frozen features. Across NAVSIM-v1, NAVSIM-v2, and HUGSIM, SpecDrive achieves state-of-the-art performance while ablations confirm the comple-mentary contributions of both teachers and both distilla-tion objectives, demonstrating the effectiveness of selective perception-to-planning transfer. 8References 
+
+[1] Sining Ang, Yuguang Yang, Canyu Chen, and Yan Wang. Clover: Closed-loop value estimation and ranking for end-to-end autonomous driving planning. arXiv preprint arXiv:2605.15120 , 2026. 7, 15 [2] Holger Caesar, Varun Bankiti, Alex H Lang, Sourabh Vora, Venice Erin Liong, Qiang Xu, Anush Krishnan, Yu Pan, Gi-ancarlo Baldan, and Oscar Beijbom. nuscenes: A multimodal dataset for autonomous driving. In 2020 IEEE/CVF confer-ence on computer vision and pattern recognition (CVPR) ,pages 11618–11628. IEEE, 2020. 6 [3] Holger Caesar, Juraj Kabzan, Kok Seang Tan, Whye Kit Fong, Eric Wolff, Alex Lang, Luke Fletcher, Oscar Beijbom, and Sammy Omari. nuplan: A closed-loop ML-based plan-ning benchmark for autonomous vehicles. In CVPR Work-shops , 2021. 6 [4] Jiajun Cao, Xiaoan Zhang, Xiaobao Wei, Liyuqiu Huang, Zijian Wang, Hanzhen Zhang, Zhengyu Jia, Wei Mao, Hao Wang, Xianming Liu, et al. Evodrivevla: Evolving driving vla models via collaborative perception-planning distillation. 
+
+arXiv preprint arXiv:2603.09465 , 2026. 3 [5] Wei Cao, Marcel Hallgarten, Tianyu Li, Daniel Dauner, Xunjiang Gu, Caojun Wang, Yakov Miron, Marco Aiello, Hongyang Li, Igor Gilitschenski, Boris Ivanovic, Marco Pavone, Andreas Geiger, and Kashyap Chitta. Pseudo-simulation for autonomous driving. In Conference on Robot Learning (CoRL) , 2025. 6, 13 [6] Dian Chen, Brady Zhou, Vladlen Koltun, and Philipp Kr¨ ahenb¨ uhl. Learning by cheating. In Conference on robot learning , pages 66–75. PMLR, 2020. 2 [7] Li-Heng Chen, Qifeng Chen, Chengwei Wu, Yingjie Zhang, Sheng Yang, Hongbo Fu, and Shaoqing Ren. Fpd-drive: Fu-ture policy distillation for end-to-end autonomous driving. 
+
+arXiv preprint arXiv:2610.13232 , 2026. 2, 3, 7, 8, 15, 16 [8] Zehui Chen, Zhenyu Li, Shiquan Zhang, Liangji Fang, Qin-hong Jiang, and Feng Zhao. Bevdistill: Cross-modal bev dis-tillation for multi-view 3d object detection. arXiv preprint arXiv:2211.09386 , 2022. 2, 3 [9] Kashyap Chitta, Aditya Prakash, Bernhard Jaeger, Zehao Yu, Katrin Renz, and Andreas Geiger. Transfuser: Imitation with transformer-based sensor fusion for autonomous driv-ing. IEEE transactions on pattern analysis and machine in-telligence , 45(11):12878–12895, 2022. 7, 15 [10] Sehwan Choi, Jungho Kim, Hongjae Shin, and Jun Won Choi. Mask2map: Vectorized hd map construction using bird’s eye view segmentation masks. In European Confer-ence on Computer Vision , pages 19–36. Springer, 2024. 2, 8, 14 [11] OpenScene Contributors. Openscene: The largest up-to-date 3d occupancy prediction benchmark in autonomous driv-ing. In Proceedings of the Conference on Computer Vision and Pattern Recognition, Vancouver, Canada , pages 18–22, 2023. 6 [12] Daniel Dauner, Marcel Hallgarten, Andreas Geiger, and Kashyap Chitta. Parting with misconceptions about learning-based vehicle motion planning. In Conference on Robot Learning , pages 1268–1281. PMLR, 2023. 5 [13] Daniel Dauner, Marcel Hallgarten, Tianyu Li, Xinshuo Weng, Zhiyu Huang, Zetong Yang, Hongyang Li, Igor Gilitschenski, Boris Ivanovic, Marco Pavone, et al. Navsim: Data-driven non-reactive autonomous vehicle simulation and benchmarking. Advances in Neural Information Processing Systems , 37:28706–28719, 2024. 4, 6, 13 [14] B Feng et al. Verdi: Vlm-embedded reasoning for autonomous driving. arxiv preprint. arXiv preprint arXiv:2505.15925 , 2025. 3 [15] Kaituo Feng, Changsheng Li, Dongchun Ren, Ye Yuan, and Guoren Wang. On the road to portability: Compress-ing end-to-end motion planner for autonomous driving. In 
+
+2024 IEEE/CVF Conference on Computer Vision and Pat-tern Recognition (CVPR) , pages 15099–15108. IEEE, 2024. 2, 3 [16] Lan Feng, Yang Gao, Eloi Zablocki, Quanyi Li, Wuyang Li, Sichao Liu, Matthieu Cord, and Alexandre Alahi. Rap: 3d rasterization augmented end-to-end planning. In In-ternational Conference on Learning Representations , pages 37722–37737, 2026. 7, 15 [17] Ke Guo, Haochen Liu, Xiaojun Wu, Jia Pan, and Chen Lv. ipad: Iterative proposal-centric end-to-end autonomous driv-ing. IEEE Robotics and Automation Letters , 2026. 2, 6, 7, 15 [18] Mingzhe Guo, Zhipeng Zhang, Yuan He, Ke Wang, Liping Jing, and Haibin Ling. End-to-end autonomous driving with-out costly modularization and 3d manual annotation. IEEE Transactions on Pattern Analysis and Machine Intelligence ,2025. 2, 3 [19] Xiaoyang Guo, Shaoshuai Shi, Xiaogang Wang, and Hong-sheng Li. Liga-stereo: Learning lidar geometry aware repre-sentations for stereo-based 3d detector. In 2021 IEEE/CVF International Conference on Computer Vision (ICCV) , pages 3133–3143. IEEE, 2021. 2 [20] Xiaoshuai Hao, Ruikai Li, Hui Zhang, Dingzhe Li, Rong Yin, Sangil Jung, Seung-In Park, ByungIn Yoo, Haimei Zhao, and Jing Zhang. Mapdistill: Boosting efficient camera-based hd map construction via camera-lidar fusion model distillation. In European Conference on Computer Vision ,pages 166–183. Springer, 2024. 3 [21] Hao He, Chengcheng Hu, Zirun Su, Heng Zhang, Haisong Liu, Jinke Li, Haochen Tian, Zhenwei Shen, Hongyang Li, Zhichao Li, Yunchen Yang, Bochao Huang, Siyu Zhang, Kuangye Chen, Xiongjie Zhang, Wentao Dai, Hengchen Dai, Siyuan Liu, Zehao Huang, and Naiyan Wang. Drivezero: End-to-end driving beyond human demonstrations. arXiv preprint arXiv:2609.06055 , 2026. 15 [22] Deepti Hegde, Rajeev Yasarla, Hong Cai, Shizhong Han, Apratim Bhattacharyya, Shweta Mahajan, Litian Liu, Risheek Garrepalli, Vishal M Patel, and Fatih Porikli. Dis-tilling multi-modal large language models for autonomous driving. In 2025 IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition (CVPR) , pages 27575–27585. IEEE, 2025. 3 [23] Geoffrey Hinton, Oriol Vinyals, and Jeff Dean. Distill-ing the knowledge in a neural network. arXiv preprint arXiv:1503.02531 , 2015. 3 
+
+9[24] Yufeng Hong, Xiaotian Zhou, Yingyan Li, Xiangpo Zhou, Lin Liu, Yadan Luo, Shaoqing Xu, Lei Yang, and Ziying Song. Drivefuture: Future-aware latent world models for au-tonomous driving. arXiv preprint arXiv:2605.09701 , 2026. 15 [25] Yuenan Hou, Zheng Ma, Chunxiao Liu, and Chen Change Loy. Learning to steer by mimicking features from heteroge-neous auxiliary networks. In Proceedings of the AAAI Con-ference on Artificial Intelligence , pages 8433–8440, 2019. 3 [26] Shengchao Hu, Li Chen, Penghao Wu, Hongyang Li, Junchi Yan, and Dacheng Tao. St-p3: End-to-end vision-based au-tonomous driving via spatial-temporal feature learning. In 
+
+European Conference on Computer Vision , pages 533–549. Springer, 2022. 2, 8 [27] Yihan Hu, Jiazhi Yang, Li Chen, Keyu Li, Chonghao Sima, Xizhou Zhu, Siqi Chai, Senyao Du, Tianwei Lin, Wenhai Wang, et al. Planning-oriented autonomous driving. In 
+
+2023 IEEE/CVF Conference on Computer Vision and Pat-tern Recognition (CVPR) , pages 17853–17862. IEEE, 2023. 1, 2, 6, 8 [28] Xiaosong Jia, Yulu Gao, Li Chen, Junchi Yan, Patrick Langechuan Liu, and Hongyang Li. Driveadapter: Breaking the coupling barrier of perception and planning in end-to-end autonomous driving. In 2023 IEEE/CVF International Conference on Computer Vision (ICCV) , pages 7919–7929. IEEE, 2023. 2 [29] Xiaosong Jia, Penghao Wu, Li Chen, Jiangwei Xie, Conghui He, Junchi Yan, and Hongyang Li. Think twice before driv-ing: Towards scalable decoders for end-to-end autonomous driving. In CVPR , 2023. 2 [30] Xiaosong Jia, Junqi You, Zhiyuan Zhang, and Junchi Yan. Drivetransformer: Unified transformer for scalable end-to-end autonomous driving. In International Conference on Learning Representations , pages 67227–67243, 2025. 2 [31] Bo Jiang, Shaoyu Chen, Qing Xu, Bencheng Liao, Jiajie Chen, Helong Zhou, Qian Zhang, Wenyu Liu, Chang Huang, and Xinggang Wang. Vad: Vectorized scene representation for efficient autonomous driving. In 2023 IEEE/CVF In-ternational Conference on Computer Vision (ICCV) , pages 8306–8316. IEEE, 2023. 1, 2, 8 [32] Bo Jiang, Shaoyu Chen, Hao Gao, Bencheng Liao, Qian Zhang, Wenyu Liu, and Xinggang Wang. Vadv2: End-to-end vectorized autonomous driving via probabilistic plan-ning. In International Conference on Learning Represen-tations , pages 68886–68900, 2026. 1, 2 [33] Reeshad Khan and John Gauch. Tinybev: Cross-modal knowledge distillation for efficient multi-task bird’s-eye-view perception and planning. In 2025 IEEE/CVF Interna-tional Conference on Computer Vision Workshops (ICCVW) ,pages 4636–4644. IEEE, 2025. 3 [34] Jungho Kim, Jiyong Oh, Seunghoon Yu, Hongjae Shin, Donghyuk Kwak, and Jun Won Choi. Safedrive: Fine-grained safety reasoning for end-to-end driving in a sparse world. arXiv preprint arXiv:2602.18887 , 2026. 1, 2, 7 [35] Kyungmin Kim, Sumin Lee, Sungoh Jeong, DoHyun Lim, Seonghyun Park, and Soonmin Hwang. Resmap: Recasting satellite priors for robust and accurate online hd map con-struction. In Advances in Neural Information Processing Systems (NeurIPS) , 2026. 2, 8, 14 [36] Ellington Kirby, Alexandre Boulch, Yihong Xu, Yuan Yin, Gilles Puy, ´ Eloi Zablocki, Andrei Bursuc, Spyros Gidaris, Renaud Marlet, Florent Bartoccioni, et al. Driving on regis-ters. In Proceedings of the IEEE/CVF Conference on Com-puter Vision and Pattern Recognition , pages 32058–32069, 2026. 2, 6, 8, 13, 15 [37] Marvin Klingner, Shubhankar Borse, Varun Ravi Kumar, Behnaz Rezaei, Venkatraman Narayanan, Senthil Yogamani, and Fatih Porikli. X 3 kd: Knowledge distillation across modalities, tasks and stages for multi-camera 3d object de-tection. In 2023 IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition (CVPR) , pages 13343–13353. IEEE, 2023. 3 [38] Donghyeon Kwon, Youngseok Yoon, Hyeongseok Son, and Suha Kwak. Memdistill: Distilling lidar knowledge into memory for camera-only 3d object detection. In 2025 IEEE/CVF International Conference on Computer Vision (ICCV) , pages 6828–6838. IEEE, 2025. 3 [39] Kailin Li, Zhenxin Li, Shiyi Lan, Yuan Xie, Zhizhong Zhang, Jiayi Liu, Zuxuan Wu, Zhiding Yu, and Jose M Alvarez. Hydra-mdp++: Advancing end-to-end driving via expert-guided hydra-distillation. arXiv preprint arXiv:2503.12820 ,2025. 3, 6, 7 [40] Peidong Li and Dixiao Cui. Navigation-guided sparse scene representation for end-to-end autonomous driving. In In-ternational Conference on Learning Representations , pages 29118–29134, 2025. 1, 2, 8 [41] Wei-Hong Li and Hakan Bilen. Knowledge distillation for multi-task learning. In European Conference on Computer Vision , pages 163–176. Springer, 2020. 2, 3 [42] Wei-Hong Li, Xialei Liu, and Hakan Bilen. Universal repre-sentations: A unified look at multiple task and domain learn-ing. International Journal of Computer Vision , 132(5):1521– 1545, 2024. 2, 3 [43] Yingyan Li, Lue Fan, Jiawei He, Yuqi Wang, Yuntao Chen, Zhaoxiang Zhang, and Tieniu Tan. Enhancing end-to-end autonomous driving with latent world model. In Inter-national Conference on Learning Representations , pages 42942–42959, 2025. 1, 2 [44] Yingyan Li, Yuqi Wang, Yang Liu, Jiawei He, Lue Fan, and Zhaoxiang Zhang. End-to-end driving with online trajec-tory evaluation via bev world model. In 2025 IEEE/CVF International Conference on Computer Vision (ICCV) , pages 27137–27146. IEEE, 2025. 1, 2, 7, 15 [45] Zhenxin Li, Kailin Li, Shihao Wang, Shiyi Lan, Zhiding Yu, Yishen Ji, Zhiqi Li, Ziyue Zhu, Jan Kautz, Zuxuan Wu, et al. Hydra-mdp: End-to-end multimodal planning with multi-target hydra-distillation. arXiv preprint arXiv:2406.06978 ,2024. 1, 2, 3, 4 [46] Zhiqi Li, Wenhai Wang, Hongyang Li, Enze Xie, Chong-hao Sima, Tong Lu, Qiao Yu, and Jifeng Dai. Bevformer: learning bird’s-eye-view representation from lidar-camera via spatiotemporal transformers. IEEE Transactions on Pat-tern Analysis and Machine Intelligence , 47(3):2020–2036, 2024. 2, 8, 14 
+
+10 [47] Zhenxin Li, Wenhao Yao, Zi Wang, Xinglong Sun, Joshua Chen, Nadine Chang, Maying Shen, Zuxuan Wu, Shiyi Lan, and Jose M Alvarez. Generalized trajectory scor-ing for end-to-end multimodal planning. arXiv preprint arXiv:2506.06664 , 2025. 2 [48] Bencheng Liao, Shaoyu Chen, Haoran Yin, Bo Jiang, Cheng Wang, Sixu Yan, Xinbang Zhang, Xiangyu Li, Ying Zhang, Qian Zhang, et al. Diffusiondrive: Truncated diffusion model for end-to-end autonomous driving. In 2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 12037–12047. IEEE, 2025. 2, 7, 15 [49] Yiyi Liao, Jun Xie, and Andreas Geiger. Kitti-360: A novel dataset and benchmarks for urban scene understanding in 2d and 3d. IEEE Transactions on Pattern Analysis and Machine Intelligence , 45(3):3292–3310, 2022. 6 [50] Lin Liu, Caiyan Jia, Guanyi Yu, Ziying Song, JunQiao Li, Feiyang Jia, Peiliang Wu, Xiaoshuai Hao, and Yadan Luo. Guideflow: Constraint-guided flow matching for plan-ning in end-to-end autonomous driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 3719–3728, 2026. 15 [51] Yushan Liu, Tianxiong Lv, Bohua Wang, Hangqi Fan, Chenxu Zhao, He Zheng, Xuchang Zhong, Yifan Xie, Con-gyang Zhao, Zhihao Liao, et al. Perceptdrive: Percep-tion prior world-action modeling with adaptive expert rout-ing for end-to-end autonomous driving. arXiv preprint arXiv:2607.20175 , 2026. 3 [52] Zhijian Liu, Haotian Tang, Alexander Amini, Xinyu Yang, Huizi Mao, Daniela L Rus, and Song Han. Bevfusion: Multi-task multi-sensor fusion with unified bird’s-eye view repre-sentation. In 2023 IEEE international conference on robotics and automation (ICRA) , pages 2774–2781. ieee, 2023. 2, 8, 14 [53] Maxime Oquab, Timoth´ ee Darcet, Th´ eo Moutakanni, Huy Vo, Marc Szafraniec, Vasil Khalidov, Pierre Fernandez, Daniel Haziza, Francisco Massa, Alaaeldin El-Nouby, et al. Dinov2: Learning robust visual features without supervision. 
+
+arXiv preprint arXiv:2304.07193 , 2023. 6 [54] Jonah Philion, Amlan Kar, and Sanja Fidler. Learning to evaluate perception models using planner-centric metrics. In 
+
+2020 IEEE/CVF Conference on Computer Vision and Pat-tern Recognition (CVPR) , pages 14052–14061. IEEE, 2020. 2[55] Adriana Romero, Nicolas Ballas, Samira Ebrahimi Kahou, Antoine Chassang, Carlo Gatta, and Yoshua Bengio. Fit-nets: Hints for thin deep nets. In International Conference on Learning Representations (ICLR) , 2015. 3 [56] Ziying Song, Lin Liu, Hongyu Pan, Bencheng Liao, Mingzhe Guo, Lei Yang, Yongchang Zhang, Shaoqing Xu, Caiyan Jia, and Yadan Luo. Diver: Reinforced diffusion breaks imitation bottlenecks in end-to-end autonomous driving. IEEE Trans-actions on Pattern Analysis and Machine Intelligence , 2026. 15 [57] Pei Sun, Henrik Kretzschmar, Xerxes Dotiwalla, Aurelien Chouard, Vijaysai Patnaik, Paul Tsui, James Guo, Yin Zhou, Yuning Chai, Benjamin Caine, et al. Scalability in per-ception for autonomous driving: Waymo open dataset. In 
+
+2020 IEEE/CVF Conference on Computer Vision and Pat-tern Recognition (CVPR) , pages 2443–2451. IEEE, 2020. 6 [58] Wenchao Sun, Xuewu Lin, Yining Shi, Chuang Zhang, Hao-ran Wu, and Sifa Zheng. Sparsedrive: End-to-end au-tonomous driving via sparse scene representation. In 2025 IEEE International Conference on Robotics and Automation (ICRA) , pages 8795–8801. IEEE, 2025. 2 [59] Wenchao Sun, Xuewu Lin, Keyu Chen, Zixiang Pei, Xiang Li, Yining Shi, and Sifa Zheng. Sparsedrivev2: Scoring is all you need for end-to-end autonomous driving. In European Conference on Computer Vision , pages 446–463. Springer, 2026. 1, 2, 6, 7, 8 [60] Haochen Tian, Tianyu Li, Haochen Liu, Jiazhi Yang, Yihang Qiu, Guang Li, Junli Wang, Yinfeng Gao, Zhang Zhang, Liang Wang, Hangjun Ye, Tieniu Tan, Long Chen, and Hongyang Li. Simscale: Learning to drive via real-world simulation at scale. In Proceedings of the IEEE/CVF Confer-ence on Computer Vision and Pattern Recognition (CVPR) ,2026. 15 [61] Junli Wang, Yinan Zheng, Xueyi Liu, Zebin Xing, Pengfei Li, Kun Ma, Hangjun Ye, Guang Chen, Guang Li, Long Chen, et al. Meanfuser: Fast one-step multi-modal tra-jectory generation and adaptive reconstruction via mean-flow for end-to-end autonomous driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 17884–17893, 2026. 6, 7 [62] Linhan Wang, Zichong Yang, Chen Bai, Guoxiang Zhang, Xiaotong Liu, Xiaoyin Zheng, Xiao-Xiao Long, Chang-Tien Lu, and Cheng Lu. Drive-jepa: Video jepa meets multimodal trajectory distillation for end-to-end driving. arXiv preprint arXiv:2601.22032 , 2026. 3 [63] Tao Wang, Li Yuan, Xiaopeng Zhang, and Jiashi Feng. Dis-tilling object detectors with fine-grained feature imitation. In 
+
+2019 IEEE/CVF conference on computer vision and pattern recognition (CVPR) , pages 4928–4937. IEEE, 2019. 2 [64] Xinlin Wang, Yujiao Xiang, Yuheng Zhou, Jingqi Wang, Minqing Huang, Jiajie Huang, Dongxu Wei, Tingguang Zhou, Xiyang Wang, Gong Chen, et al. Wa-jepa: Rethinking the video jepa paradigm for world-action modeling in au-tonomous driving. arXiv preprint arXiv:2608.20974 , 2026. 7[65] Zeyu Wang, Dingwen Li, Chenxu Luo, Cihang Xie, and Xiaodong Yang. Distillbev: Boosting multi-camera 3d ob-ject detection with cross-modal knowledge distillation. In 
+
+2023 IEEE/CVF International Conference on Computer Vi-sion (ICCV) , pages 8603–8612. IEEE, 2023. 2, 3, 16 [66] Bob Wei, Mengye Ren, Wenyuan Zeng, Ming Liang, Bin Yang, and Raquel Urtasun. Perceive, attend, and drive: Learning spatial attention for safe self-driving. In 2021 IEEE International Conference on Robotics and Automation (ICRA) , pages 4875–4881. IEEE, 2021. 2 [67] Maciej Wozniak, Lianhang Liu, Yixi Cai, and Patric Jens-felt. Prix: Learning to plan from raw pixels for end-to-end autonomous driving. IEEE Robotics and Automation Letters ,11(5):6400–6407, 2026. 1 [68] Penghao Wu, Xiaosong Jia, Li Chen, Junchi Yan, Hongyang Li, and Yu Qiao. Trajectory-guided control prediction for 
+
+11 end-to-end autonomous driving: A simple yet strong base-line. Advances in Neural Information Processing Systems ,35:6119–6132, 2022. 2 [69] Pengchuan Xiao, Zhenlei Shao, Steven Hao, Zishuo Zhang, Xiaolin Chai, Judy Jiao, Zesong Li, Jian Wu, Kai Sun, Kun Jiang, et al. Pandaset: Advanced sensor suite dataset for au-tonomous driving. In 2021 IEEE international intelligent transportation systems conference (ITSC) , pages 3095–3101. IEEE, 2021. 6 [70] Yi Xu, Yuxin Hu, Zaiwei Zhang, Gregory P Meyer, Siva Karthik Mustikovela, Siddhartha Srinivasa, Eric M Wolff, and Xin Huang. Vlm-ad: End-to-end autonomous driving through vision-language model supervision. arXiv preprint arXiv:2412.14446 , 2024. 3 [71] Yihong Xu, Eloi Zablocki, Yuan Yin, Elias Ramzi, Ellington Kirby, Alexandre Boulch, and Matthieu Cord. Test-time tra-jectory optimization for autonomous driving. arXiv preprint arXiv:2606.07170 , 2026. 7, 13, 15 [72] Ziyang Yan, Ruikai Li, Zhiyong Cui, Bohan Li, Han Jiang, Yilong Ren, Aoyong Li, Zhenning Li, Sijia Wen, and Haiyang Yu. Mapkd: Unlocking prior knowledge with cross-modal distillation for efficient online hd map construction. 
+
+arXiv preprint arXiv:2508.15653 , 2025. 2, 3 [73] Wenhao Yao, Zhenxin Li, Shiyi Lan, Zi Wang, Xinglong Sun, Jose M Alvarez, and Zuxuan Wu. Drivesuprim: To-wards precise trajectory selection for end-to-end planning. In Proceedings of the AAAI Conference on Artificial Intelli-gence , pages 11910–11918, 2026. 2, 6, 7, 15 [74] Rui Yu, Xianghang Zhang, Runkai Zhao, Huaicheng Yan, and Meng Wang. Distilldrive: End-to-end multi-mode au-tonomous driving distillation by isomorphic hetero-source planning model. In 2025 IEEE/CVF International Con-ference on Computer Vision (ICCV) , pages 26188–26197. IEEE, 2025. 2, 3 [75] Bozhou Zhang, Jingyu Li, Nan Song, and Li Zhang. Percep-tion in plan: Coupled perception and planning for end-to-end autonomous driving. In Proceedings of the AAAI Conference on Artificial Intelligence , pages 12376–12384, 2026. 1 [76] Chenghao Zhang, Timin Li, and Dongmei Li. Idol: Inverse-dynamics-guided future prediction for end-to-end autonomous driving. arXiv preprint arXiv:2605.31476 ,2026. 15 [77] Jimuyang Zhang, Zanming Huang, and Eshed Ohn-Bar. Coaching a teachable student. In 2023 IEEE/CVF Confer-ence on Computer Vision and Pattern Recognition (CVPR) ,pages 7805–7815, 2023. 2 [78] Zhejun Zhang, Alexander Liniger, Dengxin Dai, Fisher Yu, and Luc Van Gool. End-to-end urban driving by imitat-ing a reinforcement learning coach. In 2021 IEEE/CVF In-ternational Conference on Computer Vision (ICCV) , pages 15202–15212. IEEE, 2021. 2 [79] Zihao Zhang, Haochen Tian, Tianyu Li, Changhui Jing, Jingliang He, Naisheng Ye, Ziyuan Pu, and Zhenjie Yang. Do better visual representations always lead to better end-to-end autonomous driving? arXiv preprint arXiv:2610.09695 ,2026. 7, 13, 15 [80] Zongzheng Zhang, Jijun Wang, Saining Zhang, Wang Shuo, Yiru Wang, Hai Yang, Yang Chen, Yuwen Heng, Hao Sun, Anqing Jiang, et al. Plug-and-play traffic element awareness for end-to-end autonomous driving. In European Conference on Computer Vision , pages 96–117. Springer, 2026. 7, 13, 15 [81] Albert Zhao, Tong He, Yitao Liang, Haibin Huang, Guy Van den Broeck, and Stefano Soatto. Sam: Squeeze-and-mimic networks for conditional visual driving policy learn-ing. In Conference on robot learning , pages 156–175. PMLR, 2021. 2, 3 [82] Haimei Zhao, Qiming Zhang, Shanshan Zhao, Zhe Chen, Jing Zhang, and Dacheng Tao. Simdistill: Simulated multi-modal distillation for bev 3d object detection. In Proceed-ings of the AAAI conference on artificial intelligence , pages 7460–7468, 2024. 3 [83] Wenzhao Zheng, Ruiqi Song, Xianda Guo, Chenming Zhang, and Long Chen. Genad: Generative end-to-end au-tonomous driving. In European Conference on Computer Vision , pages 87–104. Springer, 2024. 8 [84] Yupeng Zheng, Pengxuan Yang, Zebin Xing, Qichao Zhang, Yuhang Zheng, Yinfeng Gao, Pengfei Li, Teng Zhang, Zhongpu Xia, Peng Jia, et al. World4drive: End-to-end au-tonomous driving via intention-aware physical latent world model. In 2025 IEEE/CVF International Conference on Computer Vision (ICCV) , pages 28632–28642. IEEE, 2025. 2, 3, 15 [85] Zhiyu Zheng, Shaoyu Chen, Haoran Yin, Xinbang Zhang, Jialv Zou, Xinggang Wang, Qian Zhang, and Lefei Zhang. Resad: Normalized residual trajectory modeling for end-to-end autonomous driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 3729–3739, 2026. 2, 7 [86] Hongyu Zhou, Longzhong Lin, Jiabao Wang, Yichong Lu, Dongfeng Bai, Bingbing Liu, Yue Wang, Andreas Geiger, and Yiyi Liao. Hugsim: A real-time, photo-realistic and closed-loop simulator for autonomous driving. IEEE Trans-actions on Pattern Analysis and Machine Intelligence , 2025. 6, 8, 13 [87] Shengchao Zhou, Weizhou Liu, Chen Hu, Shuchang Zhou, and Chao Ma. Unidistill: A universal cross-modality knowl-edge distillation framework for 3d object detection in bird’s-eye view. In 2023 IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition (CVPR) , pages 5116–5125. IEEE, 2023. 3 [88] Jialv Zou, Shaoyu Chen, Bencheng Liao, Zhiyu Zheng, Yuehao Song, Lefei Zhang, Qian Zhang, Wenyu Liu, and Xinggang Wang. Diffusiondrivev2: Reinforcement learning-constrained truncated diffusion modeling in end-to-end au-tonomous driving. arXiv preprint arXiv:2512.07745 , 2025. 7
+
+12 SpecDrive: Selective Distillation from Perception Specialists for End-to-End Driving 
+
+# Supplementary Material 
+
+## Overview 
+
+This supplementary material provides our evaluation proto-cols, additional implementation details, extended NAVSIM-v2 results and ablations, and qualitative comparisons, sum-marized below. 
+
+Content Main text S1.1 Evaluation metrics §4.1 S1.2 Baseline sources §4.3 S2.1 Training setup §4.2 S2.2 Teacher models §4.2 S2.3 Probe-Guided BEV KD §3.2 S2.4 Candidate scoring and refinement §3.3 S3.1 Full NAVSIM-v2 metrics §4.3 S3.2 Additional ablation studies §4.5 S3.3 Additional qualitative results §4.3 
+
+## S1. Evaluation Protocols 
+
+S1.1. Metrics 
+
+PDMS and EPDMS (NAVSIM). Following [5, 13], both NAVSIM-v1 (PDMS) and NAVSIM-v2 (EPDMS) simulate a 4 s rollout and combine multiplicative rule penalties P
+
+with weighted behavioral sub-scores W (Table S1): 
+
+Score = (︂∏︂ 
+
+> m∈P
+
+sm)︂(︂∑︁ m∈W wmsm∑︁  
+
+> m∈W
+
+wm)︂ . (S1) On original scenes, EPDMS filters each sub-score against the human driver ( ˜sm = 1 if m(human ) = 0 ). Because the initial NAVSIM-v2 code did not recompute the aggre-gate score after this filter, we report both the initial score (EPDMS ∗) and the officially fixed score (EPDMS) 1.
+
+Two-Stage navhard Protocol. navhard [5] applies Eq. (S1) over two stages: stage 1 evaluates the plan on an original scene, and stage 2 evaluates it on synthetically ren-dered follow-up scenes weighted by a Gaussian kernel on the distance from the stage-1 rollout endpoint, multiplying the two stage scores. 
+
+HD-Score (HUGSIM). In HUGSIM [86], the ego drives in closed loop over 345 reconstructed pre-challenge routes and is scored at each step t, scaled by route completion (RC): 
+
+HD = RC · 1
+
+T
+
+> T
+
+∑︂ 
+
+> t=1
+
+sNC  
+
+> t
+
+sDAC 
+
+> t
+
+5 sTTC  
+
+> t
+
++ 2 sCOM 
+
+> t
+
+7 , (S2) 
+
+> 1https : / / github . com / autonomousvision / navsim / issues/151
+
+Table S1. Sub-metrics and weights used in NAVSIM-v1 (PDMS) and NAVSIM-v2 (EPDMS) in Eq. (S1).                                   
+
+> Metric Full Name PDMS EPDMS
+> Multiplicative penalties ( P)
+> NC No at-fault Collision ✓✓
+> DAC Drivable Area Compliance ✓✓
+> DDC Driving Direction Compliance –✓
+> TLC Traffic Light Compliance –✓
+> Weighted behavioral sub-scores ( W, weights wm)
+> TTC Time to Collision 55EP Ego Progress 55CComfort 2–LK Lane Keeping –2HC History Comfort –2EC Extended Comfort –2
+
+where NC denotes no collision (including static background entities), DAC drivable-area compliance, TTC time to col-lision, and COM comfort. 
+
+S1.2. Baseline Sources 
+
+NAVSIM navtest baselines (Tables 1 and 2) are taken from the original papers ( † denotes 103k training samples vs. our 85k in Table 1, and unspecified evaluator version listed under EPDMS ∗ in Table 2); navhard baselines (Ta-ble 3) follow [71, 79, 80], with DriveSuprim (ResNet-34) evaluated from its official checkpoint. HUGSIM baselines (Table 4) are reproduced under the same zero-shot protocol. All reported SpecDrive results use checkpoints trained for 30 epochs (15 epochs with SimScale 237K). 
+
+## S2. Additional Implementation Details 
+
+S2.1. Training Setup 
+
+Front camera images are undistorted and resized from 
+
+1920 × 1080 to 768 × 432 with the top 16 rows cropped. End-to-end student training runs in FP32 with batch size 4 per GPU and 4-step gradient accumulation (global batch 128) using AdamW (lr = 10 −4, 0.1× for the image back-bone), a 3-epoch linear warm-up followed by cosine decay, and gradient-norm clipping at 35. For the ViT-S variant, we follow DrivoR [36], resizing inputs to 1148 × 672 without cropping and adapting the frozen DINOv2 ViT-S/14 back-bone with rank-32 LoRA on the query and value projections at the base learning rate ( 10 −4). Each teacher refiner ( 3.6Mparameters) is trained on the 85 ,109 navtrain scenes with a global batch of 16 , using AdamW (lr = 6 × 10 −4,weight decay 0.01 ), a 500 -step linear warm-up followed by cosine decay to zero. 13 Loss Weights. In Eq. (6), Lbase weights planning, de-tection/motion, and segmentation by 2, 1, 3, and LPb has weight 0.5. For the remaining terms, we set λg = 0 .18 
+
+(Eq. (2)), λsib = 1 (Eq. (3)), λsur = 1 (Eq. (4)), and 0.5
+
+for the KL term in Eq. (5), with λlat adaptively matched to 
+
+0.5 × L sur .
+
+S2.2. Teacher Models 
+
+All teachers take the three front cameras, are trained on the training samples of navtrain , and output a 256 -channel BEV feature on the same 100 × 100 grid ( 0.64 m cells) as the student, so teacher and student cells correspond with-out resampling. The detection teachers predict 3D boxes of seven object classes, and the mapping teachers segment four map classes (road, walkway, centerline, and cross-walk). The teachers differ in their additional inputs: BEV-Fusion [52] also takes LiDAR, ReSMap [35] also takes satellite imagery, and BEVFormer [46] and Mask2Map [10] take cameras only. 
+
+S2.3. Probe-Guided BEV KD 
+
+Planning-Grounded Probe. In Eq. (1), the four attention heads span near-, mid-, far-, and full-horizon zones with corridor widths σh ∈ { 1.5, 2.2, 2.8, 4.5} m, and the learn-able gate γ(b) 
+
+> h
+
+is bounded by a sigmoid. Each probe Pb is trained online on the frozen teacher BEV with L(b) 
+
+> sim
+
++L(b) 
+
+> cliff
+
++
+
+L(b) 
+
+> im
+
++ L(b)
+
+> offset
+
+, combining domain-specific oracle sub-scores ({NC , TTC , EP } for b = det; {DAC , EP , LK , DDC } for 
+
+b = map), path-aligned velocity-cliff contrast, and human trajectory imitation/offset losses, while distillation queries an EMA copy of Pb.
+
+Grid and Probe KD. In Eq. (2), channel importance 
+
+w(b) 
+
+> ch
+
+is normalized from the probe’s key-value projections 
+
+WK , W V ∈ RC×C (scaled by its input LayerNorm weight 
+
+gc) via ηc = |gc|√︁ ∥WK, :,c ∥22 + ∥WV, :,c ∥22. For the spatial weight w(b) 
+
+> cor
+
+, we combine the teacher attention across heads into ¯A(b) 
+
+> k,u
+
+and aggregate over anchors: 
+
+m(b) 
+
+> prb
+
+(u) = 
+
+> K
+
+∑︂ 
+
+> k=1
+
+α(b) 
+
+> k
+
+¯A(b)
+
+> k,u
+
+, (S3) where α(b) 
+
+> k
+
+weights anchors by ground-truth proximity, uni-form coverage, and domain safety risk. Combining the nor-malized probe map m(b) 
+
+> prb
+
+with an on-policy Gaussian corri-dor mon (σ = 2 .4 m) around the top base-planner proposals over a uniform floor yields w(b) 
+
+> cor
+
+. In Eq. (3), L(b) 
+
+> align
+
+combines KL divergence over attention maps (At, A s), L2–cosine distance over normalized features (zt, z s), and binary KL over safety predictions (ˆ ρt, ˆρs); the sibling term pairs each anchor with nearby faster anchors along the same path via cross-track proximity and applies the same feature distance 
+
+ℓ(·, ·), weighted by πij combining anchor priors and oracle safety gaps. 
+
+S2.4. Candidate Scoring and Refinement 
+
+Architecture. At inference, each of the top-16 proposals is expanded with M = 5 variants, three longitudinal ac-celerations ( a ∈ {− 1.0, −0.5, +0 .5} m/s 2) and two lateral shifts ( ±0.5 m), giving Nc = 96 candidates. A two-layer 
+
+1 × 1 adapter and 5 × 5 average pooling turn the BEV into 
+
+400 global tokens computed once per scene. Each candidate adds 48 corridor tokens along its path, each encoding 17 lat-eral samples within ±4.8 m, and one trajectory-ego token; a 4-layer decoder then predicts the sub-scores and six lat-eral offsets. The final score Sc used at inference (Sec. 3.4) applies the PDM score formula to the refiner sub-scores of candidate c, blended with the base-planner score Sk of its parent proposal. 
+
+Training. Each teacher refiner is trained from scratch of-fline for 10 epochs and then frozen, with R(det ) 
+
+> t
+
+predicting NC, TTC, EP, and comfort and R(map ) 
+
+> t
+
+predicting DAC and EP. To cover both plausible maneuvers and pass/fail cases without a student planner, each scene redraws 32 anchors per epoch from the 256 fixed anchors ranked by distance to the human trajectory: the 8 nearest, 8 mid-ranked, and 8
+
+passing and 8 failing from the remaining anchors (the hu-man trajectory is used only for this sampling). These an-chors are paired with the five kinematic variants of the 16 
+
+near and mid-ranked anchors, all using labels precomputed by the official NAVSIM scorer. During end-to-end training, 
+
+Rs is trained jointly with the student for 30 epochs on its top-16 proposals plus 32 variants sampled at each step from their 80 variants. 
+
+Surrogate Objective. Lsur in Eq. (4) is evaluated on the densely sampled refined trajectory τ ′ 
+
+> c
+
+(0.1 s steps over 4 s) and sums differentiable penalties for the PDM sub-scores together with an L1 penalty on the displacement from τc.Specifically, collision and time-to-collision penalize smooth box-to-box separation against future agents, drivable-area compliance penalizes excursions via a road signed distance field, ego progress penalizes centerline progress loss, and comfort penalizes exceeding the NAVSIM kinematic limits. 
+
+Learned Longitudinal Offset. In preliminary experi-ments, the refiner also predicted a deceleration offset for each trajectory. After training, it was rarely activated, decel-erating in only 2.2% of the navtest scenes. We therefore removed it and let speed be chosen among the acceleration variants. 14 Table S2. Full per-stage results on NAVSIM-v2 navhard . Backbones are ResNet-34 unless noted. Unmarked EPDMS: corrected evalua-tor; †: original evaluator; ‡: version unspecified. Bold : best per column within each stage in each group. 
+
+Method Stage NC ↑ DAC ↑ DDC ↑ TLC ↑ EP ↑ TTC ↑ LK ↑ HC ↑ EC ↑ EPDMS ↑
+
+Trained on navtrain only 
+
+LTF [9] 1 96.2 79.5 99.1 99.5 84.1 95.1 94.2 97.5 79.1 2 77.7 70.2 84.2 98.0 85.1 75.6 45.4 95.7 75.9 25.1 DIVER [56] 1 96.4 80.2 96.0 98.8 82.1 94.2 90.6 96.5 65.2 2 86.4 74.9 87.9 98.7 84.1 84.5 48.8 92.6 43.4 26.8 ‡
+
+WoTE [44] 1 97.4 88.2 97.7 99.3 82.7 96.4 90.8 97.3 68.0 2 81.2 77.7 84.8 98.1 85.9 78.5 46.2 96.6 63.3 27.9 ‡
+
+DiffusionDrive [48] 1 96.8 86.0 98.8 99.3 84.0 95.8 96.7 97.6 79.6 2 80.1 72.8 84.4 98.4 85.9 76.6 46.4 96.3 72.8 30.5 iPad [17] 1 96.2 94.9 96.8 99.6 82.0 95.8 94.2 97.8 42.2 2 83.6 83.2 84.8 97.7 85.4 79.7 46.8 95.2 38.9 34.7 World4Drive [84] 1 97.3 89.1 97.6 99.7 60.5 96.8 87.7 93.1 60.0 2 91.4 82.0 91.0 98.5 53.1 90.6 52.3 93.3 62.8 34.9 ‡
+
+RAP (DINOv3-H+) [16] 1 97.1 94.4 98.8 99.8 83.9 96.9 94.7 96.4 66.2 2 83.2 83.9 87.4 98.0 86.9 80.4 52.3 95.2 52.4 39.6 DriveSuprim (ViT-L) [73] 1 96.4 94.0 99.3 99.3 83.1 95.6 96.7 97.6 63.1 2 84.4 85.7 89.9 98.0 88.5 79.6 53.5 96.5 51.7 42.4 GuideFlow + Scorer (R34 + V2-99) [50] 1 97.8 97.1 100.0 100.0 81.4 98.5 91.4 92.8 34.2 2 87.3 92.3 98.0 96.9 75.8 85.5 59.3 95.4 53.5 46.7 †
+
+CLOVER (ViT-S) [1] 1 99.4 98.0 99.9 100.0 75.7 98.9 94.4 97.1 56.0 2 89.8 88.2 93.2 99.0 74.2 87.7 52.6 97.0 57.3 48.3 ‡
+
+1 98.1 97.3 99.4 100.0 77.4 97.8 94.4 100.0 88.4 
+
+SpecDrive (ViT-S) 2 91.1 87.5 90.3 98.6 76.2 88.7 51.6 97.8 86.9 51.3 
+
+With additional training data 
+
+DrivoR (ViT-S) [36] + SimScale [60] (134K) 1 99.1 98.2 99.3 99.8 75.4 98.7 94.9 97.6 70.2 2 92.3 91.6 97.3 99.1 75.7 90.6 56.1 98.4 44.7 54.6 DriveZero-Scale (ViT-L) [21] + SimScale (237K) 1 98.7 99.3 100.0 99.3 76.5 98.4 95.3 97.1 44.4 2 94.6 95.6 97.7 98.4 76.2 92.7 59.9 96.1 44.0 57.1 ‡
+
+FPD-Drive-Pro (ViT-S) [7] + generated (158.8K) 1 99.8 98.0 99.9 99.8 77.0 99.3 96.2 97.3 59.6 2 95.4 92.8 95.1 99.3 80.5 93.5 59.0 96.8 47.1 58.1 ‡
+
+1 98.2 98.2 98.7 99.8 76.3 97.6 95.6 100.0 87.6 
+
+SpecDrive (ViT-S) + SimScale (237K) 2 94.2 93.6 93.3 98.3 81.4 91.8 57.0 96.5 72.5 58.6 
+
+Table S3. Ablation of Probe-Guided BEV KD on the base planner without the trajectory refiner, on NAVSIM-v2 navtest (ResNet-34). 
+
+Bold : best per column. Probe KD Grid KD NC ↑ DAC ↑ DDC ↑ TLC ↑ EP ↑ TTC ↑ LK ↑ HC ↑ EC ↑ EPDMS ↑
+
+– – 98.5 96.6 99.3 99.8 85.9 98.0 95.1 99.5 85.1 88.3 
+
+✓ – 98.7 96.6 99.4 99.8 87.3 98.3 96.4 99.9 83.9 88.8 – ✓ 98.7 96.9 99.5 99.8 87.5 98.2 96.4 99.9 83.9 89.1 
+
+✓ ✓ 99.2 97.1 99.6 99.8 87.7 98.7 97.1 99.9 84.5 90.1 
+
+## S3. Additional Experiments 
+
+S3.1. Full NAVSIM-v2 Metrics 
+
+Table S2 reports full per-stage EPDMS sub-metrics on 
+
+navhard , grouped by training data and sorted by EPDMS within each group (showing the best configuration for multi-variant methods). Baseline results are from the orig-inal papers except LTF [80], DiffusionDrive [79], iPad and RAP [71], WoTE [76], and World4Drive [24]; DriveSuprim is evaluated from its official checkpoint, and GuideFlow + Scorer uses an additional V2-99 scorer with a modi-fied scoring strategy. Trained on navtrain only, Spec-Drive (ViT-S) achieves 51.3 EPDMS, outperforming all 
+
+navtrain -only baselines (including CLOVER at 48.3 and GuideFlow + Scorer at 46.7). With additional SimScale (237K) training data, SpecDrive (ViT-S) further reaches 58.6 EPDMS, achieving the highest score across all com-pared methods. 15 Table S4. Comparison of BEV alignment strategies in Grid KD within the full SpecDrive model (ResNet-34), where only the BEV alignment method is changed. EPDMS ∗: original evaluator; EPDMS: corrected evaluator. Bold : best per column.                    
+
+> navtest navhard
+> BEV Alignment EPDMS ∗↑EPDMS ↑EPDMS ∗↑EPDMS ↑
+> Uniform 87.8 92.1 38.6 41.8 DistillBEV-style [65] 88.2 92.0 39.6 43.3 Probe-Guided (Ours) 88.4 92.3 42.4 45.7
+
+S3.2. Ablation Studies 
+
+Probe-Guided BEV Distillation. To isolate BEV dis-tillation from the trajectory refiner, we ablate both BEV streams on the base planner on NAVSIM-v2 navtest (Ta-ble S3). Probe KD mainly improves progress (EP) and lane keeping (LK), whereas Grid KD mainly improves drivable-area compliance (DAC) and progress. The two streams are complementary: combining both reaches 90.1 EPDMS ver-sus 88.3 without distillation. 
+
+Probe-Guided vs. Other BEV Alignment Strategies. 
+
+Within the full model, we compare probe-guided weighting in Grid KD against uniform alignment and a DistillBEV-style [65] ground-truth foreground mask (Table S4). For the DistillBEV-style baseline, foreground cells are ground-truth 3D boxes weighted by inverse box area ( 1/A i) for detection and ground-truth map elements (drivable area, road bound-aries, lanes, and crosswalks) for mapping, with background weight 0.1. Probe-guided weighting achieves the highest EPDMS on both navtest and navhard , with a substan-tially larger margin on navhard .
+
+Number of Variants. Table S5 varies the variants added to each of the top-16 proposals. Without variants, the refiner only rescores and laterally corrects the 16 proposals, reach-ing 91.5 EPDMS on navtest and 42.9 on navhard . Our five variants raise these to 92.3 and 45.7, with the larger gain on navhard . Twelve variants, which add combined longitudinal–lateral variants and increase the candidates to 
+
+208 , bring no further gain (92.2 and 45.1), so we keep 
+
+M = 5 .
+
+Refiner Architecture. We replace our refiner with the residual-DiT refiner and scorer of FPD-Drive [7], keeping the base planner, BEV KD, training data, and schedule fixed (Table S6). Each of the top-16 proposals is paired with five DiT samples ( 96 candidates per scene, matching ours), us-ing 8 × 8 average-pooled BEV tokens as scene context and distilling from teacher refiners trained on the same teacher BEVs with PDM-selected safe trajectories. Despite using 
+
+7.4× more refiner parameters ( 26 .8M vs. 3.6M), the FPD-Drive refiner reaches 91.2 / 43.4 EPDMS on navtest /
+
+navhard (close to rescoring 16 proposals without vari-ants), whereas SpecDrive reaches 92.3 / 45.7. 
+
+Table S5. Effect of the trajectory variants added to the top-16 pro-posals of the full SpecDrive model (ResNet-34) on NAVSIM-v2. 
+
+M : variants per proposal; Nc = 16(1+ M ): candidates per scene. 
+
+Bold : best per column.                  
+
+> navtest navhard
+> MVariant set NcEPDMS ↑EPDMS ↑
+> 0–16 91.5 42.9 53 accel. + 2 lateral (Ours) 96 92.3 45.7
+> 12 4 accel. + 4 lateral + 4 mix 208 92.2 45.1
+
+Table S6. Comparison of refiner architectures in the Spec-Drive pipeline (ResNet-34) on NAVSIM-v2. The refiner of FPD-Drive [7], a distillation-based end-to-end planner with a trajectory refiner, is placed at the position of our refiner. Bold : best per col-umn.           
+
+> navtest navhard
+> Refiner Refiner Parameter Size EPDMS ↑EPDMS ↑
+> FPD-Drive [7] 26.8M 91.2 43.4 SpecDrive 3.6M 92.3 45.7
+
+S3.3. Additional Qualitative Results 
+
+We extend the qualitative comparison in §4.3 to 16 NAVSIM scenes, grouped into four scenario types. Fig. S1 covers intersections and complex urban traffic, where plan-ners must choose a path and determine how far to ad-vance. Fig. S2 covers adverse weather (rain) and inter-actions with surrounding agents, such as pedestrians and nearby vehicles. In every scene, the front-left, front, and front-right camera views show the traffic context, and the BEV panels compare the trajectories planned by DrivoR, SparseDriveV2, and SpecDrive against the expert trajectory. 16 Cameras DrivoR SparseDriveV2 Ours (SpecDrive)           
+
+> Expert Traj Planned Traj Agent Logged Traj
+> FL FFR FL FFR FL FFR FL FFR
+
+(a) Intersections Cameras DrivoR SparseDriveV2 Ours (SpecDrive)           
+
+> Expert Traj Planned Traj Agent Logged Traj
+> FL FFR FL FFR FL FFR FL FFR
+
+(b) Complex urban traffic Figure S1. Additional qualitative comparison with SOTA models on NAVSIM. DrivoR, SparseDriveV2, and SpecDrive (a) at intersec-tions and (b) in complex urban traffic. Each row shows one scene. 
+
+17 Cameras DrivoR SparseDriveV2 Ours (SpecDrive)           
+
+> Expert Traj Planned Traj Agent Logged Traj
+> FL FFR FL FFR FL FFR FL FFR
+
+(a) Adverse weather Cameras DrivoR SparseDriveV2 Ours (SpecDrive)           
+
+> Expert Traj Planned Traj Agent Logged Traj
+> FL FFR FL FFR FL FFR FL FFR
+
+(b) Interactions with surrounding agents Figure S2. Additional qualitative comparison with SOTA models on NAVSIM. DrivoR, SparseDriveV2, and SpecDrive (a) in adverse weather and (b) in interactions with surrounding agents. 
+
+18

@@ -1,0 +1,948 @@
+Title: ReSightDrive:Learning from Privileged Futures and Sample Disagreement in World-Action Models
+
+URL Source: https://arxiv.org/pdf/2612.43213v1
+
+Published Time: Tue, 29 Dec 2026 04:22:21 GMT
+
+Number of Pages: 22
+
+Markdown Content:
+# ReSightDrive: Learning from Privileged Futures and Sample Disagreement in World-Action Models 
+
+## Yuhao Su 1,2 Boyang Jia 2,* Wanjun Du 1 Jiawei Pan 3,2 Yang Li 4 Shunli Zhang 1,* 
+
+> 1
+
+School of Software Engineering, Beijing Jiaotong University 2SeeWay.ai Co., Ltd. 
+
+> 3
+
+School of Optoelectronics, Beijing Institute of Technology 4Sixents Technology (Beijing) Co., Ltd. 
+
+## Abstract 
+
+Video-generation-based world-action models (WAMs) ex-tend pretrained video generators to autonomous driving by jointly predicting future scenes and ego trajectories. How-ever, inaccurate imagined futures can mislead trajectory generation, while repeated trajectory samples for the same scene vary substantially in driving quality. We propose Re-SightDrive , an end-to-end driving system integrating an efficient world-action model with two new post-training methods: imagination-swap distillation (ISD) and learn-ing from disagreement (LfD). ISD is designed to transfer planning guidance from a teacher conditioned on recorded future observations to the student. Rather than imitating human or teacher trajectories, ISD distills the teacher’s planning behavior within the student’s own generation pro-cess, improving planning with the student’s imagined futures. To generate high-quality trajectories more consistently, we present LfD, which learns from within-scene disagreement. It uses reward contrasts to guide policy updates while pre-serving their relative strength across scenes. ReSightDrive achieves state-of-the-art performance among comparable WAMs on the NAVSIM dataset. It scores 92.7 PDMS on navtest and 43.5 EPDMS on navhard, and incorporating SimScale data raises these scores to 93.3 and 51.9. Our model also achieves strong performance on PhysicalAI-AV and WOD-E2E, demonstrating its generality across driving datasets. 
+
+## 1. Introduction 
+
+Video-generation-based world-action models (WAMs) adapt pretrained video generators to jointly predict future scenes and ego trajectories [20, 27, 41]. Video pretraining provides priors over scene dynamics, allowing anticipated changes in the environment to inform trajectory generation. This connection between future prediction and planning offers a 
+
+> *
+
+Corresponding authors. (a) ReSightDrive and other single-trajectory models (b) Imperfect imagination misleads the trajectory imagined car real car                      
+
+> step 1 step N recorded future
+> denoising steps
+> (c) Repeated samples vary in quality
+> sample 1 sample 2 sample 3
+> samples per scene (K)
+> 88 89 90 91 92 93
+> PDMS
+> 30 40 50
+> EPDMS
+> Di ff usionDrive DriveVLA-W0 DriveLaW Metis SV-WAM SimWAM EponaV2
+> ReSightDrive ReSightDrive + SimScale
+> 1246810
+> 93.0
+> recorded future
+> 91.2
+> imagined
+> +0.4 +1.7
+> ReSightDrive
+> 1248
+> one sample 91.6 92.9
+> best of K
+> +1.3
+> ReSightDrive, 1 sample
+
+Figure 1. ReSightDrive and the two limitations it addresses. (a) Models that output a single trajectory, with PDMS on navtest and EPDMS on navhard. (b, c) PDMS of the base model on navtest over denoising steps with its imagined or the recorded future (b), and for the best of K samples per scene (c). Stars mark ReSightDrive, and the schematics are illustrative. 
+
+promising foundation for autonomous driving. However, its effectiveness depends on how the model uses its imagined futures and how consistently it generates trajectories that satisfy safety and progress objectives. Imperfect imagined futures can mislead planning through the future representations used to refine trajectories. To ex-amine this interaction, we compare planning with imagined futures and recorded future observations under the same model and paired initial noise (Fig. 1b). This diagnostic shows that replacing imagined futures with recorded futures substantially improves planning. Additional denoising im-proves performance with recorded futures but offers little benefit with imagined ones. These results motivate transfer-ring the planning benefit of recorded futures to trajectory generation under the model’s own imagination. 1arXiv:2612.43213v1 [cs.CV] 24 Dec 2026 Planning quality can also vary across repeated trajectory samples for the same scene. This variation appears as a gap between single-sample and oracle best-of-K performance (Fig. 1c): the model can produce high-scoring trajectories, but not consistently. Reward-based post-training can narrow this gap, but two issues must be addressed. First, scene dif-ficulty alone cannot identify informative reward contrasts: samples from a difficult scene may all receive similarly low rewards. Second, GRPO’s per-scene advantage standard-ization [25] assigns comparable scales to small and large reward contrasts, obscuring their relative strength across scenes. These issues motivate learning from within-scene disagreement while preserving the relative strength of re-ward contrasts across scenes, so that the model generates high-quality trajectories more consistently. In this paper, we propose ReSightDrive , an end-to-end driving system combining an efficient world-action model with complementary post-training. Our model couples video and trajectory denoising in one transformer, enabling trajec-tory generation to draw on evolving representations of future scenes. Building on this model, imagination-swap distilla-tion (ISD) uses a frozen copy of the model as a teacher that sees recorded futures during training. The student learns the teacher’s planning behavior at its own noisy trajectory states, while retaining its imagined futures. Learning from disagree-ment (LfD) selects informative scenes through within-scene reward disagreement and preserves the relative strength of these contrasts using an advantage scale shared across scenes. ReSightDrive achieves state-of-the-art performance among comparable WAMs on NAVSIM, and further gains with SimScale data [29] highlight its potential to benefit from larger datasets. Strong results on PhysicalAI-AV [23] and WOD-E2E [38] also demonstrate our model’s generality. Our contributions are summarized as follows: 
+
+• We propose ReSightDrive, an end-to-end driving system that combines a world-action model with two complemen-tary post-training methods, substantially advancing the state of the art among comparable WAMs on NAVSIM. 
+
+• We present imagination-swap distillation, which uses recorded futures during training to guide trajectory denois-ing at matched states, improving planning under imagined futures. 
+
+• We develop learning from disagreement, which pre-serves within-scene reward contrasts from scene selection through policy optimization, reducing the gap between single-sample and oracle best-of-K planning. 
+
+## 2. Related work 
+
+World-action models for autonomous driving. World-action models extend end-to-end driving [3, 10, 16] by connecting future scene modeling with trajectory planning. Latent-WAM learns spatially informed latent dynamics [32], while WA-JEPA uses predictive video representations [33] and DriveVLA-W0 augments VLA training with future-image prediction [14]. In contrast, video-generation-based methods adapt pretrained video generators to learn future-video prediction and trajectory planning together [20, 27]. Within this family, DriveVA couples video and trajectory denoising in one transformer [20], whereas SimWAM and SV-WAM use attention masks to remove inference-time de-pendence on future-video tokens [31, 41]. Despite these advances, the latter two models trail candidate-scoring plan-ners such as DrivoR on navhard [12]. These designs gov-ern future access, but effective planning also requires using imperfect imagined futures and generating high-quality tra-jectories consistently. ReSightDrive addresses both through complementary post-training of a compact coupled model. 
+
+Privileged supervision and self-distillation. Privileged su-pervision transfers training-only information to deployable models [30], including privileged scene state in Learning by Cheating [2]. Similarly, OPSD guides student-generated lan-guage sequences with reference solutions [40], while FIRE-VLA uses ground-truth driving trajectories as privileged context [5]. Visual context also supports video denoising, with OPSD-V constructing cleaner teacher caches from real-video history [18]. Future observations also guide control, where PFD distills action corrections into a current-only ma-nipulation policy [7] and PlanWAM distills a future-aware posterior into a history-conditioned prior for predicting fu-ture representations [36]. However, these approaches do not directly supervise trajectory denoising while the student generates its own future video. Our method instead queries a frozen model copy with recorded future observations at matched trajectory states and noise levels. Matching the resulting trajectory features improves planning while pre-serving the student’s imagined futures. 
+
+Reward-based post-training. Beyond privileged supervi-sion, reward-based post-training refines VLA, diffusion, and world-action driving policies [15, 41, 42], with SimVTA additionally supervising video prediction using simulator-rendered futures [11]. Language modeling also informs sam-ple selection and update scaling. DAPO filters groups with no binary reward variation [39], while REINFORCE++ uses global advantage normalization [9]. Dr. GRPO, by contrast, removes reward-standard-deviation normalization [22]. With continuous driving rewards, however, difficult scenes may yield nearly identical rewards, and binary success can con-ceal differences in trajectory quality. Moreover, per-scene standardization can give weak and strong reward contrasts comparable influence. Our method therefore selects scenes using within-scene reward disagreement for group-relative optimization [19, 25]. To retain the relative strength of these comparisons, it uses an advantage scale shared across scenes, promoting more consistent generation of high-quality trajec-2123 45
+
+ReSightDrive      
+
+> noisy future
+> camera frames
+> VAE
+> past poses noisy trajectory
+> future history current ego action
+
+joint flow transformer ×L
+
+self-attention 
+
+> all tokens attend to all
+> QK
+> action reads future
+
+cross-attention route command 
+
+feed-forward          
+
+> video head action head
+> imagined future trajectory
+> denoising step denoising step
+> TRAINING PIPELINE video pretraining video –action tuning AImagination-swap distillation BLearning from disagreement AImagination-swap distillation
+
+ReSightDrive 
+
+> trained model
+
+Imagination-swap distillation student trajectory future guidance    
+
+> student: its own imagined future
+> pure noise
+> kdenoising steps
+> teacher: recorded future, re-noised
+> ×(1 −σk)
+
++ × σk
+
+=
+
+student teacher 
+
+> frozen copy
+> noisy action
+> match
+> distillation direction
+
+Learning from disagreement     
+
+> repeated samples
+> all pass
+> skip
+> all fail
+> skip
+> disagree
+> keep
+> bar: one sample's reward
+> disagreement pool
+> refreshed online
+> sampled trajectories
+> score
+> driving metrics of each trajectory
+> gates × weighted average
+> 12345
+> no collision drivable area ego progress time to collision comfort
+> reward
+> group mean
+> batch-scaled advantages
+> update
+> aft er training
+> illustrative reward shi ft
+
+ABFigure 2. Overview of ReSightDrive. A joint video-action model is refined through (A) imagination-swap distillation and (B) learning from disagreement. The bottom row shows the training pipeline, with final ISD marked by a dashed block. 
+
+tories. 
+
+## 3. Method 
+
+This section introduces the overall framework of ReSight-Drive, as shown in Fig. 2. The framework enables world-action models to better leverage their imagined future scenes for planning and enhances the consistency of high-quality trajectory generation from a single sample. We first build a joint video-action model, which allows trajectory generation to use predicted future-scene information during denoising (Section 3.1). We next propose imagination-swap distil-lation (ISD), a mechanism that employs a frozen teacher conditioned on recorded futures to guide the student, whose planning depends on its own imagined futures (Sec. 3.2). Finally, we introduce learning from disagreement (LfD), a technique that targets scenes with large reward differences across sampled trajectories and reinforces higher-reward can-didates to stabilize high-quality trajectory generation (Sec-tion 3.3). These two complementary post-training methods jointly boost single-sample planning performance. 
+
+3.1. Joint video-action model 
+
+To make future-scene prediction effectively support planning, trajectory generation needs direct access to the predicted scene information. We therefore couple video and trajectory denoising. Each trajectory update can then read the future-video representation as it evolves. This design also provides a basis for ISD. The model can learn planning priors from recorded futures while still relying on its own imagined futures for planning at inference. A shared Transformer fθ jointly denoises future-video latents z and ego trajectories a (Fig. 2). Full bidirectional self-attention allows information exchange at every layer. Trajectory inputs and outputs use dedicated projections. Context c includes historical camera-frame latents, a clean current-frame latent, past ego poses, and a route command supplied through cross-attention. Trajectory 
+
+a ∈ RT ×3 contains one pose per future step, with posi-tion (xt, y t) and heading ψt in row at. Poses are expressed relative to the current ego pose before normalization. We jointly train both tasks with rectified flow [17, 21], cor-rupting ground-truth trajectories and corresponding future-video latents at a shared noise level σ ∈ [0 , 1] :
+
+aσ = (1 − σ) a + σ ϵ a, zσ = (1 − σ) z + σ ϵ z , (1) where ϵa and ϵz are independent standard Gaussian noise, and the shared noise level aligns both denoising stages. Con-ditioned on (aσ , z σ , σ, c ), the model predicts trajectory and video flow velocities vaθ and vzθ and minimizes 
+
+LVA = λa MSE( vaθ , ϵ a − a) + MSE( vzθ , ϵ z − z) , (2) 3where λa weights trajectory supervision relative to video supervision, and MSE averages squared errors over each modality’s predicted elements. To improve fitting of high-noise states early in sampling, we use a shifted noise distribution [6], drawing u uniformly from [0 , 1] and setting 
+
+σ = s u 
+
+1 + ( s − 1) u , (3) where s > 1 is the shift parameter. At inference, the same transformation defines the noise schedule for joint integra-tion from Gaussian noise at σ = 1 to 0 using N Euler steps. We denormalize the trajectory for evaluation and can decode future-video latents into frames. 
+
+3.2. Imagination-swap distillation 
+
+In video-generation-based WAMs, imperfect imagined fu-tures can mislead trajectory generation. To improve planning under imagined futures, we propose imagination-swap distil-lation (ISD). A frozen teacher conditioned on recorded fu-tures supervises the student’s trajectory features at matched trajectory states and noise levels. The student retains its own imagined future to learn better planning under inference conditions. In target denoising step, it replaces the imagined future with recorded future latents z⋆ re-noised to the current noise level σk:
+
+˜zσk = (1 − σk) z⋆ + σk ϵ(k) 
+
+> z
+
+, (4) where ϵ(k) 
+
+> z
+
+is standard Gaussian noise. Normal and swapped rollouts share weights, context, schedule, and initial noise, but their trajectory states subsequently evolve independently. Later swaps draw fresh Gaussian noise. Let ˆa and ˆaswap 
+
+denote their trajectories, and R(·) the driving score in [0 , 1] .The imagination gap measures their mean score difference after N steps: 
+
+IN = E[R(ˆ aswap ) − R(ˆ a)] , (5) where the expectation is taken over evaluation scenes and sampling noise. At the start of distillation, we freeze a copy of the model as the teacher (Fig. 3). The student rolls out without gradient tracking to obtain trajectory state aSσk and imagined future 
+
+zSσk . Student and teacher share aSσk , c, and σk, but use zSσk
+
+and ˜zσk as their respective future inputs. For trajectory token t, let hSt , h Tt ∈ RD denote student and teacher features immediately before the output head. Within the ISD objective, the squared matching error be-tween these features is normalized by the mean squared feature magnitude of each teacher token: 
+
+LISD = 1
+
+T
+
+> T
+
+∑︂ 
+
+> t=1
+
+D−1⃦⃦ hSt − sg[ hTt ]⃦⃦ 22
+
+max (︁ D−1∥hTt ∥22, ε )︁ , (6) student teacher           
+
+> ego current action history future
+> student input teacher input
+> identical in both inputs swapped
+> σ= 1 (noise) σkσ= 0
+> own rollout, no gradient later sampling steps (not used for this update)
+> own imagined future noisy action
+
++ =      
+
+> recorded future noise at σkre-noised to σk
+> frozen copy
+> student output teacher output match
+> gradient to the student
+> context noisy action imagined future recorded future
+
+Figure 3. Imagination-swap distillation. The student matches a frozen teacher’s trajectory features at matched trajectory states and noise levels. The teacher uses recorded futures, while the student retains its imagined future. 
+
+where sg stops gradients and ε bounds the denominator away from zero for numerical stability. The loss is averaged over the mini-batch and applied only at the final denoising step. Rollout states and teacher features are detached; gradients through the student’s features update the model. 
+
+3.3. Learning from disagreement 
+
+After addressing planning quality under imagined futures, we focus on consistently generating high-quality trajectories with a single sample. Higher- and lower-reward trajectories coexist within a scene, showing that better trajectories are available but not generated consistently. We develop learn-ing from disagreement (LfD) to turn these within-scene re-ward differences into a training signal that reinforces higher-reward trajectories. For K independent samples from a scene, the sample-selection gap HK compares the best reward with the mean single-sample reward: 
+
+HK = E[︄ max  
+
+> 1≤k≤K
+
+R(ˆ ak) − 1
+
+K
+
+> K
+
+∑︂ 
+
+> k=1
+
+R(ˆ ak)]︄ , (7) where the expectation is taken over scenes and sampling noise. The observed gap (Fig. 1c) motivates selecting scenes by reward disagreement and using a shared advantage scale to incorporate quality differences into policy updates (Fig. 4). Selecting difficult, low-score scenes alone does not ensure useful training signals. LfD instead uses within-scene reward differences measured with the deployed ODE sampler. For scene j, we sample K trajectories, compute normalized driving rewards rODE  
+
+> j,k
+
+, and measure their range as 
+
+∆j = max  
+
+> 1≤k≤K
+
+rODE  
+
+> j,k
+
+− min  
+
+> 1≤k≤K
+
+rODE  
+
+> j,k
+
+, (8) and select scenes with ∆j > τ , where τ is the disagreement threshold. This exposes higher- and lower-reward behaviors 4ReSightDrive             
+
+> LoRA adapters
+> disagreement pool
+> keep range > τ
+> skip all pass
+> skip all fail
+> scene refresh
+> noise
+> Gaussian step Euler step rollouts of one scene reward advantage
+> group mean one scale per batch
+> pass collide slow pass off road
+> clipped policy objective ×advantage flow-matching anchor +recorded future and trajectory
+> gradient
+
+Figure 4. Learning from disagreement. Scenes are selected by within-scene reward differences. Rewards are centered within each scene and scaled across the batch to preserve the relative strength of these differences during policy optimization. 
+
+under identical conditions and targets quality differences encountered at inference. The continuous criterion extends dynamic sampling [39] to driving rewards, retaining infor-mative comparisons even among samples sharing a binary success label. The pool is periodically refreshed as the model changes. To retain these contrasts during advantage calculation, LfD uses a shared batch scale [9] instead of per-scene stan-dardization. The latter rescales each group’s rewards to unit variance, giving small and large reward differences compa-rable advantages. For G training trajectories of scene j, we center rewards on the scene mean ¯rj to obtain δj,i = rj,i −¯rj .Let Blive contain scene groups with non-negligible reward variation across all workers in the current batch. When this set is nonempty, its centered rewards determine the batch scale: 
+
+ρB =
+
+⌜⃓⃓ ⎷ 1
+
+G|B live |∑︂ j∈B live 
+
+> G
+
+∑︂ 
+
+> i=1
+
+δ 2
+
+> j,i
+
+. (9) An exponential moving average smooths ρB across up-dates; applying the floor ρmin gives the shared denominator 
+
+ρ. Each trajectory retains its scene-specific baseline and uses this denominator: 
+
+Aj,i = clip (︃ δj,i 
+
+ρ , −κ, κ )︃ , (10) where κ limits the absolute advantage, and groups with neg-ligible reward variation receive zero advantage. Before clip-ping, this shared denominator preserves the relative magni-tudes of centered reward differences across scenes. LfD optimizes flow trajectories with stochastic transi-tions [19] and a clipped group-relative policy objective [25]. During training, the first trajectory transition is Gaussian, while the final transition and video integration remain de-terministic. A supervised flow-matching anchor on both streams uses recorded trajectories and future video to con-strain reward optimization. 
+
+## 4. Experiments 
+
+4.1. Setup 
+
+Datasets and metrics. The base ReSightDrive model is trained on NAVSIM navtrain and navval (103,288 scenes). Evaluation uses PDMS and one-stage non-reactive EPDMS on navtest (12,146 scenes), and official two-stage EPDMS on navhard (5,912 scenes) [1, 4]. ReSightDrive † addition-ally uses 166,758 SimScale scenes with reactive agents in base-model training and post-training [29]. Separate mod-els are trained on PhysicalAI-AV [23] and WOD-E2E [38]. PhysicalAI-AV evaluation uses DriveWAM’s 1,000 test clips [27], measuring ADE and FDE at 3 and 4 s. On WOD-E2E, models are trained on the training split and refined with reinforcement learning on the validation split, follow-ing SimWAM [41]. The official test server reports ADE at 3 and 5 s and rater feedback score (RFS). 
+
+Implementation. The shared transformer in ReSightDrive is initialized with pretrained Wan2.2-TI2V-5B weights [28]. For NAVSIM experiments, the model takes the current im-age and three past images from a single front-facing camera, three past ego poses, and a route command as input. It jointly predicts eight future video frames and a trajectory of ego poses at 0.5 s intervals with two denoising steps. The main NAVSIM results use an input resolution of 704 × 384 , while ablations and analyses use 352 × 192 unless otherwise speci-fied. Starting from a base model briefly fine-tuned on scenes where it scores below the human trajectory, post-training applies ISD, LfD, and a final ISD stage. LfD averages the weights of three training runs [34], and ReSightDrive † omits the final ISD stage. The model generates one trajectory with two Euler denoising steps, requiring 395 ms at high resolution and 162 ms at low resolution on one H20 GPU. The largest experiment was performed using a cluster of 32 NVIDIA H20 GPUs. Unless otherwise stated, variants within each ISD or LfD ablation share three training seeds and are evaluated with three inference seeds. Results aggre-gate these runs without selecting the best-performing seed. 
+
+4.2. Main results 
+
+Tables 1 and 2 compare ReSightDrive with conventional planners, vision-language-action models, latent world mod-els, and video-generation WAMs under single-trajectory inference. With real-data training, ReSightDrive reaches 92.7 navtest PDMS and 43.5 navhard EPDMS, exceeding SimWAM, the strongest baseline in both comparisons, by 0.8 and 5.9 points, respectively. Adding SimScale raises the scores to 93.3 and 51.9, the highest among the compared methods. With a single front camera, ReSightDrive also surpasses four-camera WA-JEPA by 0.9 navtest PDMS and six-camera SV-WAM by 7.4 navhard EPDMS. Compared with Diffu-5Table 1. Performance on NAVSIM navtest (PDMS). Baselines are from their papers. C/L denote camera/lidar; † denotes SimScale training [29]. Bold marks the best score per column. Type Method Venue Input NC DAC EP TTC Comf. PDMS 
+
+Conventional planners TransFuser [3] TPAMI’23 3C+L 97.7 92.8 79.2 92.8 100.0 84.0 DiffusionDrive [16] CVPR’25 3C+L 98.2 96.2 82.2 94.7 100.0 88.1 Vision-language-action DriveVLA-W0 [14] ICLR’26 1C 98.7 99.1 83.3 95.3 99.3 90.2 ReCogDrive [15] ICLR’26 1C 97.9 97.3 87.3 94.9 100.0 90.8 Latent world model EponaV2 [37] arXiv’26 1C 98.6 97.9 84.8 95.7 100.0 90.4 WA-JEPA [33] arXiv’26 4C 99.5 98.3 85.0 97.7 100.0 91.8 Video-generation WAM DriveLaW [35] CVPR’26 1C 99.0 97.1 81.3 96.7 100.0 89.1 Metis [13] arXiv’26 1C 98.3 97.1 83.4 94.7 100.0 89.1 DriveWAM [27] NeurIPS’26 1C 98.3 98.1 84.3 95.2 100.0 90.1 SV-WAM [31] arXiv’26 6C 98.6 98.6 83.9 95.1 100.0 90.2 DriveVA [20] ECCV’26 1C 99.2 97.5 83.5 98.7 100.0 90.9 SimWAM [41] arXiv’26 1C 98.5 99.1 86.5 96.1 99.8 91.9 
+
+ReSightDrive 1C 99.3 99.4 85.9 97.6 100.0 92.7 
+
+ReSightDrive † 1C 99.2 99.5 87.4 97.4 100.0 93.3 Le ft turn at an intersection · PDMS 0.96 Following a vehicle in dense tra ff ic · PDMS 1.00      
+
+> trajectory (two steps) human trajectory other agents, next 4 s lane centreline imagined future (top) recorded future (bottom)
+
+Figure 5. Trajectories and imagined futures on two navtest scenes. Front-camera views, imagined and recorded futures, and trajectories in bird’s-eye view. 
+
+sionDrive using three cameras and lidar, the gains reach 4.6 PDMS and 16.0 EPDMS. The advantage over SimWAM is accompanied by stronger safety scores at comparable progress. In navhard’s reactive second stage, no-collision and time-to-collision improve by 4.7 and 4.5 points, respectively, while first-stage drivable-area compliance improves by 6.3 points. On navtest, no-collision and time-to-collision increase by 0.8 and 1.5 points. Figure 5 illustrates the generated trajectories and imagined futures. 
+
+4.3. Ablation studies 
+
+We evaluate the individual and combined effects of ISD and LfD on planning performance and scene-level outcomes, and examine their key design choices. Base-model ablations are provided in the appendix. 
+
+Complementary post-training. The high-resolution base model reaches 91.6 navtest PDMS and 38.8 navhard EPDMS, already exceeding the compared baselines on navhard; post-training adds 4.6 navhard points (Fig. 6). At low resolution (Tab. 3), LfD provides most of the navtest improvement and substantially improves navhard, while ISD adds navhard 51 53 +8.5 51.9          
+
+> with extra data in post-training and backbone
+> base +ISD +LfD +final ISD ReSightDrive +SimScale ReSightDrive †
+> 38 40 42 44 46
+> EPDMS
+> 38.8
+> +1.3 +2.4 +0.9 43.5
+> post-training +4.6
+
+Figure 6. Post-training gains on navhard. The first three incre-ments show successive stages; SimScale compares the real- and mixed-data configurations. Error bars show inference-seed SD, or training-seed SD after final ISD; the dashed line marks the base model. 
+
+gains both before and after LfD. Combining all three stages achieves the highest navhard EPDMS while retaining most of the navtest gains, demonstrating their complementary effects. To assess planning consistency, we classify navhard scenes as solved, partly solved, or unsolved when all, some, or none of three sampled trajectories reach EPDMS 50. LfD more often resolves partly solved scenes, while ISD causes 6Table 2. NAVSIM navhard two-stage EPDMS. Stage 1 uses real scenes; Stage 2 uses synthetic follow-ups with reactive agents. Baselines are from their papers, except DriveLaW, evaluated from released weights in EponaV2 [37]. Notation follows Tab. 1. Stage 1 Stage 2 Method NC DAC DDC TLC EP TTC LK HC EC NC DAC DDC TLC EP TTC LK HC EC EPDMS 
+
+DiffusionDrive [16] (3C+L) 96.8 86.0 98.8 99.3 84.0 95.8 96.7 97.6 79.6 80.1 72.8 84.4 98.4 85.9 76.6 46.4 96.3 72.8 27.5 DiffusionDrive † [29] (3C) 97.4 88.7 99.3 99.3 82.8 96.9 98.0 97.3 59.6 86.4 72.1 92.9 98.5 92.1 80.6 60.8 95.4 31.9 32.6 DriveVLA-W0 [14] (1C) 96.8 83.3 99.0 99.6 84.6 95.3 96.4 97.6 78.2 76.8 64.3 79.9 98.3 89.2 75.0 46.8 95.8 53.1 24.4 EponaV2 [37] (1C) 97.3 90.7 99.4 100.0 83.3 97.3 97.3 97.6 60.9 83.6 78.0 88.0 98.9 86.0 80.3 50.1 96.1 52.0 36.1 DriveLaW [35] (1C) 97.3 89.1 99.2 99.6 84.3 97.1 96.2 97.8 67.6 82.5 67.6 83.5 98.1 84.8 78.5 45.8 96.4 57.3 30.6 Metis [13] (1C) 96.6 87.8 99.0 99.3 84.5 95.6 97.8 97.8 77.8 79.6 73.3 84.9 97.8 85.8 76.6 47.7 95.4 75.3 32.2 SV-WAM [31] (6C) 96.6 94.9 98.8 99.8 82.5 96.9 97.1 97.8 84.4 82.9 75.8 84.3 98.0 82.1 79.1 48.2 96.4 80.1 36.1 SimWAM [41] (1C) 98.0 92.0 99.7 99.6 83.8 96.2 97.3 97.8 71.6 81.8 78.6 87.3 98.4 86.3 78.6 49.5 96.3 69.9 37.6 
+
+ReSightDrive (1C) 97.3 98.3 99.7 100.0 83.9 96.9 98.2 97.8 70.3 86.5 80.5 86.9 98.8 87.3 83.1 50.5 96.2 59.2 43.5 
+
+ReSightDrive † (1C) 97.6 98.1 100.0 99.6 86.1 97.2 98.0 97.8 70.1 92.4 84.4 95.2 98.0 90.7 87.4 67.6 94.5 33.0 51.9 
+
+Table 3. Post-training stage ablation. Checked stages run in order. Scores are mean ± SD over three inference seeds. Hit denotes near-best hit rate (defined in the text). Stages, in order navtest navhard ISD LfD ISD PDMS EPDMS Hit (%) EPDMS 
+
+✗ ✗ ✗ 90.80 ± 0.08 90.75 ± 0.08 93.1 34.98 ± 0.34 
+
+✓ ✗ ✗ 90.96 ± 0.03 90.82 ± 0.04 93.2 36.47 ± 0.68 
+
+✗ ✓ ✗ 92.03 ± 0.02 91.66 ± 0.01 97.3 39.02 ± 0.32 
+
+✗ ✓ ✓ 92.03 ± 0.01 91.64 ± 0.03 97.2 40.06 ± 0.21 
+
+✓ ✓ ✗ 92.06 ± 0.04 91.61 ± 0.04 97.1 40.70 ± 0.42 
+
+✓ ✓ ✓ 92.06 ± 0.01 91.58 ± 0.04 96.9 41.67 ± 0.19 
+
+fewer regressions on solved scenes. 
+
+Planning with imagined futures. The base model benefits from additional denoising steps with recorded futures, but not with its own imagined futures (Fig. 1b). At two steps, ISD improves PDMS with imagined futures by 31% and 61% of the base model’s imagination gap at low and high resolution, respectively (Fig. 7). After the full pipeline, two-step planning with imagined futures exceeds the base model’s performance with recorded futures. Table 4 compares ISD with supervised fine-tuning (SFT) under matched scenes, learning rates, and update counts. SFT on human trajectories brings little gain, while fitting trajectories from the privileged teacher lowers scores on both benchmarks. ISD outperforms both baselines on navhard across all three training seeds. Query states are listed as teacher/student, with S denoting student rollouts and GT re-noised ground truth. Using another log’s future or mis-matched query states degrades performance. Using the same GT state for both branches (GT/GT) restores performance from GT/S to a level comparable to S/S, showing that aligned states need not come from student rollouts. We retain S/S to supervise states encountered during student generation. 1 2 4 6 8 10 90.5 91.0 91.5 92.0 92.5 93.0      
+
+> PDMS  31% of the gap
+> +0.16 PDMS
+> inference
+> final model
+> base, recorded future +ISD, imagined future base, imagined future
+> (a) Low resolution
+> 1246810 91.0 91.5 92.0 92.5 93.0 93.5
+> 61% of the gap
+> +0.27 PDMS
+> inference
+> final model
+> (b) High resolution
+> denoising steps
+
+Figure 7. Planning with imagined and recorded futures on navtest. Shading marks initial ISD gains, grey marks two-step inference, and stars mark the final model. Both resolutions are shown. Table 4. ISD ablation. ∆ denotes improvement over the base model. Results average three training seeds. Shading marks the default setting. Future navtest navhard Training log State PDMS ∆ EPDMS ∆
+
+Base model 90.80 – 34.98 –SFT, human – – 90.85 +0.05 35.12 +0.14 SFT, teacher same – 90.50 −0.30 34.41 −0.57 ISD same S/S 90.96 +0.16 36.29 +1.31 ISD other S/S 88.56 −2.24 32.83 −2.15 ISD same GT/S 88.26 −2.54 28.74 −6.24 ISD same GT/GT 90.88 +0.08 36.39 +1.41 
+
+Learning from disagreement. Near-best hit rate ( Hit in Tab. 3) measures the fraction of eight trajectory samples per scene within one PDMS point of that scene’s best sample. LfD increases this rate from 93% to 97%. In Fig. 8a, it roughly halves the gap between oracle best-of-eight and average single-sample PDMS, while its single-sample score 71 2 4 6 8     
+
+> samples per scene (K)
+> 91 92 93
+> best-of-K PDMS
+> 1.10
+> before LfD
+> 0.58
+> aft er LfD
+> (a) Oracle best-of-Kperformance
+> base +ISD +LfD +final ISD
+> 0123
+> Trajectories with PDMS < 50 (%) base +ISD +LfD +final ISD
+> 3.06 2.92 1.93
+> 1.85
+> (b) Low-score trajectories
+> unsolved scenes partly solved
+
+Figure 8. Trajectory quality on navtest. Eight samples per scene at low resolution: (a) oracle best-of-K PDMS; (b) fraction below PDMS 50 by scene class. Table 5. LfD scene pool and advantage scale. Scores average three training seeds without weight averaging; shading marks our setting. navtest navhard Scene pool Adv. scale PDMS EPDMS EPDMS Base model 90.80 90.75 34.98 Uniform batch 91.74 91.46 37.38 Low score batch 91.70 90.31 34.43 Disagreement, > 0.05 group 91.54 91.05 33.47 Disagreement, > 0.05 batch 91.98 91.55 39.61 Disagreement, > 0.10 batch 91.78 91.20 42.23 
+
+exceeds the pre-LfD best-of-eight score. The fraction of samples below PDMS 50 also falls by one third (Fig. 8b), indicating improved quality and consistency. Initial ISD produces a smaller upward shift in the best-of-K curve with little change in Hit. The disagreement pool with a shared advantage scale outperforms uniform and low-score sampling on both bench-marks (Tab. 5). Per-group normalization also lowers navhard EPDMS, supporting a shared scale that preserves reward differences across scenes. Advantage attribution for the start-ing policy shows that our setting assigns more weight to safety-gate differences, whereas the alternatives emphasize differences among safe trajectories. Consistent with this shift, the alternatives achieve higher progress but lower no-collision scores. A higher disagreement threshold selects scenes with larger reward contrasts. Raising it from 0.05 to 0.10 improves navhard EPDMS by 2.62 points but lowers navtest EPDMS by 0.35 points. We use 0.05 to balance performance across benchmarks. 
+
+4.4. Scaling and additional datasets 
+
+Training data and inputs. Doubling backbone updates on real data yields little improvement, whereas increasing expo-sure to real and SimScale scenes improves both benchmarks (Fig. 9a). The mixed-data backbone retains its advantage after post-training on real data. Across all four configura-1.8 3.5 7.1       
+
+> Sample exposures (M)
+> 30 35 40 45 EPDMS
+> 35.6 37.6 40.0
+> 34.0 34.1
+> +1.7 +3.5
+> (a) Backbone data
+> real only real + SimScale
+> 1 camera 3 cameras +SimScale 1 camera
+> 35.0
+> 41.7
+> 37.8
+> 42.3
+> 40.7
+> 45.3
+> 38.8
+> 43.5
+> low resolution high resolution
+> (b) Post-training, by input
+> base +ISD +LfD +final ISD
+
+Figure 9. Training data and input scaling on navhard. (a) Backbone training, counting repeated sample exposures. (b) Four configurations across post-training stages, using real data only. SimScale scenes are used only for backbone training. Table 6. PhysicalAI-AV and WOD-E2E results. PhysicalAI-AV scores average three base-model training runs. On WOD-E2E, ∗
+
+denotes reward fine-tuning with RFS on the validation split. 
+
+PhysicalAI-AV test (1,000 clips) 
+
+Method ADE 3s ↓ FDE 3s ↓ ADE 4s ↓ FDE 4s ↓
+
+DriveWAM [27] 0.47 1.35 0.83 2.47 SimWAM [41] 0.40 1.08 0.69 1.96 ReSightDrive 0.37 1.04 0.65 1.91 
+
+WOD-E2E test 
+
+Method ADE 3s ↓ ADE 5s ↓ RFS ↑
+
+SimWAM ∗ [41] 1.21 2.68 7.84 ReSightDrive ∗ 1.29 2.69 8.02 
+
+tions, ISD improves navhard EPDMS before and after LfD (Fig. 9b). Higher resolution and three-camera input improve planning, at approximately 2.4× latency and 3× visual to-kens, respectively. Adding synthetic scenes during LfD at low resolu-tion mainly improves navhard’s reactive stage. With syn-thetic post-training data, final ISD offers little benefit or lowers scores; ReSightDrive † therefore omits this stage. ReSightDrive † exceeds the real-data model by 8.5 navhard points (Fig. 6), with differences in both training data and schedules. 
+
+Additional driving datasets. On PhysicalAI-AV, the base model achieves lower ADE and FDE at both horizons than SimWAM, using two rather than ten denoising steps (Tab. 6). On WOD-E2E, reward fine-tuning yields higher test RFS than SimWAM with reinforcement learning despite slightly higher 3-second ADE. 
+
+## 5. Conclusion 
+
+ReSightDrive achieves state-of-the-art performance among comparable WAMs on NAVSIM without elaborate architec-tural modifications. We proposed ISD to improve planning with imagined futures through recorded-future guidance, and 8developed LfD to generate high-quality trajectories more consistently through within-scene disagreement. Training with SimScale data further improves performance, particu-larly on the challenging navhard benchmark. Future work will explore stronger video generators to improve the model’s understanding of physical-world dynamics. We will also investigate faster multi-camera planning to broaden scene coverage while reducing computational cost. 
+
+## LLM Usage Statement 
+
+Claude (Anthropic) and ChatGPT (OpenAI) were used throughout this work. They assisted with developing code for training, evaluation and result analysis, revising plot-ting scripts for all figures, polishing text in all sections, and performing literature searches. The authors oversaw the re-search, validated all code, numbers and manuscript content, and bear full responsibility for this paper. 
+
+## References 
+
+[1] Wei Cao, Marcel Hallgarten, Tianyu Li, Daniel Dauner, et al. Pseudo-simulation for autonomous driving. In Proceedings of The 9th Conference on Robot Learning , pages 4709–4722. PMLR, 2025. [2] Dian Chen, Brady Zhou, Vladlen Koltun, and Philipp Krähen-bühl. Learning by cheating. In Proceedings of the Conference on Robot Learning , pages 66–75. PMLR, 2020. [3] Kashyap Chitta, Aditya Prakash, Bernhard Jaeger, et al. Trans-Fuser: Imitation with transformer-based sensor fusion for autonomous driving. IEEE Transactions on Pattern Analysis and Machine Intelligence , 45(11):12878–12895, 2023. [4] Daniel Dauner, Marcel Hallgarten, Tianyu Li, Xinshuo Weng, Zhiyu Huang, Zetong Yang, Hongyang Li, Igor Gilitschenski, Boris Ivanovic, Marco Pavone, Andreas Geiger, and Kashyap Chitta. NAVSIM: Data-driven non-reactive autonomous ve-hicle simulation and benchmarking. In Advances in Neural Information Processing Systems , pages 28706–28719. Curran Associates, Inc., 2024. Datasets and Benchmarks Track. [5] Hao Dou. FIRE-VLA: Failure-informed self-evolution for vision-language-action models in autonomous driving. arXiv preprint arXiv:2608.13395 , 2026. [6] Patrick Esser, Sumith Kulal, Andreas Blattmann, et al. Scaling rectified flow transformers for high-resolution image synthe-sis. In Proceedings of the 41st International Conference on Machine Learning , pages 12606–12633. PMLR, 2024. [7] Pengcheng Fang, Hongli Chen, and Xiaohao Cai. Privileged foresight distillation: Zero-cost future correction for world action models. arXiv preprint arXiv:2604.25859 , 2026. [8] Edward J. Hu, Yelong Shen, Phillip Wallis, et al. LoRA: Low-rank adaptation of large language models. In International Conference on Learning Representations (ICLR) , 2022. [9] Jian Hu, Jason Klein Liu, Haotian Xu, et al. REINFORCE++: Stabilizing critic-free policy optimization with global advan-tage normalization. arXiv preprint arXiv:2501.03262 , 2025. [10] Yihan Hu, Jiazhi Yang, Li Chen, et al. Planning-oriented autonomous driving. In Proceedings of the IEEE/CVF Con-ference on Computer Vision and Pattern Recognition (CVPR) ,pages 17853–17862, 2023. [11] Changhui Jing, Haochen Tian, Hongchen Li, Tianyu Li, Cao-jun Wang, Zihao Zhang, Yanhao Liu, Chengen Xie, Bailin Li, Hao Zhao, and Zhenjie Yang. SimVTA: Simulation-grounded video-trajectory alignment for driving world action models. 
+
+arXiv preprint arXiv:2610.13781 , 2026. [12] Ellington Kirby, Alexandre Boulch, Yihong Xu, Yuan Yin, Gilles Puy, Éloi Zablocki, Andrei Bursuc, Spyros Gidaris, Renaud Marlet, Florent Bartoccioni, Anh-Quan Cao, Ner-min Samet, Tuan-Hung Vu, and Matthieu Cord. Driving on registers. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 32058–32069, 2026. [13] Jingyu Li, Zhe Liu, Dongnan Hu, et al. Metis: A generalizable and efficient world-action model for autonomous driving and urban navigation. arXiv preprint arXiv:2606.15869 , 2026. [14] Yingyan Li, Shuyao Shang, Weisong Liu, et al. DriveVLA-W0: World models amplify data scaling law in autonomous driving. In International Conference on Learning Represen-tations , pages 7890–7911, 2026. [15] Yongkang Li, Kaixin Xiong, Xiangyu Guo, Fang Li, Sixu Yan, Gangwei Xu, Lijun Zhou, Long Chen, Haiyang Sun, Bing Wang, Kun Ma, Guang Chen, Hangjun Ye, Wenyu Liu, and Xinggang Wang. ReCogDrive: A reinforced cog-nitive framework for end-to-end autonomous driving. In 
+
+International Conference on Learning Representations , pages 157518–157556, 2026. [16] Bencheng Liao, Shaoyu Chen, Haoran Yin, et al. Diffusion-Drive: Truncated diffusion model for end-to-end autonomous driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 12037–12047, 2025. [17] Yaron Lipman, Ricky T. Q. Chen, Heli Ben-Hamu, Maxi-milian Nickel, and Matt Le. Flow matching for generative modeling. In International Conference on Learning Repre-sentations (ICLR) , 2023. [18] Hongyu Liu, Chun Wang, Feng Gao, Xuanhua He, Yue Ma, Ziyu Wan, Yong Zhang, Xiaoming Wei, and Qifeng Chen. OPSD-V: On-policy self-distillation for post-training few-step autoregressive video generators. arXiv preprint arXiv:2607.08766 , 2026. [19] Jie Liu, Gongye Liu, Jiajun Liang, et al. Flow-GRPO: Train-ing flow matching models via online RL. In Advances in Neural Information Processing Systems , pages 40783–40818. Curran Associates, Inc., 2025. [20] Mengmeng Liu, Diankun Zhang, Jiuming Liu, et al. DriveVA: Video action models are zero-shot drivers. In European Conference on Computer Vision (ECCV) , pages 315–335. Springer, 2026. [21] Xingchao Liu, Chengyue Gong, and Qiang Liu. Flow straight and fast: Learning to generate and transfer data with rectified flow. In International Conference on Learning Representa-tions (ICLR) , 2023. [22] Zichen Liu, Changyu Chen, Wenjun Li, et al. Understanding R1-Zero-like training: A critical perspective. In Conference on Language Modeling (COLM) , 2025. 
+
+9[23] NVIDIA. PhysicalAI-Autonomous-Vehicles dataset. 
+
+https://huggingface.co/datasets/nvidia/ PhysicalAI-Autonomous-Vehicles , 2025. [24] John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Rad-ford, and Oleg Klimov. Proximal policy optimization algo-rithms. arXiv preprint arXiv:1707.06347 , 2017. [25] Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, et al. DeepSeekMath: Pushing the limits of mathe-matical reasoning in open language models. arXiv preprint arXiv:2402.03300 , 2024. [26] Lloyd S. Shapley. A value for n-person games. In Contri-butions to the Theory of Games, Volume II , pages 307–318. Princeton University Press, 1953. [27] Chen Shi, Jinrui Xu, Shaoshuai Shi, Kehua Sheng, Bo Zhang, and Li Jiang. DriveWAM: Video generative priors enable scal-able world-action modeling for autonomous driving. In Ad-vances in Neural Information Processing Systems (NeurIPS) ,2026. Accepted; to appear. [28] Team Wan. Wan: Open and advanced large-scale video gen-erative models. arXiv preprint arXiv:2503.20314 , 2025. [29] Haochen Tian, Tianyu Li, Haochen Liu, et al. SimScale: Learning to drive via real-world simulation at scale. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 36365–36374, 2026. [30] Vladimir Vapnik and Akshay Vashist. A new learning paradigm: Learning using privileged information. Neural Networks , 22(5–6):544–557, 2009. [31] Jinyang Wang, Shiwei Li, Junjian Wang, et al. SV-WAM: An efficient surround-view world-action model for end-to-end autonomous driving. arXiv preprint arXiv:2609.03602 , 2026. [32] Linbo Wang, Yupeng Zheng, Qiang Chen, Shiwei Li, Yichen Zhang, Zebin Xing, Qichao Zhang, Xiang Li, Deheng Qian, Pengxuan Yang, Yihang Dong, Ce Hao, Xiaoqing Ye, Junyu Han, Yifeng Pan, and Dongbin Zhao. Latent-WAM: Latent world action modeling for end-to-end autonomous driving. 
+
+arXiv preprint arXiv:2603.24581 , 2026. [33] Xinlin Wang, Yujiao Xiang, Yuheng Zhou, et al. WA-JEPA: Rethinking the video JEPA paradigm for world-action model-ing in autonomous driving. arXiv preprint arXiv:2608.20974 ,2026. [34] Mitchell Wortsman, Gabriel Ilharco, Samir Yitzhak Gadre, et al. Model soups: Averaging weights of multiple fine-tuned models improves accuracy without increasing inference time. In Proceedings of the 39th International Conference on Machine Learning , pages 23965–23998. PMLR, 2022. [35] Tianze Xia, Yongkang Li, Lijun Zhou, et al. DriveLaW: Uni-fying planning and video generation in a latent driving world. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 39701–39712, 2026. [36] Jinchang Xu, Hongda Yu, Fengwei Dong, et al. PlanWAM: Planning-shaped future representations for end-to-end au-tonomous driving. arXiv preprint arXiv:2610.11382 , 2026. [37] Jiawei Xu, Zhizhou Zhong, Zhijian Shu, et al. EponaV2: Driving world model with comprehensive future reasoning. 
+
+arXiv preprint arXiv:2605.14696 , 2026. [38] Runsheng Xu et al. WOD-E2E: Waymo open dataset for end-to-end driving in challenging long-tail scenarios. In Pro-ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 3709–3718, 2026. [39] Qiying Yu, Zheng Zhang, Ruofei Zhu, et al. DAPO: An open-source LLM reinforcement learning system at scale. In 
+
+Advances in Neural Information Processing Systems , pages 113222–113244. Curran Associates, Inc., 2025. [40] Siyan Zhao, Zhihui Xie, Mengchen Liu, et al. Self-distilled reasoner: On-policy self-distillation for large language mod-els. In Proceedings of the 43rd International Conference on Machine Learning , pages 162433–162448. PMLR, 2026. [41] Zongchuang Zhao, Xin Zhou, Tianyang Xu, Zhengyang Sun, Kaixuan Zhou, Yu Wu, Honglin Li, Dingkang Liang, and Xiang Bai. SimWAM: A simple world action model for end-to-end autonomous driving. arXiv preprint arXiv:2608.07468 ,2026. [42] Jialv Zou, Shaoyu Chen, Bencheng Liao, Zhiyu Zheng, Yue-hao Song, Lefei Zhang, Qian Zhang, Wenyu Liu, and Xing-gang Wang. DiffusionDriveV2: Reinforcement learning-constrained truncated diffusion modeling in end-to-end au-tonomous driving. arXiv preprint arXiv:2512.07745 , 2025. 
+
+10 Appendix 
+
+## A. Implementation details 
+
+Table 7 summarizes the low-resolution, single-camera config-uration used for the real-data ablations. We use normalized NAVSIM scores in [0 , 1] for rewards and scene selection. Unless specified otherwise, we report PDMS, EPDMS, and their differences in points on a 0–100 scale. LfD optimizes the clipped PPO objective [24] with LoRA adapters [8]. We average the weights of three independent LfD runs [34]. 
+
+Training and inference seeds. Unless otherwise stated, the ISD and LfD ablations use three training seeds and three inference seeds per trained model. For comparisons across training runs, we first average over inference seeds within each run. For comparisons across inference seeds in Tab. 3, we first average over training runs when multiple models are available. In Tab. 3, the first ISD stage uses training seed 23. We also replicate this stage with seeds 24 and 25. All three final ISD runs share the same starting checkpoint. For LfD ablations without weight averaging, we report the mean across runs. 
+
+High-resolution models. Both ReSightDrive models in Tabs. 1 and 2 use a single front camera at 704 × 384 , with 264 current-frame, 264 history, and 528 future tokens. Each receives 80 hard-replay updates, 200 updates per ISD stage, and 1,000 LfD updates. The real-data model predicts ten poses and follows the schedule in Tab. 7. The same selection rule yields 199 scenes for its initial ISD stage. The SimScale model predicts eight poses and uses real and synthetic scenes throughout training. Its backbone receives 24,600 updates with a global batch size of 288, compared with 72 for the real-data model. Its initial ISD pool contains 2,447 scenes (526 real and 1,921 synthetic). The real-data model undergoes a final ISD stage. The SimScale model uses the averaged LfD weights directly. These comparisons therefore reflect differences in data, training schedule, and prediction horizon. 
+
+Inference time and memory. We measured single-sample latency at 352 × 192 on one NVIDIA H20 in PyTorch ea-ger mode (batch size one, bf16 transformer, FP32 VAE). We cycled through 16 navtest scenes and timed 100 GPU-synchronized iterations after 10 warm-up iterations. Median latency from decoded images to a trajectory was 162 ms, including 57 ms for image encoding and 101 ms for two de-noising steps. Peak memory usage was 13.4 GB. Ten steps increased median latency to 595 ms. These measurements exclude file I/O and JPEG decoding. 
+
+## B. Additional NAVSIM results 
+
+Tables 8 to 10 report results for eight ReSightDrive configu-rations. We compare with SimWAM on navtest PDMS and navhard EPDMS. Other baselines for these metrics appear in Tabs. 1 and 2. Table 9 provides the full navtest EPDMS comparison. We use PDMS v1.1 and one-stage non-reactive EPDMS v2.2 on navtest. We use the official two-stage ag-gregate on navhard. 
+
+Notation. Resolution denotes width × height per camera. In the input column, C and L denote cameras and lidar. In the SimScale column, B denotes backbone training only, B+P denotes both backbone training and post-training, and Yes identifies a baseline trained with SimScale. The Post column lists ISD (I) and LfD (L) in order after hard replay. All our configurations use two denoising steps and one trajectory sample. Bold scores identify the high-resolution models in the main tables, which report one decimal place. Dashes indicate unavailable or inapplicable entries. 
+
+Effect of final ISD. With real data at high resolution, fi-nal ISD raises navhard EPDMS from 42.55 to 43.47 and changes navtest PDMS from 92.78 to 92.70. At low resolu-tion, navhard EPDMS rises from 40.70 to 41.67 and navtest PDMS remains at 92.06. 
+
+Baseline protocols. SimWAM reports 37.6 on navhard be-fore policy optimization. Its navtest results come from dif-ferent configurations, and its training split contains 85,109 scenes compared with our 103,288. For the SimScale base-lines in Tab. 9, we computed the sub-scores from released per-scene results [29]. LTF and DiffusionDrive achieve 30.3 and 32.6 navhard EPDMS, respectively. Methods with test-time selection use a different inference budget. GTRS-Dense scores a fixed trajectory vocabulary and achieves 48.0 navhard EPDMS with SimScale [29]. DrivoR ranks 64 can-didates and achieves 94.6 navtest PDMS and 54.6 navhard EPDMS with SimScale [12]. 
+
+## C. PhysicalAI-AV and WOD-E2E 
+
+PhysicalAI-AV. We train Wan2.2-TI2V-5B on approximately 500,000 windows for 60,000 low-resolution updates (batch size 192, initial learning rate 10 −4, cosine decay) followed by 10,000 high-resolution updates. Following DriveWAM and SimWAM, we derive the route command from the recorded future. We generate one trajectory in two steps. We used the original SimWAM code to evaluate its re-leased weights on the same clips (Tab. 11). Our high-resolution model reduced all four errors relative to ten-step SimWAM for all three seeds. The mean change in four-second FDE was −0.071 m (paired bootstrap over clips, 95% CI [−0.105 , −0.036] m). On braking windows, however, our four-second FDE was 0.06 m higher. 
+
+WOD-E2E. We fine-tune Wan2.2-TI2V-5B on 297,269 sam-ples for 20 epochs (7,742 updates, batch size 768, learning 11 Table 7. Low-resolution NAVSIM configuration with real training data. Batch sizes are global. LR denotes learning rate and EMA denotes exponential moving average. Setting Value 
+
+Model and sampler 
+
+Initialization Wan2.2-TI2V-5B Input front camera 352 × 192 , four frames (current and three past), three past ego poses, route command Outputs eight future frames (two latent frames), ten poses at 0.5 s Tokens 3 ego, 66 current-frame, 10 action, 66 history, 132 future Test-time sampler two Euler steps, flow shift 5, one sample, bf16 
+
+Joint video-action training 
+
+Updates, batch size 24,600, 72 Loss weights λa = 0 .5 (action), 1 (video) LR 10 −4, 738 warm-up updates, cosine decay to 1%, weight decay 0.01 
+
+Hard replay 
+
+Updates, batch size, LR 80, 72, 10 −5 with cosine decay to 10 −6
+
+Replay mixture 75% of samples from scenes where the model scores at least 0.10 below a valid human trajectory on the 0–1 PDMS scale 
+
+Imagination-swap distillation 
+
+Updates, batch size 200, 32 LR 2.5 × 10 −6, 20 warm-up updates, cosine decay, loss weight increased over 10 updates Supervised step second of two ( k = 1 ), final-layer action features, ε = 10 −8
+
+Scenes before LfD 95 scenes with swapped PDMS ≥ 0.80 and a gain > 0.03 on the 0–1 scale Scenes after LfD all navtrain scenes 
+
+Learning from disagreement 
+
+Census ODE sampler, eight samples per scene, reward range threshold τ = 0 .05 
+
+Pool refresh every 250 updates, evaluate 2,000 new scenes and reassess 2,000 existing scenes. Remove scenes with range < 0.01 and retain at least 512 scenes Rollouts 32 scenes with G = 8 rollouts each, SDE noise 0.1 at step one, ODE video updates Advantage batch RMS over live groups, EMA momentum 0.9, ρmin = 0 .05 , clip κ = 5 
+
+Objective two inner epochs, clip range 0.02, LR 5 × 10 −5, anchor 0.1 (2 LFM  
+
+> a
+
++ LFM  
+
+> z
+
+)
+
+Adapters LoRA rank 16 on query, key, value and output projections of self- and cross-attention Updates, seeds 1,000 updates, weights averaged over three runs Table 8. Navtest PDMS. NC, DAC, and DDC denote no at-fault collisions, drivable-area compliance, and driving-direction compliance. EP, TTC, and C denote ego progress, time to collision, and comfort. Method Input Resolution SimScale Post NC DAC DDC EP TTC C PDMS SimWAM [41] 1C 672 × 384 No – 98.5 99.1 – 86.5 96.1 99.8 91.9 
+
+## ReSightDrive configurations 
+
+## ReSightDrive 1C 352 × 192 No ILI 99.12 99.13 98.62 85.40 97.09 100.00 92.06 ReSightDrive 3C 352 × 192 No ILI 99.27 99.26 98.80 85.49 97.72 100.00 92.45 ReSightDrive 1C 352 × 192 B ILI 99.35 99.41 98.77 86.36 97.67 100.00 92.90 ReSightDrive 1C 352 × 192 B+P IL 99.28 99.37 98.73 85.76 97.55 100.00 92.57 ReSightDrive 1C 352 × 192 B+P ILI 99.29 99.36 98.74 85.22 97.75 100.00 92.42 ReSightDrive 3C 352 × 192 B+P ILI 99.28 99.67 98.92 85.99 97.91 100.00 92.96 ReSightDrive 1C 704 × 384 No ILI 99.31 99.37 98.64 85.95 97.65 100.00 92.70 
+
+## ReSightDrive 1C 704 × 384 B+P IL 99.22 99.54 98.70 87.43 97.41 100.00 93.28 
+
+rate 10 −4). The model takes four front-camera frames at 256 × 288 and past ego motion as input. It predicts 20 po-12 Table 9. Navtest EPDMS. ReSightDrive uses the one-stage, non-reactive protocol. TLC, LK, HC, and EC denote traffic-light compliance, lane keeping, history comfort, and extended comfort, respectively. Method Input Resolution SimScale Post NC DAC DDC TLC EP TTC LK HC EC EPDMS TransFuser [3] 3C+L – No – 96.9 89.9 97.8 99.7 87.1 95.4 92.7 98.3 87.2 76.7 DiffusionDrive [16] 3C+L – No – 98.2 95.9 99.4 99.8 87.5 97.3 96.8 98.3 87.7 84.5 LTF [29] 3C – Yes – 98.3 95.6 99.6 99.8 87.1 97.5 97.2 98.3 88.2 84.4 DiffusionDrive [29] 3C – Yes – 98.5 97.1 99.6 99.8 87.5 97.7 97.9 98.3 87.4 85.9 ReCogDrive [15] 1C – No – 98.3 95.2 99.5 99.8 87.1 97.5 96.6 98.3 86.5 83.6 DriveVLA-W0 [14] 1C – No – 98.5 99.1 98.0 99.7 86.4 98.1 93.2 97.9 58.9 86.1 EponaV2 [37] 1C – No – 98.5 97.4 99.5 99.9 87.9 98.1 97.7 98.2 77.4 88.9 WA-JEPA [33] 4C – No – – – – – – – – – – 91.7 DriveLaW [35] 1C – No – 98.7 96.9 99.6 99.8 87.5 98.3 97.6 98.4 77.4 88.6 Metis [13] 1C – No – 98.4 97.2 99.6 99.8 87.8 97.7 97.8 98.4 88.0 89.5 SimWAM [41] 1C 672 × 384 No – 98.6 98.0 99.7 99.9 87.5 98.4 97.9 98.3 84.4 90.2 SV-WAM [31] 6C – No – 98.6 98.8 99.6 99.9 86.8 98.3 97.8 98.4 88.4 91.0 
+
+ReSightDrive configurations 
+
+ReSightDrive 1C 352 × 192 No ILI 99.12 99.13 99.67 99.87 87.44 98.86 97.75 98.38 82.25 91.58 ReSightDrive 3C 352 × 192 No ILI 99.27 99.26 99.76 99.89 87.27 99.03 98.10 98.39 82.81 91.97 ReSightDrive 1C 352 × 192 B ILI 99.35 99.41 99.75 99.89 87.93 99.08 98.30 98.37 83.63 92.49 ReSightDrive 1C 352 × 192 B+P IL 99.28 99.37 99.72 99.88 87.42 99.10 98.16 98.38 81.00 91.93 ReSightDrive 1C 352 × 192 B+P ILI 99.29 99.36 99.73 99.89 86.90 99.14 98.11 98.38 80.18 91.70 ReSightDrive 3C 352 × 192 B+P ILI 99.28 99.67 99.80 99.90 87.44 99.18 98.34 98.38 83.43 92.56 ReSightDrive 1C 704 × 384 No ILI 99.31 99.37 99.71 99.90 87.58 99.12 97.75 98.37 83.27 92.15 
+
+ReSightDrive 1C 704 × 384 B+P IL 99.22 99.54 99.70 99.90 88.98 99.04 98.01 98.38 82.35 92.62 
+
+Table 10. Two-stage navhard EPDMS. S1 uses real scenes and S2 uses synthetic continuations with reactive agents. Stage reports EPDMS for each stage. Combined gives the official aggregate. Method Input Resolution SimScale Post Eval. NC DAC DDC TLC EP TTC LK HC EC Stage Combined SimWAM [41] 1C 672 × 384 No – S1 98.0 92.0 99.7 99.6 83.8 96.2 97.3 97.8 71.6 – 37.6 S2 81.8 78.6 87.3 98.4 86.3 78.6 49.5 96.3 69.9 –                                                                                                                              
+
+> ReSightDrive configurations
+> ReSightDrive 1C 352 ×192 No ILI S1 97.23 97.46 99.56 99.56 84.37 96.74 98.77 97.78 71.41 85.19 41.67 S2 84.29 78.78 87.69 98.62 86.46 80.64 49.95 96.89 56.82 48.37 ReSightDrive 3C 352 ×192 No ILI S1 98.19 97.01 99.78 99.56 84.22 97.95 98.64 97.78 70.02 85.73 42.30 S2 86.25 77.86 88.03 98.67 86.02 82.34 50.48 95.87 59.05 48.36 ReSightDrive 1C 352 ×192 BILI S1 97.62 98.20 99.52 99.56 84.99 97.16 98.54 97.78 70.42 86.08 45.33 S2 86.71 77.07 95.22 98.97 91.91 82.92 66.03 96.22 43.29 53.02 ReSightDrive 1C 352 ×192 B+P IL S1 97.44 98.52 99.56 99.56 84.47 96.89 98.52 97.78 70.07 86.02 53.66 S2 90.67 85.88 96.92 98.54 89.59 87.19 72.39 95.95 39.58 62.74 ReSightDrive 1C 352 ×192 B+P ILI S1 97.41 98.32 99.47 99.56 83.95 97.06 97.90 97.78 69.33 85.49 52.32 S2 90.29 84.89 96.75 98.64 89.46 86.78 70.69 96.44 40.33 61.58 ReSightDrive 3C 352 ×192 B+P ILI S1 98.15 98.37 99.89 99.56 84.84 98.07 98.37 97.78 72.84 87.33 52.40 S2 90.04 85.76 95.69 98.87 90.38 86.33 66.97 95.38 39.45 60.34 ReSightDrive 1C 704 ×384 No ILI S1 97.26 98.35 99.65 100.00 83.91 96.89 98.22 97.78 70.27 86.06 43.47
+> S2 86.52 80.46 86.88 98.85 87.32 83.09 50.51 96.21 59.17 50.47 ReSightDrive 1C 704 ×384 B+P IL S1 97.63 98.15 100.00 99.56 86.07 97.19 98.00 97.78 70.07 86.62 51.93
+> S2 92.41 84.37 95.20 98.03 90.74 87.41 67.64 94.50 33.04 59.86
+
+sitions at 4 Hz over 5 s in two denoising steps. We then optimize the rater feedback score (RFS) for 400 updates on 479 validation scenes using eight samples per scene, the batch-level advantage scale of LfD, and no ground-truth anchor. As in SimWAM, reward fine-tuning and subsequent val-idation use the same scenes. The validation scores after fine-tuning therefore measure performance on the optimiza-13 Table 11. PhysicalAI-AV test errors in meters. Reported and released refer to published results and our evaluation of the released weights, respectively. Our results are means over training seeds 23–25 (SD ≤ 0.008 m). Model Steps ADE 3s FDE 3s ADE 4s FDE 4s                                                      
+
+> SimWAM (reported) 10 0.40 1.08 0.69 1.96 SimWAM (released) 10 0.397 1.082 0.687 1.985 SimWAM (released) 20.452 1.119 0.733 1.998 Ours, low resolution 20.372 1.076 0.667 1.992 Ours, high resolution 20.370 1.044 0.652 1.914
+> Table 12. WOD-E2E results. ADE is in meters. ∗denotes rein-forcement learning with RFS on the validation split. We report the mean over three training seeds for our fine-tuned validation result and a single test evaluation with training seed 23. Split Model ADE 3sADE 5sRFS ↑
+> val SimWAM 0.98 2.29 7.99 SimWAM ∗0.98 2.27 8.29 Ours 1.06 2.46 7.75 Ours ∗1.12 2.23 8.86
+> test SimWAM 1.22 2.69 7.77 SimWAM ∗1.21 2.68 7.84 Ours ∗1.29 2.69 8.02
+
+tion set. On the held-out test set, our model achieves a higher RFS than fine-tuned SimWAM (8.02 vs. 7.84) with a higher three-second ADE (1.29 vs. 1.21 m). Table 12 reports both splits. 
+
+## D. Imagination and sample-selection gaps 
+
+Paired evaluation. We evaluate six low-resolution, single-camera models trained on real data across all 12,146 navtest scenes. All 102 runs use the same implementation, eight future frames, a flow shift of 5, a batch size of 16, bf16 inference, and online VAE encoding. Normal rollouts use imagined futures. Swapped rollouts use recorded future latents re-noised at each denoising step. Each pair shares the initial action and video noise. Subsequent swaps use fresh video noise, and the two trajectories evolve independently. We estimate the imagination gap IN (Eq. (5)) from paired inference seeds 0–2 at N = 2 and N = 10 steps. The sample-selection gap H8 (Eq. (7)) uses two-step normal roll-outs with seeds 0–7. The two-step normal scores in Tab. 15 therefore average over more seeds than the paired estimates of I2. To estimate 95% confidence intervals for changes in the gaps, we resample the 136 driving logs jointly across con-ditions (2,000 bootstrap replicates). These intervals quantify variation across logs for fixed checkpoints. 
+
+Preregistered criteria. We tested whether LfD reduces H8
+
+while preserving I2 and I10 , and whether subsequent ISD                        
+
+> Table 13. Change in the sample-selection gap. Entries give ∆H8
+> in navtest PDMS points with 95% confidence intervals. The three positions indicate initial ISD, LfD, and final ISD, respectively.
+> Added Model (ISD, LfD, ISD) ∆H8
+> LfD ✗ ✗ ✗ →✗ ✓ ✗ −0.57 [ −0.69, −0.45] LfD ✓ ✗ ✗ →✓ ✓ ✗ −0.42 [ −0.52, −0.31] ISD ✗ ✗ ✗ →✓ ✗ ✗ −0.10 [ −0.18, −0.02] ISD ✗ ✓ ✗ →✗ ✓ ✓ −0.01 [ −0.06, +0.03] ISD ✓ ✓ ✗ →✓ ✓ ✓ +0.01 [ −0.06, +0.08]
+
+reduces I10 while preserving H8. We required the upper confidence bound to fall below zero for a reduction and the entire interval to lie within the prespecified margin for equiv-alence. The margins were ±0.10 , ±0.15 , and ±0.40 PDMS points for H8, I2, and I10 , respectively. Each criterion had to hold both with and without initial ISD. 
+
+Imagination gap. LfD increased both normal and swapped ten-step PDMS by approximately 0.9 points. The change in 
+
+I10 met the equivalence criterion for both starting models (Tab. 14). At two steps, both estimates of ∆I2 were −0.06 ,but their lower confidence bounds ( −0.17 ) crossed the −0.15 
+
+margin. Equivalence at two steps remains inconclusive, so the results do not establish a full double dissociation. After LfD, ISD reduced I10 by 0.12–0.17 points. The change arose mainly from lower scores with recorded futures. Swapped scores fell from 93.64 to 93.49 and from 93.69 to 93.51, while normal scores changed by +0 .02 and −0.05 
+
+(Tab. 15). A smaller gap alone provides insufficient evidence of better planning with imagined futures. We evaluate that outcome directly in Tabs. 20 and 25. 
+
+Sample-selection gap. LfD reduced H8 by 0.57 points without initial ISD and by 0.42 points with it (Tabs. 13 and 16). Single-sample PDMS increased by 1.1–1.3 points, compared with 0.6–0.7 points for the best of eight. After LfD, the mean single-sample scores (92.03 and 92.04) exceeded the corresponding best-of-eight scores before LfD (91.87 and 91.93). Initial ISD reduced H8 by 0.10 points. After LfD, both changes attributable to ISD ( −0.01 and +0 .01 )met the equivalence criterion. 
+
+Sensitivity to the scoring metric. Using EPDMS, the two LfD comparisons yielded changes of −0.67 and −0.54 in 
+
+H8 and −0.14 and −0.05 in I10 . Both intervals for ∆I10 in-cluded zero. The changes in I10 after final ISD were −0.10 
+
+and −0.07 . Only the first interval excluded zero. These estimates alone do not establish equivalence. For extended comfort, each candidate retains its original previous-frame reference. Best-of-eight EPDMS thus approximates the ef-fect of selection because independently selected trajectories may be temporally inconsistent. 
+
+Number of denoising steps. Increasing the step count from two to ten reduced PDMS with imagined futures by 0.06– 14 Table 14. Imagination gaps on navtest. The left panel reports paired PDMS differences between swapped and normal rollouts. The right panel reports the change after each training stage with 95% confidence intervals. Stage indicators follow Tab. 13. ISD LfD ISD I2 I10 
+
+✗ ✗ ✗ 0.50 2.22 
+
+✓ ✗ ✗ 0.48 2.05 
+
+✗ ✓ ✗ 0.44 2.11 
+
+✗ ✓ ✓ 0.35 1.94 
+
+✓ ✓ ✗ 0.41 2.03 
+
+✓ ✓ ✓ 0.37 1.91 Added Model ∆I2 ∆I10 
+
+LfD ✗ ✗ ✗ → ✗ ✓ ✗ −0.06 [ −0.17, +0.05] −0.10 [ −0.30, +0.11] LfD ✓ ✗ ✗ → ✓ ✓ ✗ −0.06 [ −0.17, +0.03] −0.01 [ −0.19, +0.18] ISD ✗ ✗ ✗ → ✓ ✗ ✗ −0.02 [ −0.09, +0.05] −0.17 [ −0.26, −0.07] ISD ✗ ✓ ✗ → ✗ ✓ ✓ −0.09 [ −0.14, −0.04] −0.17 [ −0.25, −0.09] ISD ✓ ✓ ✗ → ✓ ✓ ✓ −0.04 [ −0.09, +0.00] −0.12 [ −0.20, −0.05] Table 15. Absolute navtest scores. Each entry reports mean PDMS / EPDMS. Two-step normal rollouts use inference seeds 0–7. All other columns use seeds 0–2. Bold marks the highest score for each metric under normal inference. ISD LfD ISD 2 steps 2 steps, swap 10 steps 10 steps, swap 
+
+✗ ✗ ✗ 90.77 / 90.70 91.30 / 91.11 90.58 / 90.45 92.79 / 92.61 
+
+✓ ✗ ✗ 90.93 / 90.80 91.43 / 91.20 90.90 / 90.70 92.95 / 92.73 
+
+✗ ✓ ✗ 92.03 / 91.66 92.47 / 92.04 91.53 / 91.32 93.64 / 93.34 
+
+✗ ✓ ✓ 92.02 / 91.65 92.38 / 91.95 91.55 / 91.31 93.49 / 93.23 
+
+✓ ✓ ✗ 92.04 / 91.59 92.48 / 91.98 91.65 / 91.39 93.69 / 93.37 
+
+✓ ✓ ✓ 92.05 / 91.59 92.44 / 91.92 91.60 / 91.31 93.51 / 93.22 Table 16. Sample-selection gap on navtest. Single and Best of 8 denote the mean and maximum PDMS over eight samples per scene, averaged across scenes. We compute H8 before rounding. ISD LfD ISD Single Best of 8 Best − single 
+
+✗ ✗ ✗ 90.77 91.87 1.10 
+
+✓ ✗ ✗ 90.93 91.93 1.00 
+
+✗ ✓ ✗ 92.03 92.57 0.54 
+
+✗ ✓ ✓ 92.02 92.54 0.53 
+
+✓ ✓ ✗ 92.04 92.63 0.58 
+
+✓ ✓ ✓ 92.05 92.65 0.60 
+
+0.51 points across the six models. The confidence interval excluded zero for five models. With recorded futures, PDMS increased by 1.07–1.51 points, and all six intervals excluded zero (Fig. 10). The gain with recorded futures plateaued at approximately six steps. The results show that the effect of denoising depends on the future input. The cause of the decline with imagined futures remains uncertain. 
+
+D.1. Replication across distillation seeds 
+
+The primary gap analysis uses ISD training seed 23. We repeated final ISD from both starting checkpoints with seeds 24 and 25 under the same prespecified protocol (68 addi-tional navtest runs). For every seed, the confidence interval for ∆I10 lay below zero and the interval for ∆H8 lay within 
+
+±0.10 PDMS points (Tab. 17). Swapped ten-step PDMS decreased by 0.14–0.21 points. Changes under normal infer-ence ranged from −0.05 to +0 .02 , with all intervals includ-ing zero. With EPDMS, the mean reduction in I10 across seeds was 0.09 points without initial ISD and 0.08 points 1 2 4 6 8 10 denoising steps 90 91 92 93 94 PDMS  default: final model, 2 steps 
+
+> aft er aft er before before
+> recorded future imagined future
+
+Figure 10. Denoising steps and navtest PDMS. Purple and teal indicate imagined and recorded futures, respectively. Bold lines represent the final model, thin solid lines the base model, and faint lines the intermediate models. The dashed line marks the default two-step score with imagined futures. 
+
+with it. Both intervals excluded zero. 
+
+## E. Scene-level effects of post-training 
+
+For each navtest scene, we classify the eight two-step sam-ples from inference seeds 0–7 using a success threshold of 50 PDMS points. A scene is all-success if all eight samples succeed, all-fail if none succeeds, and mixed otherwise. The navhard analysis in Sec. 4.3 uses three samples per scene and a threshold of 50 EPDMS points. LfD converted 74–75% of mixed scenes and 28–30% of all-fail scenes to all-success (Tab. 18). Across the three starting points for ISD, the corresponding rates were 8–21% and at most 1%. At a stricter threshold of 80, LfD converted 15 Table 17. Effect of final ISD across training seeds. Changes are in navtest PDMS points with 95% confidence intervals from paired resampling of driving logs. Normal and swap refer to ten-step rollouts with imagined and recorded futures, respectively. Contrast ∆H8 ∆I10 ∆ normal ∆ swap                                                   
+
+> ISD after LfD
+> seed 23 −0.01 [ −0.06, +0.03] −0.17 [ −0.25, −0.09] +0.02 [ −0.05, +0.10] −0.15 [ −0.19, −0.10] seed 24 −0.03 [ −0.08, +0.02] −0.16 [ −0.25, −0.07] +0.02 [ −0.06, +0.11] −0.14 [ −0.19, −0.09] seed 25 −0.04 [ −0.08, +0.02] −0.17 [ −0.26, −0.08] −0.00 [ −0.08, +0.08] −0.17 [ −0.23, −0.12] mean −0.03 [ −0.07, +0.02] −0.17 [ −0.25, −0.09] +0.01 [ −0.06, +0.10] −0.15 [ −0.20, −0.10]
+> Final ISD after ISD →LfD
+> seed 23 +0.01 [ −0.06, +0.08] −0.12 [ −0.20, −0.05] −0.05 [ −0.13, +0.03] −0.18 [ −0.22, −0.13] seed 24 −0.02 [ −0.09, +0.04] −0.11 [ −0.18, −0.04] −0.05 [ −0.12, +0.04] −0.16 [ −0.20, −0.11] seed 25 −0.03 [ −0.09, +0.03] −0.17 [ −0.25, −0.09] −0.05 [ −0.12, +0.04] −0.21 [ −0.26, −0.16] mean −0.01 [ −0.08, +0.05] −0.13 [ −0.21, −0.06] −0.05 [ −0.12, +0.03] −0.18 [ −0.22, −0.14]
+
+62% of mixed scenes and 18–19% of all-fail scenes. For ISD after LfD, the rates were 16–23% and 0%, respectively. 
+
+Effect of recorded futures. For the final model, we also examined scenes where all three paired inference seeds (0–2) failed with imagined futures. Replacing imagined futures with recorded observations produced at least one successful trajectory in 36 of 197 such scenes at two steps and 171 of 214 at ten steps. Figure 11 illustrates two ten-step cases. In one, a vehicle turns across the ego vehicle’s path. In the other, the model predicts that the ego vehicle will enter a junction where the driver actually stops. At two steps, both future conditions failed in both scenes. 
+
+## F. Reward attribution for LfD 
+
+Driving reward. For real scenes, the reward r is the arith-metic mean of PDMS and EPDMS, each normalized to [0 , 1] .For synthetic SimScale scenes, we use EPDMS alone. Each NAVSIM metric m ∈ { PDMS , EPDMS } combines a prod-uct of gates with a weighted quality score [1, 4], 
+
+q(m) =∏︂ 
+
+> ℓ∈G m
+
+g(m)
+
+> ℓ
+
+⏞ ⏟⏟ ⏞ 
+
+> M(m)
+
+∑︂ 
+
+> ℓ∈S m
+
+w(m) 
+
+> ℓ
+
+s(m)
+
+> ℓ
+
+⏞ ⏟⏟ ⏞
+
+> S(m)
+
+, (11) where Gm indexes the gates and Sm indexes the quality terms. Gate values g(m) 
+
+> ℓ
+
+∈ { 0, 12 , 1} penalize at-fault collisions and drivable-area violations. EPDMS also applies driving-direction and traffic-light penalties. The quality terms s(m)
+
+> ℓ
+
+measure progress, time to collision, and comfort. EPDMS also measures lane keeping. The nonnegative weights w(m)
+
+> ℓ
+
+sum to one over the available terms. To evaluate extended comfort, we use a deterministic trajectory from the same model for the preceding frame when available. 
+
+Decomposition of the advantage. For two samples i and 
+
+j from the same scene, we suppress the metric index in Eq. (11) and decompose the score difference into two terms, 
+
+qi − qj = 12 (Mi − Mj )( Si + Sj )+ 12 (Si − Sj )( Mi + Mj ), (12) where the first term captures changes in the gates and the second captures changes in trajectory quality. We allocate the first term in Eq. (12) among individual gates using Shapley values [26] and the second among the weighted sub-scores by linearity. Averaging over the G samples j (including 
+
+j = i) and the two metrics on real scenes gives contributions 
+
+ciℓ that satisfy ∑︁ ℓ ciℓ = ri − ¯r. For the clipped advantage 
+
+Ai, we define each signed contribution biℓ and its aggregate share pℓ as 
+
+biℓ ={︄ Aiciℓ /(ri − ¯r), ri̸ = ¯ r, 
+
+0, ri = ¯ r, pℓ =∑︁ i |biℓ |∑︁  
+
+> i,j
+
+|bij | .
+
+(13) The signed contributions in Eq. (13) sum to Ai. We aggre-gate their absolute values in Tab. 19 to avoid cancellation between components of opposite signs. These shares de-scribe the advantage signal. Parameter updates also depend on policy derivatives, ratio clipping, and the flow-matching anchor. 
+
+Evaluation protocol. We draw eight fresh rollouts per scene from the initial policy using the two-step training sampler with independent video and action noise, a flow shift of 5, and first-step action noise of 0.1. The disagreement pool contains 7,338 scenes, of which 1,829 exceed the stricter range threshold of 0.10. For the low-score and uniform controls, we randomly sample 4,096 of 22,756 scenes and 8,192 of 103,288 scenes, respectively. We compute both official scores and reconstruct each reward from its sub-scores. For batches of 32 scene groups, we compute the advan-tage using Eqs. (9) and (10). A group contributes to the 16 Table 18. Changes in scene outcomes on navtest. Fractions give the proportion of each initial class that reached all-success. The final column counts previously all-success scenes in which at least one sample failed after training (regressions). Stage mixed → all-success all-fail → all-success Regressions LfD from base model 148 / 201 (74%) 85 / 285 (30%) 30 LfD after ISD 130 / 173 (75%) 79 / 282 (28%) 27 ISD from base model 42 / 201 (21%) 0 / 285 (0%) 11 ISD after LfD 15 / 74 (20%) 0 / 209 (0%) 8Final ISD after ISD → LfD 6 / 79 (8%) 1 / 194 (1%) 9now       
+
+> imagined (10 steps)
+> +1 s +2 s +3 s +4 s
+> true future
+> PDMS 0.0 vs 100.0
+> now
+> imagined (10 steps)
+> +1 s +2 s +3 s +4 s
+> true future
+> PDMS 0.0 vs 100.0
+
+10-step future-swap diagnostic 
+
+(a) In the imagined future the crossing car drives away; in the recorded future it turns across the ego's path (b) The imagined future enters the junction; the recorded future waits at the stop sign   
+
+> trajectory with the imagined future trajectory with the true future swapped in human trajectory
+
+Figure 11. Paired ten-step rollouts on navtest. For each scene, the upper row shows the imagined future and the lower row shows the recorded future. The bird’s-eye view compares both predictions with the human trajectory. Only the rollout conditioned on the recorded future succeeds in these examples. 
+
+shared scale if the root mean square of its centered rewards exceeds 10 −6. The first batch with an eligible group initial-izes the moving average. A batch with no eligible groups leaves it unchanged and receives zero advantages. For offline attribution, we initialize the scale with two shuffled passes and report the third pass using the settings in Tab. 7. The per-group control divides by each group’s reward standard deviation. 
+
+Effect of scene selection and normalization. The gates account for 58% of the absolute attribution mass with the de-fault disagreement pool, 35–38% with uniform or low-score sampling, and 20% with per-group normalization. Uniform sampling, low-score sampling, and per-group normaliza-tion each increase progress by 1.8–4.5 points after training but reduce the no-collision score. Excluding groups whose rewards vary only through progress yields 35.30 navhard EPDMS for the low-score pool, compared with 39.61 for the default. Optimizing PDMS alone with a progress weight of 10 yields the highest navtest PDMS (92.43) and only 35.01 navhard EPDMS. 
+
+Policy optimization. The first action step is stochastic. The final action step and all video steps are deterministic. We 17 Table 19. Advantage attribution and outcomes after LfD. The initial-policy columns report shares of absolute attribution mass (%) and the within-group correlation between advantage and ego progress (EP). Navtest scores and changes in EP and no-collision (NC) are means over three training seeds after 1,000 updates. Shares are rounded independently. Initial policy After training Configuration Gates EP Other r(A, EP) PDMS EPDMS ∆EP ∆NC Disagreement pool, range > 0.05 (default) 58 10 33 +0.00 91.98 91.55 +0.4 +0.11 uniform scenes 35 14 51 +0.07 91.74 91.46 +1.8 −0.19 low-score pool 38 21 41 +0.11 91.70 90.31 +4.5 −0.79 low-score pool without progress-only groups 39 19 42 +0.08 91.99 90.70 +3.9 −0.56 per-group normalization 20 15 65 +0.13 91.54 91.05 +4.0 −0.57 PDMS reward, progress weight 10 54 28 19 +0.03 92.43 91.12 +3.4 −0.37 range > 0.10 71 9 20 −0.04 91.78 91.20 −1.5 +0.32 
+
+store rollout states without gradients and re-evaluate the stochastic action transition conditional on its stored video state. For a 10 × 3 trajectory, we average the Gaussian log-density over all 30 coordinates before forming the policy ratio exp( ℓθ − ℓold ), where ℓθ and ℓold denote the mean log-densities under the current and rollout policies. A separate forward pass evaluates the flow-matching anchor on ground-truth actions and video latents with freshly sampled noise. 
+
+## G. Additional ISD ablations 
+
+G.1. ISD before LfD 
+
+Figure 12 shows the contribution of each training stage in three low-resolution configurations with real data for post-training. LfD accounts for most of the improvement in navtest PDMS. Changes in navtest PDMS at the two ISD stages range from −0.15 to +0 .24 points. Both ISD stages improve navhard EPDMS in all three configurations. To isolate the contribution of initial ISD, we compare LfD with and without preceding ISD from the same hard-replay checkpoint (Tab. 20). We hold the LfD schedule and scene-selection rule fixed and average weights across three LfD runs per condition. Initial ISD increases navhard EPDMS by 1.68 points with one camera and 1.53 points with three cameras on real data. The gains are 2.43 points with SimScale in backbone training alone and 1.78 points with SimScale throughout. Both navtest metrics change by less than 0.20 points in every setting. We compute differences before rounding. For the single-camera model trained with SimScale throughout, we evaluated the LfD-only model on navhard with the adapter loaded separately and the ISD+LfD model with the adapter merged. We exclude the corresponding three-camera comparison because its LfD-only model starts before hard replay. 
+
+G.2. Scene selection for ISD 
+
+We select scenes according to the increase in PDMS when recorded futures replace imagined futures. Table 21 com-pares thresholds of one and three points at a fixed update budget. Before LfD, the three-point threshold yields higher navtest and navhard EPDMS than the one-point threshold for every paired training seed. After LfD, the selected pools shrink from 345 to 42 scenes and from 95 to 17 scenes, re-spectively. The 17-scene pool yields slightly higher navhard EPDMS than the full navtrain set (41.72 vs. 41.67) and slightly lower navtest EPDMS (91.57 vs. 91.58). Neither threshold improves both metrics, so we use all navtrain scenes for final ISD. 
+
+G.3. Supervised fine-tuning and ISD after LfD 
+
+We compare supervised fine-tuning (SFT) and ISD on scenes with a swap gain above one PDMS point (Tab. 22). SFT on human trajectories reduces EPDMS on both benchmarks from both starting checkpoints. SFT on teacher trajectories yields navhard scores comparable to ISD (39.62–40.22 vs. 39.65–40.46), but reduces navtest EPDMS by 0.21–0.31 points. ISD keeps navtest EPDMS within 0.04 points of its initial value with either action outputs or action features as targets. 
+
+G.4. Teacher inputs and supervision timing 
+
+Before LfD, matching both networks at a re-noised ground-truth state or at the student’s state yields similar navhard EPDMS (36.39 vs. 36.29 in Tab. 4). When ISD uses all navtrain scenes after LfD, both matched conditions again yield similar scores (Tab. 23). Changing only the teacher’s trajectory state reduces extended comfort from 83.0 to 8.5. This result points to the mismatch between query states as a source of degradation. After ISD followed by LfD, supplying the teacher with a future from another driving log reduces both scores for every training seed. Adapting the teacher to clean recorded futures also yields lower scores than the frozen teacher. With the adapted teacher, supervising the final denoising step gives higher navhard EPDMS than supervising the first step or both steps. 18 +HR +ISD +LfD +ISD       
+
+> 90.5 91.0 91.5 92.0 92.5
+> +0.25 +0.15 +1.11 0.00 start 90.56
+> 92.06±0.01
+> 1 camera
+> +HR +ISD +LfD +ISD
+> 91.0 91.5 92.0 92.5 93.0
+> +0.24 +0.23 +0.76 -0.11 start 91.32
+> 92.45±0.01
+> 3 cameras
+> +HR +ISD +LfD +ISD
+> 91.0 91.5 92.0 92.5 93.0 93.5
+> +0.21 +0.23 +1.43 -0.15 start 91.19
+> 92.90±0.02
+> 1 camera + SimScale
+> +HR +ISD +LfD +ISD
+> 32 34 36 38 40 42 44
+> +1.00 +1.48 +4.23 +0.97 start 33.98
+> 41.67±0.10
+> 1 camera
+> +HR +ISD +LfD +ISD
+> 36 38 40 42 44
+> +1.81 +0.61 +3.67 +0.27 start 35.94
+> 42.30±0.05
+> 3 cameras
+> +HR +ISD +LfD +ISD
+> 40 42 44 46 48
+> +0.72 +0.40 +3.04 +1.20 start 39.97
+> 45.33±0.20
+> 1 camera + SimScale
+> PDMS EPDMS
+
+Figure 12. Changes in planning performance by training stage. The first three panels show navtest PDMS and the last three show navhard EPDMS. HR denotes hard replay. SimScale data enter only during backbone training. Error bars give the SD across training seeds for final ISD ( n = 3 ) and initial ISD with three cameras ( n = 2 ), and across inference seeds 0–2 otherwise. Table 20. Effect of ISD before LfD. Each pair compares LfD alone ( ✗) with ISD followed by LfD ( ✓). Scores are means over inference seeds 0–2. Bold indicates the higher score within each pair. navtest navhard Setting ISD PDMS EPDMS EPDMS 1 camera, real data ✗ 92.03 91.66 39.02 
+
+✓ 92.06 91.61 40.70 
+
+3 cameras, real data ✗ 92.53 92.05 40.51 
+
+✓ 92.56 92.09 42.03 
+
+1 camera, SimScale backbone, real post-training ✗ 92.86 92.67 41.69 
+
+✓ 93.05 92.62 44.12 
+
+1 camera, SimScale backbone and post-training ✗ 92.49 91.98 51.89 
+
+✓ 92.57 91.93 53.66 
+
+Table 21. Scene selection for ISD. Entries report navtest / navhard EPDMS. Parentheses give the number of selected scenes. Swap gain is measured in PDMS points. The pre-LfD comparison uses an earlier learning-rate setting. Scene pool Before LfD After LfD None (start) 90.75 / 34.98 91.61 / 40.70 Swap gain > 1 90.66 / 36.04 (345) 91.57 / 41.17 (42) Swap gain > 3 90.75 / 36.38 (95) 91.57 / 41.72 (17) All navtrain – 91.58 / 41.67 
+
+## H. Additional planning examples 
+
+Figure 13 expands the two examples in Fig. 5 with a right turn and a gentle bend under a railway bridge. For each selected scene, two-step PDMS reached at least 0.95 for all three inference seeds (0–2). These examples illustrate successful plans across different road geometries. Figure 11 shows complementary failure cases. 
+
+## I. Video supervision 
+
+We vary the number of observed frames and the presence of a video loss during joint training, retaining future-video tokens and joint sampling in every condition (Tab. 24). With four observed frames, removing the video loss reduces EPDMS by 5.28 points on navtest and 6.55 on navhard. With video supervision, removing the three past frames reduces the same scores by 1.33 and 2.00 points, respectively. 
+
+Action-loss weight. We evaluated λa ∈ { 0.1, 0.5, 1, 2}
+
+with one training seed per setting and four inference seeds on navtest. The default λa = 0 .5 gave the highest navtest EPDMS (90.55). Navhard EPDMS varied from 33.51 to 33.98 across settings. 
+
+## J. Synthetic data and additional cameras 
+
+Backbone training. Training exposure counts every sam-ple processed, including repeated observations. Figure 14 compares training on 103,288 real scenes with training on a mixture that also includes 166,758 synthetic scenes from three rounds of SimScale generation [29]. At the baseline 19 Table 22. Supervision after LfD. LfD starts immediately after joint video-action training (tuned) or after hard replay (base). SFT uses human trajectories or trajectories generated by the teacher with recorded futures. Scores are mean EPDMS over three training seeds. Bold marks the best result among the adaptation methods. Tuned + LfD Base + LfD Target Loss on navtest navhard navtest navhard Starting point 91.73 39.51 91.66 39.02 SFT human trajectory action + video 91.58 38.88 91.49 38.83 teacher trajectory action + video 91.46 39.62 91.35 39.97 teacher trajectory action 91.52 39.96 91.37 40.22 ISD teacher action output action 91.69 39.65 91.64 40.46 
+
+teacher action features action 91.69 39.67 91.66 40.22 PDMS 0.96 PDMS 0.98  
+
+> PDMS 1.00 PDMS 1.00
+
+Le ft turn at an intersection 
+
+> imagined future recorded future
+
+Right turn at an intersection 
+
+> imagined future recorded future
+
+Gentle bend under a railway bridge 
+
+> imagined future recorded future
+
+Following a vehicle in dense tra ff ic 
+
+> imagined future recorded future
+> trajectory (two denoising steps) human trajectory other agents: next 4 s, dashed box at the end lane centreline imagined future (ten steps) recorded future
+
+Figure 13. Trajectories and imagined futures on four navtest scenes. The camera overlay and bird’s-eye view show the two-step prediction (seed 0) and the human trajectory (wide band). PDMS is shown on a 0–1 scale. The paired image rows compare a separate ten-step video rollout with recorded frames at 1, 2, and 4 s. Dashed boxes mark the positions of other agents after 4 s. 
+
+exposure, adding synthetic data increases navhard EPDMS by 1.1–1.9 points across the generation settings, with no im-provement in navtest PDMS. Doubling exposure on real data alone has little effect. With mixed data, both scores increase with exposure, reaching 91.19 navtest PDMS and 39.97 navhard EPDMS at four times the baseline exposure. At 20 Table 23. Teacher inputs after LfD. GT indicates a re-noised ground-truth trajectory. The adapted teacher was fine-tuned on clean recorded futures. Entries give mean EPDMS over three training seeds. Parentheses show the starting scores on navtest / navhard. navtest navhard 
+
+From LfD (91.66 / 39.02) 
+
+ISD, default 91.64 40.06 GT action state, both networks 91.64 40.21 
+
+GT action state, teacher only 81.30 31.34 
+
+From ISD → LfD (91.61 / 40.70) 
+
+ISD, default 91.58 41.67 
+
+Future of another log 88.69 35.59 Adapted teacher 91.39 41.36 Adapted teacher, both steps 91.47 39.76 Adapted teacher, first step 91.45 38.33 Table 24. Video supervision and observation history. The frame count includes the current image. A and V denote action and video losses. Scores are means ± SD over three training seeds, with four inference seeds on navtest. navtest navhard Frames Loss PDMS EPDMS EPDMS 4 A + V 90.50 ±0.14 90.40 ±0.16 33.77 ±0.19 4 A 87.41 ±0.24 85.12 ±0.36 27.22 ±1.66 1 A + V 89.09 ±0.16 89.07 ±0.19 31.77 ±0.27 1 A 85.47 ±0.26 82.79 ±0.40 25.52 ±0.90 1.8M (main line) 3.5M 7.1M   
+
+> samples seen in backbone training
+> 90.2 90.4 90.6 90.8 91.0 91.2 91.4
+> 1 round 5 rounds 90.6 90.5 90.4 90.9 91.2
+> real + SimScale (3 PDM rounds) real only
+> PDMS
+> 1.8M (main line) 3.5M 7.1M
+> samples seen in backbone training
+> 34 35 36 37 38 39 40
+> 1 round 5 rounds 34.0 34.1 35.6 37.6 40.0
+> real + SimScale (3 PDM rounds) real only
+> EPDMS
+
+Figure 14. Training exposure and backbone performance. The curves compare training on real data alone with training on real data augmented by three rounds of SimScale generation. Additional markers show one and five rounds. The panels report navtest PDMS (left) and navhard EPDMS (right) before post-training. 
+
+fixed exposure, increasing the number of generation rounds from one to five slightly improves navhard EPDMS but re-duces navtest PDMS. We use three rounds in subsequent experiments. 
+
+Model configurations. Table 25 compares low-resolution models with different camera inputs and sources of training data. The three-camera model concatenates the left, front, and right images into a 1056 × 192 input, preserving the resolution of each view. The mixed-data backbone uses four times the baseline exposure and a different training sched-ule. It predicts eight poses instead of ten. The comparisons therefore capture the combined effects of these changes. 
+
+Synthetic data in post-training. With real scenes through-out post-training, the single-camera model with a mixed-data backbone exceeds its real-data counterpart by 0.84 points on navtest PDMS and 3.66 points on navhard EPDMS. Ap-plying LfD directly to the mixed-data backbone with real and synthetic scenes yields 53.06 navhard EPDMS and 91.35 navtest EPDMS. With mixed data throughout, ini-tial ISD raises navhard EPDMS after LfD from 51.89 to 53.66 (Tab. 20). Final ISD then lowers the score to 52.32, with a decrease for each of the three training seeds. For three cameras and mixed data throughout, final ISD improves navhard EPDMS by 0.25 points but reduces navtest PDMS and EPDMS by 0.13 and 0.16 points, respectively. 
+
+Changes in navhard sub-scores. 
+
+Figure 15 reports changes across the three configurations in Fig. 12. LfD produces the largest gains in drivable-area compliance, averaging 2.4 points in stage one and 3.4 points in stage two. Under LfD, no-collision and time-to-collision scores fall by 0.5 and 0.4 points in stage one and rise by 1.3 and 1.0 points in stage two. Initial ISD improves drivable-area compliance and lane keeping in stage two. Final ISD improves both safety scores in both stages, with a small decrease in progress. 21 Table 25. Camera inputs and SimScale data. Check marks indicate the use of synthetic scenes and the training stages applied from left to right. HR denotes hard replay. The two ISD columns distinguish distillation before and after LfD. Bold marks the best score in each column. SimScale in Stages navtest navhard Cameras backbone post-training HR ISD LfD ISD PDMS EPDMS EPDMS 1 ✗ ✗ ✓ ✓ ✓ ✗ 92.06 91.61 40.70 1 ✗ ✗ ✓ ✓ ✓ ✓ 92.06 91.58 41.67 3 ✗ ✗ ✓ ✓ ✓ ✗ 92.56 92.09 42.03 3 ✗ ✗ ✓ ✓ ✓ ✓ 92.45 91.97 42.30 1 ✓ ✗ ✓ ✓ ✓ ✗ 93.05 92.62 44.12 1 ✓ ✗ ✓ ✓ ✓ ✓ 92.90 92.49 45.33 1 ✓ ✓ ✗ ✗ ✓ ✗ 92.24 91.35 53.06 1 ✓ ✓ ✓ ✓ ✓ ✗ 92.57 91.93 53.66 
+
+1 ✓ ✓ ✓ ✓ ✓ ✓ 92.42 91.70 52.32 3 ✓ ✓ ✓ ✓ ✓ ✗ 93.09 92.71 52.15 3 ✓ ✓ ✓ ✓ ✓ ✓ 92.96 92.56 52.40 −1 0 1
+
+> no collision (NC) drivable area (DAC) time to collision (TTC) progress (EP) no collision (NC) drivable area (DAC) time to collision (TTC) lane keeping (LK) progress (EP)
+> +0.5 +0.7 +0.4 +0.8 -0.6 -0.5
+
++HR   
+
+> −101
+> +0.8 +0.9
+
++ISD    
+
+> −2024
+> -0.5 +2.4 -0.4 +0.6 +1.3 +3.4 +1.0 +0.6
+
++LfD   
+
+> −101
+> +0.3 -0.5 +0.4 -0.8
+
++ISD (final)   
+
+> stage one stage two
+> change in points (each panel on its own scale)
+> mean, all settings agree mean, settings disagree range over the three settings
+
+Figure 15. Changes in navhard sub-scores after each training stage. Bars show the mean change across three low-resolution configurations with real post-training data. Whiskers show the range. Light bars indicate that the direction of change differs across configurations. Each panel uses its own horizontal scale. 
+
+22

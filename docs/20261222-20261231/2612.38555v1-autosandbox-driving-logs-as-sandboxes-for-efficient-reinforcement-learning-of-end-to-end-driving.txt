@@ -1,0 +1,1334 @@
+Title: AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving
+
+URL Source: https://arxiv.org/pdf/2612.38555v1
+
+Published Time: Thu, 24 Dec 2026 02:28:07 GMT
+
+Number of Pages: 33
+
+Markdown Content:
+# AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+Zhidong Wang * 1 Qihang Huang * 1 Yangang Ren 1 Zirui Li 1 Zhan Chen 1 Han Yu 2 Chen Lv 1Critic                       
+
+> Policy
+> 1,536
+> 1,344
+> 72
+> 22
+> 10 100 1k
+> 70.0 67.3
+> 75.9 76.8
+> 50
+> 60
+> 70
+> 80
+> (c) RL training compute
+> privileged input steps B2D DS
+> Raw2Drive –71.4
+> CaRL 3×10 8–
+> Think2Drive –91.9
+> Ours 9.8×10 890.4
+> GPU-h (log)
+> (d) Over the IL planner IL Ours
+> DS 89.2
+> DS 90.4
+> DS 84.2
+> DS 89.8
+> RL from scratch
+> vs. SparseDriveV2
+> RL post-training
+> vs. TF++
+> 0
+> 6
+> m/s
+> t* 1s 2s 3s
+> 0
+> 6
+> m/s
+> t* 1s 2s 3s
+> (a) Existing
+> paradigms
+> Closed
+> loop
+> Reward
+> driven
+> Render-
+> free
+> Log open-loop
+
+✗ ✓ ✓
+
+> off-policy
+> states the expert drove
+> Expert takeover
+
+✓ ✗ ✗
+
+> on-policy distillation
+> learns teacher actions
+> Simulator closed-loop
+
+✓ ✓ ✗ 
+
+> simulator, reconstruction
+> or generative WM
+> renders every step
+> imitate
+> Ours
+> log closed-loop
+
+✓ ✓ ✓
+
+(b) Log closed-loop RL (ours)  ≈10 9 steps · 2 GPUs × 11 h             
+
+> Expert log car pulls out (t*)
+> Deployed
+> annotations →learner only
+> expert logs
+> restarts −6/4/2 s
+> scheduler · by success rate
+> ✓
+> ✗
+> ✓
+> AutoSandbox (no rendering)
+> reward
+> features
+> action
+> Imperfect demo
+> Better policy
+> t* −1 s t*+0.5 s t*+1.3 s
+> t* −3.5 s t*+0.55 s t*+4.6 s
+> Log = task,
+> not target
+> ✓start states
+> ✓rules (reward)
+> ✗expert actions
+> hard brake
+> slow-down
+> speed speed
+> DMR-PPO
+> update
+> Success rate (%)
+
+Figure 1. RL of end-to-end driving from expert logs. (a) Existing paradigms optimize on the expert’s states, imitate a teacher’s actions, or render every step. (b) Log closed-loop RL (ours) turns expert logs into closed-loop tasks in the perception feature space, and annotations reach only the learner. (c) RL training compute. (d) Bench2Drive SR and DS against the imitation-learned source model of each backbone. 
+
+## Abstract 
+
+End-to-end autonomous driving is dominated by imitation of expert logs, a paradigm that suffers from distribution shift, causal confusion, and im-perfect demonstrations. Reinforcement learning (RL) promises closed-loop robustness without in-heriting expert biases, but remains constrained by the cost of closed-loop interaction at scale. We instead close the loop on the logs themselves: AutoSandbox compiles annotated driving logs into validated tasks with reactive traffic, verifiable rewards, and resettable states, rendering obser-vations in the feature space to make large-scale closed-loop RL affordable. DMR-PPO (Decisive-Moment Restart PPO) keeps the privileged an-notations inside the learner: it restarts training before decisive moments in the logs and chan-nels annotations to the critic, with a formal bound 
+
+> *
+
+Equal contribution 1School of Mechanical and Aerospace Engi-neering, Nanyang Technological University, Singapore 2College of Computing and Data Science, Nanyang Technological University, Singapore. Correspondence to: Chen Lv <lyuchen@ntu.edu.sg >.
+
+Preprint. December 24, 2026. 
+
+on the bias the restarts introduce. Evaluated on Bench2Drive with logs from two experts of different driving styles and two perception pre-training paradigms, RL from scratch on a pre-trained perception-only backbone yields the first end-to-end policy trained without imitation to ap-proach state-of-the-art performance (75.9% suc-cess rate and 90.4 driving score within 24 GPU-hours), while RL post-training of TransFuser++ raises its driving score from 84.2 to 89.8. Case studies further show that the RL policies can avoid failures the experts incur in certain scenarios. 
+
+## 1. Introduction 
+
+End-to-end autonomous driving has progressed rapidly in model architecture, from stacked transformers (Hu et al., 2023; Jiang et al., 2023; Jaeger et al., 2023) to diffusion policies (Liao et al., 2025), vision–language–action models (VLAs) (Renz et al., 2025) and world–action models (Li et al., 2026c; Huang et al., 2026a), yet it is still learned almost entirely by imitating expert drivers. Such imitation confines the policy to the states the expert visited, exposes it to spurious correlations (de Haan et al., 2019), and caps 1arXiv:2612.38555v1 [cs.RO] 23 Dec 2026 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+its performance at demonstrations that can be imperfect. The field is therefore turning to post-training with RL or preference optimization (Gao et al., 2025; Zou et al., 2025; Liu et al., 2026b; Gao et al., 2026b; Shi et al., 2026): by learning from the consequences of the policy’s own actions, RL can recover from its own mistakes and optimize for driving well rather than for driving like the expert. RL has already scaled for planning, with planners match-ing or exceeding imitation on nuPlan (Zhang et al., 2025a; Jaeger et al., 2025), yet those planners read ground-truth scene representations. End-to-end RL must instead produce a new perception observation for every counterfactual state, and a single run consumes orders of magnitude more inter-action than an imitation dataset holds (Jaeger et al., 2025; Shi et al., 2026; He et al., 2026). Existing routes each give something up (Figure 1a): closed-loop RL in a simulator, in reconstructed scenes or in a world model renders or pre-dicts sensor input at every step, costing up to thousands of GPU-hours per run (Yang et al., 2025b); open-loop RL on logged frames optimizes the policy on the expert’s states; and expert takeover trains on the expert’s actions. A growing line of work therefore scales RL in a latent or privileged space. World models move closed-loop RL into a learned latent space (Li et al., 2024; Yang et al., 2025b), yet the learned dynamics are least faithful for the rare safety-critical events, leaving the reward unverifiable. Privileged RL with distillation trains a planner on annotations and distills it into a perception model (He et al., 2026; Da Col et al., 2026; Xiong et al., 2026a), but the teacher sees what the student cannot (Grislain et al., 2025) and the deployed policy still imitates. The open question is how to run RL in the perception space used at deployment without learned dynamics or distillation. We revisit what driving logs are for and arrive at three in-sights. First, a log is a source of tasks, not an answer: much as code repositories supply tasks for software-engineering agents, a log provides the map, the route, the trajectories of all agents and the scenario triggers, while the expert’s completed drive certifies that the task is solvable; the policy can branch off at any moment and drive on by itself, which we call log closed-loop RL (Figure 1b). Second, a verifiable reward needs a verifiable environment that speaks the pol-icy’s perception language: one that runs in the feature space of the deployed backbone, validates tasks by expert replay, and computes rewards and collisions by rules on the full state. Third, the learner knows more than the policy sees: annotations reveal hidden agents, the future and where a task is decided; without them RL rarely reaches the seconds that decide an episode, yet with them a partially observable policy can be biased. This observation–privilege asymme-try is the RL counterpart of the learner–expert asymmetry (Nguyen et al., 2026); the privilege enters only learning signals, never the policy’s input. Building on these insights, we propose a framework for log closed-loop RL of end-to-end driving, applicable to RL post-training on pretrained perception backbones: • Log closed-loop RL in AutoSandbox. By compil-ing annotated driving logs into replay-validated tasks with reactive worlds, verifiable rewards and resettable states, and by mapping states into the features of the perception backbone, we make closed-loop RL of end-to-end driving affordable at scale without sensor render-ing, learned dynamics or distillation; seven measurable properties make the sandbox auditable, and Lemma 1 bounds its gap to deployment (Sections 3.1 and 3.2). • Annotation-guided RL with DMR-PPO. By restart-ing episodes before the critical moments of the logs and of the policy’s own failures, and by giving the current annotated state to an asymmetric critic, we let annotations guide exploration and credit assignment without becoming action labels or policy inputs. We formalize the resulting DMR-PPO (Decisive-Moment Restart PPO) on top of proximal policy optimization (PPO) (Schulman et al., 2017), characterizing when restarts or the critic bias a partially observable policy and bounding the restart-induced bias (Propositions 1– 3; Section 3.3). • Imitation-free planning across experts and percep-tion paradigms. By applying AutoSandbox to two ex-perts and to perception pre-trained with or without imi-tation, we show that RL alone can learn the planner on a frozen backbone: it scores above the imitation-learned source model of each backbone and, in some scenarios, avoids the expert’s failures. On Bench2Drive, RL from scratch reaches a success rate of 75.9% against 70.0% for imitation, and RL post-training raises the driving score of TransFuser++ (TF++; Jaeger et al., 2023; Zim-merlin et al., 2024) from 84.2 to 89.8, each in 22–24 GPU-hours (Figure 1c, d; Section 4). 
+
+## 2. Related Work 
+
+Closed-loop RL for driving. Closed-loop RL requires an observation at every state the policy reaches, and methods differ in how it is produced. Simulators render it at every step: RL in CARLA has a long, mostly model-free history (Delavari et al., 2026), and recent work post-trains imitation-learned or VLA policies there with RL (Fu et al., 2026; Chen et al., 2026; Shi et al., 2026; Yin et al., 2027) or with expert takeover and DAgger-style corrections, which visit the policy’s states but learn the expert’s actions (Fang et al., 2025; Liu et al., 2026a; Gao et al., 2026b; Zhong et al., 2026). Reconstructed scenes render photorealistic counterfactuals (Gao et al., 2025; Ni et al., 2026; Li et al., 2AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+2026b; Tian et al., 2026), but are optimized per scene and degrade off the recorded trajectory (Wang et al., 2025), so they serve mainly for evaluation (Zhou et al., 2026; Feng et al., 2026). World models predict the observation, as video (Wang et al., 2024; Zhang et al., 2025b; Li et al., 2026c;a; Lin et al., 2026) or as latent rollouts for RL (Hafner et al., 2025; Li et al., 2024; Yang et al., 2025b; Zheng et al., 2026; Yasarla et al., 2026a) and predictive control (Sun et al., 2026a), yet they follow action commands loosely and are least faithful for the hazardous events that RL most needs (Arai et al., 2024; Liang et al., 2026; Yang et al., 2025a; Yan et al., 2026). Warping logged BEV features by the ego pose skips rendering (Gao et al., 2026a), but does not turn the logs into tasks. 
+
+Open-loop RL on driving logs. A second line of work imports RL post-training from language models, where group relative policy optimization (GRPO) with a Kullback– Leibler (KL) penalty toward a reference policy (Shao et al., 2024), rule-based rewards (Guo et al., 2025) and their exten-sion to flow models (Liu et al., 2025) have become standard. In driving, it fine-tunes VLAs (Jiang et al., 2025; Zhou et al., 2025; Li et al., 2026e;d; NVIDIA et al., 2026), diffusion and flow planners (Li et al., 2025; Zou et al., 2025; Song et al., 2026), preference-optimized planners (Shang et al., 2025), trajectory scorers (Li et al., 2026f) and joint imitation and RL objectives (Lian et al., 2026). These methods share one setting: a whole trajectory is scored on a logged frame as a single action, so the next state does not depend on it, even when a world model does the scoring (Li et al., 2026e; Yan et al., 2026; Yang et al., 2026a;b). Rewards often include a distance to the expert (NVIDIA et al., 2026; Zhou et al., 2025), while a KL or imitation term, rarely dropped (Li et al., 2026f; Rawal et al., 2026; Chen et al., 2025), anchors the policy to its imitation-learned reference, including in offline RL on logs (Noguchi & Yamamoto, 2026); RL thus aligns an imitation-learned policy rather than unlocking new capabilities (Li et al., 2026d). 
+
+Privileged RL distilled to end-to-end driving. RL scales on traffic data when the policy reads ground-truth or vector-ized scenes: data-driven simulators (Karnchanachari et al., 2024; Kazemkhani et al., 2025) support PPO with simple re-wards (Jaeger et al., 2025), learned transition models enable RL (Zhang et al., 2025a), and self-play completes nearly all goals on held-out scenes (Cusumano-Towner et al., 2025; Cornelisse et al., 2025). Carrying such policies to end-to-end driving places the privilege in a teacher: on-policy distil-lation lets the camera student drive while the teacher labels its states, in a bounding-box renderer (Rowe et al., 2026) or in reconstructed scenes (Da Col et al., 2026); off-policy transfer regresses the teacher’s rollouts on logged frames (He et al., 2026) or aligns adapters on a frozen backbone to the teacher (Xiong et al., 2026b; Wu et al., 2026; Xiong et al., 2026a). When the teacher sees what the student can-not, an imitation gap arises (Grislain et al., 2025); to avoid it, self-play directly from synthetic perspective images forgoes distillation altogether (Yin et al., 2026b). 
+
+## 3. Method 
+
+We train an end-to-end driving policy by RL from anno-tated expert logs and a pretrained perception backbone: Sec-tion 3.1 states the problem, Section 3.2 compiles the logs into a sandbox, and Section 3.3 trains the policy in it with DMR-PPO (Figure 2). 
+
+3.1. Problem Formulation Closed-loop driving as a POMDP. We model deployment as a POMDP M = ( S, A, T, r, Y, O, d 0, γ ). A vectorized state s ∈ S holds the ego vehicle, traffic agents, the map, the traffic lights and the global navigation; we write s = ( x, h ),with x within the sensors’ range and line of sight, and h
+
+hidden from the policy, such as occluded agents and the futures of others. A frozen perception backbone P maps sensor observations y ∼ O(· | s) to planning-interface features z = P (y) ∈ Z . The policy πθ observes ot =(zt, c t), with ct the ego motion and the navigation command, and selects an option at ∈ A , a path and a target speed that a fixed controller executes for one decision period. The deployed model is πθ ◦ P ; learning updates only πθ, to maximize 
+
+JM (π) = E[︂∑︂ 
+
+> t≥0
+
+γt r(st, a t)]︂ , (1) with s0 ∼ d0, at ∼ π(· | ot) and st+1 ∼ T (· | st, a t). If P
+
+was pre-trained with planning losses, we call the setting RL post-training; otherwise, RL from scratch. 
+
+Expert logs and annotations. A log ℓ = ( sℓ 
+
+> 0: H
+
+, y ℓ 
+
+> 0: H
+
+) holds the vectorized states of one expert drive and synchronized sensor frames, D = {ℓi}Ni=1 . Annotations are what a learner can read from a log: the full state sℓt , including h, and its future. We maximize JM from D and P without access to 
+
+M , under two constraints: expert or teacher actions appear in no policy loss, whether as labels, imitation rewards or KL targets; the deployed policy receives only ot. The learner thus knows more than the policy observes, an observation– privilege asymmetry .
+
+Sandbox surrogate objective. Since M is unavailable, we follow Shen et al. (2026) and optimize a surrogate objective in a sandbox Σ compiled from D,
+
+Jμ
+
+> Σ
+
+(π) = Es0∼μ[︂∑︂ 
+
+> t≥0
+
+γt ˆr(st, a t)]︂ , (2) where trajectories follow the sandbox transition ˆT and ob-servation model ˆG, a hat marks a sandbox counterpart, 3AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving (a) AutoSandbox                                 
+
+> s
+> gφ(s)
+> +ξ ẑ
+> feature
+> Observation
+> Ĝ
+> interface-consistent
+> RL service
+> r̂ · Π
+> verifiable · resettable
+> Traffic world
+> T
+> counterfactual
+> expert-independent
+> ˆ
+> Expert logs
+> → 𝒯𝒯
+> compiled · valid
+> ①Layout
+> lanes · signals
+> ③Task
+> route · trigger · t*
+> ②Agents
+> states · futures
+> ①②
+> ③
+> extract
+> expert logs
+> (b) Training
+> Stage 1 · Supervised perception
+> yℓ
+> sℓ
+> P
+> gφ
+> feature space
+> Z
+> z
+> ẑ≈fit
+> boxes map labels
+> observation model
+> Ĝ
+> ẑ = gφ(s) + ξ
+> Stage 2 · Reinforcement learning
+> ①Scheduler
+> μ
+> reset
+> s0 ∼ μ
+> ↻continue
+> log start
+> μ0
+> restart
+> ν
+> own failure
+> L
+> s0
+> learnability
+> curriculum
+> Δ
+> ν(k) ∝ pk(1 −pk)
+> Branched rollouts in Σ
+> at
+> ẑt
+> τ
+> ξ ∼ ℬ +
+> πθ sees
+> ot = (ẑ t, ct) only
+> Transformer path
+> speed
+> privilege boundary
+> DMR-PPO update
+> buffer
+> ②
+> Vψ(st) full state
+> privileged
+> ot
+> Ât
+> GAE(γ, λ)
+> PPO-clip
+> ∇θ
+> (c) Deployment
+> yt
+> P
+> supervised
+> zt ∈Z
+> πθ
+> RL-trained
+> at
+> log
+> ℓ
+> replay
+> t*
+> ẑ✓reward ✗terminal ⊣truncate
+> outcomes →
+> pk, Δ, L
+> Zẑin
+> Σ
+> zreal
+> same feature space
+> JM (π) ≈ JΣ(π)
+> if
+> εT, ε O, ε rsmall
+> Lemma 1
+> fork
+> t*−Δ
+> ✗
+> ✓
+> ⊣
+> ✗
+> ↻
+> decisive
+> moment
+> Ĝ
+> ẑt
+> r̂ t
+> reset s0
+> step at
+
+Figure 2. Overview. (a) AutoSandbox compiles expert logs into a sandbox Σ: validated tasks, a traffic world, a rule-based reward, a state interface, and an observation model into perception features. (b) Stage 1 fits the observation model to the frozen perception; stage 2 trains the policy by RL in Σ with DMR-PPO, where annotations reach only restarts and the critic. (c) Deployment reads real features with unchanged weights (Lemma 1). 
+
+and the learner chooses the start distribution μ. With G
+
+the deployment channel s ↦ → z, let ϵT = sup TV( T, ˆT ),
+
+ϵO = sup TV( G, ˆG) and ϵr = sup |r − ˆr| over actions and the domain of validity Svalid of the sandbox world. 
+
+Lemma 1 (Surrogate gap) . Let |r|, |ˆr| ≤ Rmax . For every policy π(at | ot) and episodes that stay in Svalid ,⃓⃓ 
+
+JM (π) − Jd0 
+
+> Σ
+
+(π)⃓⃓ ≤ ϵr
+
+1 − γ + 2Rmax (γϵ T + ϵO )(1 − γ)2 .
+
+This simulation lemma (Kearns & Singh, 2002) only names the errors to control; ϵT and ϵO are not measured. The sandbox constrains them, and DMR-PPO treats the start distribution (proof in Section A). 
+
+3.2. Sandbox Architecture 
+
+AutoSandbox compiles D into an environment Σ =(T , ˆT , ˆr, ˆG, Π) in which the next state responds to the action, the reward is verifiable, experience is cheap, and the inter-face matches deployment. As in environments for software-engineering agents (Pan et al., 2025; Jain et al., 2025), task instances come first, then the environment and its verifier; properties are set in bold italics and measured in Section 4.6. 
+
+Task instances. Each log is compiled into a task: the map, the route that the policy receives at deployment, the agent trajectories, the scenario triggers, the horizon H and valid start frames, so the task set grows with the logs ( compiled from logs ). The expert’s completion of the route certifies solvability but is not itself a training target ( valid ); invalid logs and start frames are filtered out (Section B). 
+
+Closed-loop world. ˆT advances the ego vehicle with a tracking controller and a dynamic single-track model (Wang et al., 2026). Other agents replay the log until the ego vehicle departs from it and then react, for example by car following and yielding; background traffic is regenerated by rules that ignore the expert trajectory, so the world does not clear the road for the expert. An episode is truncated when the state leaves the domain of validity Svalid ⊂ S near the log ( counterfactually valid ). 
+
+Rule-based reward. The reward and the terminations are programs on the vectorized state, invisible to the policy; collisions and lane and direction violations are computed from bounding boxes and map geometry, so the reward is verifiable (Lambert et al., 2025) ( verifiable reward ): 
+
+ˆr(s, a ) = prog( s, a ) · f (s) − rfail 1fail (s, a ), (3) where prog is the progress along the route, f ∈ [0 , 1] is the product of lane, direction and speed compliance factors, and each failure termination, such as a collision, costs rfail .
+
+Perception-space observation model. The observation model maps sandbox states into the feature space of P ,
+
+ˆz = gϕ(s) + ξ, ξ ∼ B (· | s), (4) where gϕ is fitted on paired log data {(sℓt , P (yℓt )) }, the only use of sensor frames, and ξ is drawn from a bank B of real residuals binned by context such as class and distance. The policy reads ˆz in training and z = P (y) at deployment with unchanged weights ( interface-consistent ); additional sensor frames can post-train gϕ and B without changing the tasks (perception post-training, Section C). 
+
+State interface. Sandbox states are batched tensors that can start from any annotated frame and be snapshotted, forked and replayed bit-exactly ( resettable ). The expert 4AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+stays out of the learning signal ( expert-independent ): its actions appear in no loss, the world does not make way for it, and annotations reach learning only through restarts and the critic. 
+
+3.3. DMR-PPO: Learning under Observation–Privilege Asymmetry 
+
+Annotations can enter learning through two channels: the start distribution μ of Equation (2), which addresses cov-erage, since the seconds that decide an episode are rarely reached from the policy’s own starts; and the critic input, which addresses credit assignment. Both can bias a partially observable policy; we state when they do not, bound the bias when they do, and derive DMR-PPO. 
+
+Restart distributions and posterior shift. The learner mixes log starts μ0, which approximate d0, with a restart distribution ν selected from annotations: 
+
+μ = (1 − w) μ0 + w ν. (5) To isolate μ, let ˆT = T , ˆG = G, ˆr = r and o = x, and let Pd(o, h ) and Pμ(o, h ) be the discounted occupancies of the current policy at deployment and under μ. We assume 
+
+matched starts , Pμ0 (o, h ) = Pd(o, h ), which holds only ap-proximately (Section A.5); bounded rewards , |r| ≤ Rmax ;and forgetting : for any initial action and any subsequent policy, the expected rewards m decisions after (x, h ) and 
+
+(x, h ′) differ by at most 2Rmax (κm + δ), κ < 1, where δ
+
+bounds the difference in termination probability due to h.As in filtering (Capp´ e et al., 2005, §4.3), a hidden agent then matters only for a few seconds, unless it ends the episode. The remaining time of a red light violates forgetting, so a rule handles red lights (Section B.3). 
+
+Proposition 1 (Coverage and bias are coupled) . Under matched starts, let β(o) = w Pν (o)/(︁ (1 − w)Pd(o) + 
+
+w Pν (o))︁ and TV ν (o) = TV (︁ Pν (· | o), Pd(· | o))︁ . Then 
+
+TV (︁ Pμ(· | o), Pd(· | o))︁ = β(o) TV ν (o).
+
+The restart share β(o) among training visits to o measures the coverage that restarts provide, in the sense of the dis-tribution mismatch coefficient (Kakade & Langford, 2002; Bagnell et al., 2003; Agarwal et al., 2021); it also scales the bias. Aligning ν with the deployment posterior removes the bias; tuning w only trades it against coverage. 
+
+Proposition 2 (Decision bias and its decay) . Assume matched starts, bounded rewards and forgetting. For the current policy π with action-value function Qπ , let 
+
+Qd(o, a ) = Ed[Qπ (s, a ) | o], Qμ(o, a ) = Eμ[Qπ (s, a ) | o],and let aμ(o) ∈ arg max a Qμ(o, a ) be the action that an improvement step computed from training data selects at o.Then 
+
+max  
+
+> a
+
+Qd(o, a )−Qd(o, a μ) ≤ 4Rmax β TV ν[︂ 11−γκ + δ
+
+> 1−γ
+
+]︂ .(a) Restart at                   
+
+> t*−Δ (b) Posterior shift
+> (c) Bias decays
+> Prop. 1
+> Prop. 2
+> −6 s −4 s −2 s
+> t*
+> h
+> hidden
+> ot in view
+> restart
+> s0 = s ℓt* −Δ , Δ ∈ {2, 4, 6} s
+> t*: expert path enters a conflict zone
+> policy
+> πθ sees
+> ot : in-view part
+> x
+> critic
+> Vψand
+> νread
+> st = (x, h)
+> ℙ
+> (E | o) ,
+> E: hidden agent arrives
+> ≤ 4 s
+> ℙ
+> ddeployment
+> ℙμtraining mix
+> ℙνrestarts
+> TV ν(o)
+> β(o)·TVν (o)
+> TV μ(o) = β(o) · TVν (o) , μ = ( 1−w)μ 0+ wν
+> loss ≤ 4R max · β · TVν · [1/(1−γκ) + δ/(1−γ)]
+> 0246
+> bias
+> time since restart (s)
+> ∝ κ t+ δ
+> floor
+> ∝ δ
+> henters view
+> t*at
+> t = Δ
+> curriculum 2→4→ 6 s
+
+Figure 3. Decisive-moment restarts (schematic). (a) Restart ∆
+
+seconds before t∗; the critic and ν read the hidden agent h, the policy does not. (b) Selecting on h shifts the posterior, scaled by 
+
+β(o) (Proposition 1). (c) The bias decays to a floor (Proposition 2). 
+
+Moreover, m decisions after a restart, the expected reward differs from that after a restart with h redrawn from Pd(· | 
+
+o0) by at most 2Rmax (κm + δ) Eo0∼ν[︁ TV (︁ ν(· | o0), Pd(· | 
+
+o0))︁]︁ .
+
+The bias is thus confined to decisions taken while a relevant agent is out of view, and decays after each restart to a floor set by δ, not to zero (Section A). 
+
+Decisive-moment restarts. The decisive moment t∗(ℓ) is defined from log geometry alone, without its outcome: the first time the expert path enters the conflict zone of a moving agent or approaches a slow or static object in its corridor. The restart set K holds logged states sℓt∗−∆, ∆ ∈ { 2, 4, 6} s,and perturbed launches from standstill; states are taken, actions never. Entries are sampled by learnability (Jiang et al., 2021; Bauza et al., 2025), 
+
+ν(k) ∝ pk(1 − pk), k ∈ K , (6) with pk the current success rate of entry k. The scheduler also continues episodes, draws from log starts, and draws from a failure buffer L that records the policy’s own deci-sive states shortly before a collision or a failure to yield; a curriculum moves ∆ from 2 to 6 s (Sections A and D). Se-lecting by geometry keeps ν independent of outcomes, and by the second bound of Proposition 2, restarting ∆ seconds early lets the selection bias decay before the policy meets the agent that decides the episode (Figure 3); Section 4.6 measures this shift (Section A.5). 
+
+Asymmetric critic on annotations. As in asymmetric actor–critic (Pinto et al., 2018), the critic Vψ reads the full current state st, including h, but neither the logged future nor ot. Advantages use generalized advantage es-timation (Schulman et al., 2016) with the residual δVt =ˆrt + γV ψ (st+1 ) − Vψ (st); the rest of PPO (Schulman et al., 2017) is unchanged, and the policy starts from random ini-5AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+tialization (Algorithm D1 in Section D). 
+
+Proposition 3 (When the critic does not bias the policy) .
+
+(i) If the critic input ut satisfies ut ⊥ at | ot, then 
+
+E[︁ ∇θ log πθ (at | ot) b(ut)]︁ = 0 , so b(ut) is an unbiased baseline. (ii) If, in addition, ot depends only on st and on noise drawn afresh at each step, then V π (st) is well defined and the bootstrapped target in δVt is unbiased. 
+
+The current state satisfies (i), whereas the realized future of agents that react to the ego vehicle would not; since the residuals ξ persist across decisions, (ii) holds only approxi-mately. A test for action leakage checks (i) (Sections A.6 and 4.6). 
+
+## 4. Experiments 
+
+We evaluate on Bench2Drive in two settings, RL from scratch on a sparse perception backbone (Section 4.2) and RL post-training on a dense one (Section 4.3); ablate the components (Section 4.5); measure the asymmetry and au-dit the sandbox (Section 4.6); and account for compute (Section 4.7). 
+
+4.1. Experimental Setup Benchmark and data. We evaluate closed-loop driving on the 220 routes of Bench2Drive (Jia et al., 2024) in CARLA (Dosovitskiy et al., 2017) with the official protocol, and report Driving Score (DS), Success Rate (SR), Efficiency, Comfortness and the success rates of five abilities. Methods on Bench2Drive train on data from one of two experts, the Think2Drive RL expert (Li et al., 2024) or the rule-based PDM-Lite (Sima et al., 2024; Zimmerlin et al., 2024), and scores differ substantially between the two; each of our instances is therefore compared only with methods trained on data of the same expert (Table 1). 
+
+Instances and protocol. AutoSandbox-S trains apolicy from scratch on the frozen sparse perception of SparseDriveV2 (Sun et al., 2026b; Section 4.2); AutoSandbox-T post-trains on the frozen dense percep-tion of TF++ (Jaeger et al., 2023; Zimmerlin et al., 2024; Section 4.3). For reproducibility, each frozen backbone is the pretrained checkpoint publicly released by its orig-inal authors, used without modification. As in TF++, a perception-based rule handles stop signs (Section B.3). Both instances use the same DMR-PPO hyperparameters and the same path vocabulary, clustered from PDM-Lite tra-jectories (Section D), and train for 4,000 iterations on two RTX 3090 GPUs; each final checkpoint is evaluated once. AutoSandbox-T is trained with three seeds; the main text reports seed 1, the highest DS (all in Section F.4). 
+
+4.2. RL from Scratch with Sparse Perception 
+
+We compile tasks from the 903 clips ( 6.28 h ) of the Bench2Drive base set, the training data of the top block of Table 1. The policy trains only on the base set; the obser-vation model also uses images of full-set clips (Section C). SparseDriveV2 (Sun et al., 2026b) is trained in two stages: perception alone, then perception and imitation-based plan-ning jointly. We freeze the perception model from the first stage, whose features are not shaped by any planning loss, and train the policy from random initialization (Section C). AutoSandbox-S achieves the highest DS and SR in this block. It outperforms MAPLE (Yasarla et al., 2026a), the strongest other RL method in the block, without imitation, DAgger, or rollouts in a simulator or learned world model. Its DS is on par with that of SparseDriveV2; the gain lies in SR and in Give Way and Merging (Table F1). Overtaking stays weak: the policy squeezes past obstacles with a partial lateral offset, which fails when an obstacle blocks the whole lane. Nor does the policy inherit the expert’s style: it passes parked obstacles through short gaps in oncoming traffic and brakes at the first motion of a car pulling out, where the expert stops and waits (Figure 1b, Section G). 
+
+4.3. RL Post-Training with Dense Perception 
+
+We compile tasks from 5,059 routes ( 40 .5 h ) of the PDM-Lite logs released with carla garage. TF++ (Jaeger et al., 2023; Zimmerlin et al., 2024) trains its whole network, per-ception included, by imitation, making this the RL post-training setting; we freeze the released model of seed 2, discard its planning heads and train a new policy from ran-dom initialization. On the same perception, AutoSandbox-T is well above the imitation-learned planner of TF++ and has the highest DS, SR and mean ability among methods built on TF++ perception, including planners imitation-learned on frozen perception of TF++ or of its architecture (Liu et al., 2026c; Yin et al., 2026a) and GRPO-trained adapters (Liu et al., 2026b). Without an imitation loss or DAgger, it is above online PPO in CARLA (Shi et al., 2026) and on par with two VLAs post-trained with expert takeover and DAgger (Gao et al., 2026b; Zhong et al., 2026), with the highest SR of the block. Give Way is its weakest ability, and Emergency Brake the only one below TF++ (Longest6 v2 in Section F.5). 
+
+4.4. Case Study: Beyond the Expert 
+
+In MergerIntoSlowTrafficV2, scripted on-ramp traffic merges into the ego lane without yielding. PDM-Lite keeps its lane in all 93 training logs, and 23 of them, from two routes, end in a collision. Trained only on these logs, AutoSandbox-T moves one lane over before the merge on three of five routes (Figure 4), a maneuver absent from the logs that it also makes in HighwayCutIn, where keeping 6AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+Table 1. Bench2Drive results. Top block: methods trained on Think2Drive-expert data; bottom block: methods trained on PDM-Lite data. Training: imitation (IL), reward or preference optimization (RL), expert relabeling or takeover (DAgger), closed loop (CL), in a simulator (Sim.) or a learned world model (WM). Ability: multi-ability mean (Table F1). Best in bold and second underlined within each block. Method Venue IL RL DAgger CL Sim. WM DS ↑ SR ↑ Ability ↑ Effic. ↑ Comf. ↑
+
+ORION (Fu et al., 2025) ICCV’25 ✓ ✗ ✗ ✗ ✗ ✗ 77.74 54.62 54.72 151.48 17.38 HiP-AD (Tang et al., 2025) ICCV’25 ✓ ✗ ✗ ✗ ✗ ✗ 86.77 69.09 65.98 203.12 19.36 SparseDriveV2 (Sun et al., 2026b) ECCV’26 ✓ ✗ ✗ ✗ ✗ ✗ 89.15 70.00 67.67 199.84 18.32 DriveDPO (Shang et al., 2025) NeurIPS’25 ✓ ✓ ✗ ✗ ✗ ✗ 62.02 30.62 – 166.80 26.79 MindDriver (Zhang et al., 2026) CVPR’26 ✓ ✓ ✗ ✗ ✗ ✗ 65.48 39.55 – 143.21 34.63 VDRive (Guo & Zhang, 2026) arXiv’26 ✓ ✓ ✗ ✗ ✗ ✗ 66.25 50.51 45.65 110.23 22.90 ReCogDrive (Li et al., 2026e) ICLR’26 ✓ ✓ ✗ ✗ ✗ ✗ 71.36 45.45 42.03 138.18 17.45 PerlAD (Gao et al., 2026c) RA-L’26 ✓ ✓ ✗ ✗ ✗ ✗ 78.70 57.27 57.20 181.16 22.37 TakeAD (Liu et al., 2026a) RA-L’26 ✓ ✓ ✓ ✓ ✓ ✗ 71.39 40.83 43.00 193.30 22.89 I2R-AD (Yin et al., 2027) RA-L’27 ✓ ✓ ✗ ✓ ✓ ✗ 62.58 25.13 – 169.21 55.15 
+
+MindDrive (Fu et al., 2026) ECCV’26 ✓ ✓ ✗ ✓ ✓ ✗ 78.04 55.09 56.94 – –Raw2Drive (Yang et al., 2025b) NeurIPS’25 ✓ ✓ ✗ ✓ ✓ ✓ 71.36 50.24 53.34 214.17 22.42 GeRo (on ORION) (Yasarla et al., 2026b) NeurIPS’26 ✓ ✓ ✗ ✓ ✗ ✓ 81.90 60.10 66.49 176.51 40.22 Crisp-Drive (Han et al., 2026) arXiv’26 ✗ ✓ ✗ ✓ ✓ ✓ 84.12 63.21 65.04 192.27 49.51 MAPLE (Yasarla et al., 2026a) NeurIPS’26 ✓ ✓ ✗ ✓ ✗ ✓ 85.2 67.5 70.6 184.3 37.9 CRAFT (on HiP-AD) (Chen et al., 2026) NeurIPS’26 ✓ ✓ ✗ ✓ ✓ ✗ 75.79 56.36 55.20 – –
+
+AutoSandbox-S (ours) – ✗ ✓ ✗ ✓ ✗ ✗ 90.41 (+1.26) 75.91 (+5.91) 76.43 (+8.76) 215.21 (+15.37) 23.42 (+5.10) 
+
+TF++ (Zimmerlin et al., 2024) CVPRW’24 ✓ ✗ ✗ ✗ ✗ ✗ 84.21 67.27 64.39 245.10 25.48 DiffRefiner (frozen perception) (Yin et al., 2026a) AAAI’26 ✓ ✗ ✗ ✗ ✗ ✗ 87.1 71.4 69.0 – –BridgeDrive (frozen TF++) (Liu et al., 2026c) ICLR’26 ✓ ✗ ✗ ✗ ✗ ✗ 87.99 74.99 73.15 236.49 20.98 R2SE (6-adapter ens.) (Liu et al., 2026b) TPAMI’26 ✓ ✓ ✗ ✗ ✓ ✗ 86.28 69.54 67.76 243.89 23.26 SimLingo (Renz et al., 2025) CVPR’25 ✓ ✗ ✗ ✗ ✗ ✗ 85.07 67.27 67.03 259.23 33.67 AutoMoT (Huang et al., 2026b) ICML’26 ✓ ✗ ✗ ✗ ✗ ✗ 87.34 70.00 – – –CLEAR (Shi et al., 2026) arXiv’26 ✓ ✓ ✗ ✓ ✓ ✗ 86.8 69.5 69.8 275.4 25.7 TakeVLA (Gao et al., 2026b) arXiv’26 ✓ ✓ ✓ ✓ ✓ ✗ 89.72 73.73 71.05 249.01 30.27 RoG-DAgger (Zhong et al., 2026) arXiv’26 ✓ ✗ ✓ ✓ ✓ ✗ 90.11 73.29 70.25 242.84 35.10 AutoSandbox-T (ours) – ✓ ✓ ✗ ✓ ✗ ✗ 89.76 (+5.55) 76.82 (+9.55) 75.72 (+11.33) 228.94 (−16.16) 28.59 (+3.11) −1.4 s, 19.0 m/s +2.6 s, 16.8 m/s +3.2 s, 5.0 m/s +69.8 s, 0.0 m/s 0 5 10 
+
+> max lateral offset (m)
+> 0510 15 20 25
+> min speed (m/s)
+> PDM-Lite never leaves its lane; 23 logs collide (×) Town06: not completed
+> Ours PDM-Lite
+
+a b  
+
+> Ours (AutoSandbox-T) PDM-Lite, training logs PDM-Lite, same routes
+
+Figure 4. Leaving the expert’s lane (AutoSandbox-T, MergerIn-toSlowTrafficV2). (a) Route 24092; time since the first merging car enters the ego lane, and ego speed. (b) One point per route or training log; crosses: collisions. 
+
+the lane is safe. It stalls on two of the three Town06 routes, where traffic merges from the left. The case is selected: over all routes, it avoids the fault of PDM-Lite on 14 of 20 routes but has its own on 41 others (Section G). 
+
+4.5. Ablations 
+
+Each variant changes only the marked components of a final model (Table 2); differences are paired by route, and we call one a change only when its bootstrap 95% interval ex-cludes zero (Section F.2). Without decisive-moment restarts, DS drops, mostly in Merging, Traffic Sign and Emergency Brake: RL then rarely practices conflicts. Restarts kept at a 2 s lead lose as much (Section 4.6); without the failure 
+
+Table 2. Ablations ; shaded rows are the final models. Restart: decisive-moment restarts ( ✗: log starts; 2 s: no earlier lead); Buffer: failure buffer; Critic: asymmetric critic ( ✗: observation only); Resid.: real residuals ( ✗: rendered features only). DMR-PPO Obs. Restart Buffer Critic Resid. DS ↑ SR ↑ Ability ↑
+
+AutoSandbox-S 
+
+behavior cloning – 63.11 35.91 42.83 
+
+✗ ✗ ✗ ✓ 85.63 65.45 64.72 
+
+✗ ✓ ✓ ✓ 87.44 70.00 72.14 2 s ✓ ✓ ✓ 87.11 72.27 69.53 
+
+✓ ✗ ✓ ✓ 85.61 66.82 69.76 
+
+✓ ✓ ✗ ✓ 88.75 72.73 74.40 
+
+✓ ✓ ✓ ✗ 73.76 43.18 50.30 
+
+✓ ✓ ✓ ✓ 90.41 75.91 76.43 
+
+AutoSandbox-T 
+
+✓ ✓ ✓ ✗ 79.05 55.91 57.63 
+
+✓ ✓ ✓ ✓ 89.76 76.82 75.72 
+
+buffer, DS drops further. Plain PPO loses no more, yet is already on par with MAPLE, the strongest RL method in Table 1: the sandbox and DMR-PPO contribute separately. Behavior cloning with the same network, inputs, actions and controller loses 27.3 DS (Section F.3). Among the com-ponents, real residuals matter most: without them DS drops by 16.7 and 10.7, although both policies train better in the sandbox: rendered features differ too much from real ones (interface-consistent ). 7AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+Table 3. RL training compute. Params: parameters trained by RL, with the frozen perception or base model in parentheses; GPU-h: GPU-hours of the RL stage; Steps: environment steps. ∼:estimate; ≥, >: lower bound (Section D.4).                                                                                             
+
+> Method Params GPU-h Steps Steps / GPU-h Think2Drive †104 M 72 (A6000) ∼5×10 5∼6.9×10 3
+> CaRL †2 M 1,344 (A100) 3×10 82.2×10 5
+> DriveZero teacher †5.7 M 2,016 ∼5.2×10 10 ∼2.6×10 7
+> Raw2Drive ‡>100 M 1,536 (H800) ––RAD §≥10 M –≥3.2×10 5–I2R-AD §–768 (4090D) 2×10 62.6×10 3
+> MindDrive §2 M (0.5 B) ∼768 (A800) ∼2×10 5∼2.6×10 2
+> CRAFT §head (97 M) ∼64 (4090D) ∼1×10 5∼1.6×10 3
+> CLEAR §head (1 B) 5,760 1×10 81.7×10 4
+> AutoSandbox-S 0.7 M (76 M) 22 (3090) 9.8×10 84.4×10 7
+> AutoSandbox-T 0.6 M (107 M) 24 (3090) 9.8×10 84.0×10 7
+> RL rolls out with †privileged input, ‡in a learned world model, or §in a simulator or reconstructed scenes; ours rolls out in a sandbox compiled from logs.
+
+4.6. Measuring the Observation–Privilege Asymmetry and Sandbox Audit 
+
+We measure both channels of Section 3.3 on the final AutoSandbox-S policy, frozen and rolled out both from the training mixture of starts and, as a stand-in for deploy-ment, from route starts (Sections A.5 and A.6). Although restarts are selected on annotations, log starts and the failure buffer carry most of the weighted posterior shift (Figure 5a), and their shift reflects the covariate difference between their states and route starts rather than annotation-based selec-tion: matched starts hold only approximately. Right after a restart the shift is large, but it decays to the level of these sources, in line with Proposition 2 (Figure 5b): restarted 4 or 6 s early, the policy meets the decisive agent with little selection bias, while a 2 s lead leaves about half of it. Nei-ther the full state that the critic reads nor the logged futures tell a classifier anything about the policy’s action beyond its observation, while the ego vehicle’s realized future does (Figure 5c): the critic is an unbiased baseline in the sense of Proposition 3(i). The audit of the seven sandbox prop-erties on both instances (Section B.6) adds three findings. First, tasks compile from the logs almost without loss, and world errors rarely cause the replayed expert to be penalized. Second, the sandbox score correlates with closed-loop DS (Spearman 0.80, n = 4 ; Figure 5d) but ranks the variant without the asymmetric critic above the final model, so we evaluate every model in closed loop. Third, while the ego vehicle moves, the policy makes the same stop-or-go deci-sion on rendered and real features in over 97% of states. At standstill, AutoSandbox-S does so in only 53.1% of states, against 83.6% between two renderings of the same state. 
+
+4.7. Compute Accounting 
+
+Table 3 compares representative RL methods for driving (Li et al., 2024; Jaeger et al., 2025; He et al., 2026; Yang et al., 2025b; Gao et al., 2025; Yin et al., 2027; Fu et al., 2026; log buffer 2 s 4 s 6 s launch 0510 15            
+
+> weighted shift ( 10 −3 )
+> restart lead
+> 0246
+> time since start (s)
+> 0.0 0.1 0.2 0.3 0.4
+> per-bin shift
+> restart 2 s restart 4 s restart 6 s failure buffer
+> state (critic) logged futures agents' futures ego's future −2 −1 012
+> log-lik. gain ( 10 −3  nats)
+> 1.23 nats
+> 75 80 85
+> sandbox score
+> 78 80 82 84 86 88 90 92
+> closed-loop DS
+> final w/o restarts w/o ann. critic plain PPO final w/o real resid.
+> S: Spearman 0.80 T: same order AutoSandbox-S AutoSandbox-T
+> aPosterior shift by start source bShift decay after the start
+> cAction leakage dSandbox vs. closed loop
+
+Figure 5. Asymmetry and sandbox audit. (a–c) AutoSandbox-S: posterior shift of a hidden agent by start source (a) and over time since the start (b), and action leakage of candidate critic inputs (c), with the ego vehicle’s own future as a positive control. (d) Sandbox score against closed-loop DS for six checkpoints of Table 2. Error bars: 95% intervals. 
+
+Chen et al., 2026; Shi et al., 2026). AutoSandbox is the only one that neither reads privileged input nor rolls out in a simulator, reconstructed scenes or a learned world model, and it trains with 55–70 × fewer GPU-hours than CaRL and Raw2Drive while collecting more environment steps than any method except the privileged DriveZero teacher. Our GPU-hours exclude the pre-training of the frozen perception, about 580 GPU-hours for TF++ and an estimated 400 for SparseDriveV2; DriveZero, which also trains perception and policy separately, spends about 2,000 GPU-hours on its RL teacher alone. GPU types and step rates differ, so these comparisons are approximate (Section D.4). 
+
+## 5. Conclusion 
+
+We treat driving logs as tasks rather than targets. AutoSand-box compiles annotated expert logs into a sandbox in the feature space of a frozen perception backbone, and DMR-PPO lets annotations that the policy cannot see guide learn-ing through restarts and the critic, with a bounded bias. Without imitating expert actions, RL from scratch on sparse perception and RL post-training on dense perception both score above the imitation-learned source models of their backbones on Bench2Drive, each in 22–24 GPU-hours. 8AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+## Impact Statement 
+
+This work aims to make reinforcement learning of end-to-end driving policies affordable and to reduce their depen-dence on imitating expert drivers. Lower training cost can widen access to this research, including for groups with-out large compute budgets. It also carries a risk: policies that score well in simulation become easier to produce and may be deployed without adequate validation. All results in this paper are closed-loop scores in simulation and are not evidence of road safety. Such policies need extensive validation and independent safety mechanisms before any use on public roads. 
+
+## References 
+
+Agarwal, A., Kakade, S. M., Lee, J. D., and Mahajan, G. On the theory of policy gradient methods: Optimality, approximation, and distribution shift. Journal of Machine Learning Research , 22(98):1–76, 2021. Arai, H., Ishihara, K., Takahashi, T., and Yamaguchi, Y. ACT-bench: Towards action controllable world models for autonomous driving. arXiv preprint arXiv:2412.05337, 2024. Bagnell, J., Kakade, S. M., Schneider, J., and Ng, A. Policy search by dynamic programming. In Advances in Neural Information Processing Systems , volume 16. MIT Press, 2003. Baisero, A. and Amato, C. Unbiased asymmetric rein-forcement learning under partial observability. In Pro-ceedings of the 21st International Conference on Au-tonomous Agents and Multiagent Systems , AAMAS ’22, pp. 44–52, Richland, SC, 2022. International Foundation for Autonomous Agents and Multiagent Systems. ISBN 9781450392136. Bauza, M., Chen, J. E., Dalibard, V., Gileadi, N., Hafner, R., Martins, M. F., Moore, J., Pevceviciute, R., Lau-rens, A., Rao, D., Zambelli, M., Riedmiller, M., Scholz, J., Bousmalis, K., Nori, F., and Heess, N. DemoStart: Demonstration-led auto-curriculum applied to sim-to-real with multi-fingered robots. In 2025 IEEE Interna-tional Conference on Robotics and Automation (ICRA) ,pp. 6756–6763, 2025. doi: 10.1109/ICRA55743.2025.1 1127813. Ben-David, S., Blitzer, J., Crammer, K., Kulesza, A., Pereira, F., and Vaughan, J. W. A theory of learning from different domains. Machine learning , 79(1):151– 175, 2010. Capp´ e, O., Moulines, E., and Ryd´ en, T. Inference in Hidden Markov Models . Springer Series in Statistics. Springer New York, 2005. ISBN 978-0-387-28982-3. doi: 10.100 7/0-387-28982-8. Chen, K., Sun, W., Cheng, H., and Zheng, S. RIFT: Group-relative RL fine-tuning for realistic and controllable traffic simulation. arXiv preprint arXiv:2505.03344, 2025. Chen, K., Ye, N., Wang, Y., Sun, W., Zhao, D., Cheng, H., and Zheng, S. CRAFT: Counterfactual-to-interactive reinforcement fine-tuning for driving policies. In The Fortieth Annual Conference on Neural Information Pro-cessing Systems , 2026. Chitta, K., Prakash, A., Jaeger, B., Yu, Z., Renz, K., and Geiger, A. TransFuser: Imitation with transformer-based sensor fusion for autonomous driving. IEEE Transactions on Pattern Analysis and Machine Intelligence , 45(11): 12878–12895, 2023. doi: 10.1109/TPAMI.2022.32002 45. Cornelisse, D., Pandya, A., Joseph, K., Su´ arez, J., and Vinit-sky, E. Building reliable sim driving agents by scaling self-play. arXiv preprint arXiv:2502.14706, 2025. Cusumano-Towner, M., Hafner, D., Hertzberg, A., Huval, B., Petrenko, A., Vinitsky, E., Wijmans, E., Killian, T., Bowers, S., Sener, O., Kr¨ ahenb¨ uhl, P., and Koltun, V. Robust autonomy emerges from self-play. arXiv preprint arXiv:2502.03349, 2025. Da Col, D., Igl, M., Karkus, P., Chitta, K., Ivanovic, B., Pavone, M., Schindler, K., and Sakaridis, C. OPTED: On-policy fine-tuning for end-to-end driving using a render-free teacher. arXiv preprint arXiv:2609.20756, 2026. de Haan, P., Jayaraman, D., and Levine, S. Causal confusion in imitation learning. In Advances in Neural Information Processing Systems , volume 32. Curran Associates, Inc., 2019. Delavari, E., Khanzada, F. K., and Kwon, J. A comprehen-sive review of reinforcement learning for autonomous driving in the CARLA simulator. IEEE Access , 14: 132298–132330, 2026. doi: 10.1109/ACCESS.2026. 3724381. Dosovitskiy, A., Ros, G., Codevilla, F., Lopez, A., and Koltun, V. CARLA: An open urban driving simulator. In Proceedings of the 1st Annual Conference on Robot Learning , volume 78 of Proceedings of Machine Learn-ing Research , pp. 1–16. PMLR, 13–15 Nov 2017. Fang, S., Cui, Y., Liang, H., Lv, C., Hang, P., and Sun, J. CoReVLA: A dual-stage end-to-end autonomous driving framework for long-tail scenarios via collect-and-refine. arXiv preprint arXiv:2509.15968, 2025. 9AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+Feng, L., Gao, Y., Zablocki, E., Li, Q., Li, W., Liu, S., Cord, M., and Alahi, A. RAP: 3D rasterization augmented end-to-end planning. In The Fourteenth International Conference on Learning Representations , 2026. Fu, H., Zhang, D., Zhao, Z., Cui, J., Liang, D., Zhang, C., Zhang, D., Xie, H., Wang, B., and Bai, X. Orion: A holistic end-to-end autonomous driving framework by vision-language instructed action generation. In 2025 IEEE/CVF International Conference on Computer Vision (ICCV) , pp. 24823–24834, 2025. Fu, H., Zhang, D., Zhao, Z., Cui, J., Xie, H., Wang, B., Chen, G., Ye, H., Liang, D., and Bai, X. MindDrive: A vision-language-action model for autonomous driving via online reinforcement learning. In Computer Vision – ECCV 2026 , pp. 503–522, Cham, 2026. Springer Nature Switzerland. ISBN 978-3-032-37026-6. Gao, H., Chen, S., Jiang, B., Liao, B., Shi, Y., Guo, X., Pu, Y., yin, h., Li, X., zhang, x., zhang, y., Liu, W., Zhang, Q., and Wang, X. RAD: Training an end-to-end driving policy via large-scale 3DGS-based reinforcement learning. In Advances in Neural Information Processing Systems , volume 38, Main Conference, pp. 32551–32576. Curran Associates, Inc., 2025. doi: 10.52202/085713-1 092. Gao, H., Chen, S., Zhu, Y., Song, Y., Liu, W., Zhang, Q., and Wang, X. RAD-2: Scaling reinforcement learning in a generator-discriminator framework. IEEE Transactions on Pattern Analysis and Machine Intelligence , pp. 1–18, 2026a. doi: 10.1109/TPAMI.2026.3749808. Gao, Y., Liu, D., Zhang, Q., Zheng, Y., Tian, H., Li, G., Ye, H., Chen, L., Ding, D.-W., and Zhao, D. Learning from mistakes: Post-training for driving VLA with takeover data. arXiv preprint arXiv:2603.14972, 2026b. Gao, Y., Zhang, Q., Liu, D., Xia, Z., Li, G., Ma, K., Chen, G., Ye, H., Chen, L., Ding, D.-W., and Zhao, D. PerlAD: Towards enhanced closed-loop end-to-end autonomous driving with pseudo-simulation-based rein-forcement learning. IEEE Robotics and Automation Let-ters , 11(5):5821–5828, 2026c. doi: 10.1109/LRA.2026.3 675928. Gerstenecker, S., Geiger, A., and Renz, K. PlanT 2.0: Ex-posing biases and structural flaws in closed-loop driving. arXiv preprint arXiv:2511.07292, 2025. Grislain, C., Vuorio, R., Lu, C., and Whiteson, S. IG-DrivSim: A benchmark for the imitation gap in au-tonomous driving. In 2025 IEEE/RSJ International Con-ference on Intelligent Robots and Systems (IROS) , pp. 10764–10769, 2025. Guo, D., Yang, D., Zhang, H., Song, J., Wang, P., Zhu, Q., Xu, R., Zhang, R., Ma, S., Bi, X., Zhang, X., Yu, X., Wu, Y., Wu, Z. F., Gou, Z., Shao, Z., Li, Z., Gao, Z., Liu, A., Xue, B., Wang, B., Wu, B., Feng, B., Lu, C., Zhao, C., Deng, C., Ruan, C., Dai, D., Chen, D., Ji, D., Li, E., Lin, F., Dai, F., Luo, F., Hao, G., Chen, G., Li, G., Zhang, H., Xu, H., Ding, H., Gao, H., Qu, H., Li, H., Guo, J., Li, J., Chen, J., Yuan, J., Tu, J., Qiu, J., Li, J., Cai, J. L., Ni, J., Liang, J., Chen, J., Dong, K., Hu, K., You, K., Gao, K., Guan, K., Huang, K., Yu, K., Wang, L., Zhang, L., Zhao, L., Wang, L., Zhang, L., Xu, L., Xia, L., Zhang, M., Zhang, M., Tang, M., Zhou, M., Li, M., Wang, M., Li, M., Tian, N., Huang, P., Zhang, P., Wang, Q., Chen, Q., Du, Q., Ge, R., Zhang, R., Pan, R., Wang, R., Chen, R. J., Jin, R. L., Chen, R., Lu, S., Zhou, S., Chen, S., Ye, S., Wang, S., Yu, S., Zhou, S., Pan, S., Li, S. S., Zhou, S., Wu, S., Yun, T., Pei, T., Sun, T., Wang, T., Zeng, W., Liu, W., Liang, W., Gao, W., Yu, W., Zhang, W., Xiao, W. L., An, W., Liu, X., Wang, X., Chen, X., Nie, X., Cheng, X., Liu, X., Xie, X., Liu, X., Yang, X., Li, X., Su, X., Lin, X., Li, X. Q., Jin, X., Shen, X., Chen, X., Sun, X., Wang, X., Song, X., Zhou, X., Wang, X., Shan, X., Li, Y. K., Wang, Y. Q., Wei, Y. X., Zhang, Y., Xu, Y., Li, Y., Zhao, Y., Sun, Y., Wang, Y., Yu, Y., Zhang, Y., Shi, Y., Xiong, Y., He, Y., Piao, Y., Wang, Y., Tan, Y., Ma, Y., Liu, Y., Guo, Y., Ou, Y., Wang, Y., Gong, Y., Zou, Y., He, Y., Xiong, Y., Luo, Y., You, Y., Liu, Y., Zhou, Y., Zhu, Y. X., Huang, Y., Li, Y., Zheng, Y., Zhu, Y., Ma, Y., Tang, Y., Zha, Y., Yan, Y., Ren, Z. Z., Ren, Z., Sha, Z., Fu, Z., Xu, Z., Xie, Z., Zhang, Z., Hao, Z., Ma, Z., Yan, Z., Wu, Z., Gu, Z., Zhu, Z., Liu, Z., Li, Z., Xie, Z., Song, Z., Pan, Z., Huang, Z., Xu, Z., Zhang, Z., and Zhang, Z. DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning. Nature , 645 (8081):633–638, September 2025. ISSN 1476-4687. doi: 10.1038/s41586-025-09422-z. Guo, Z. and Zhang, Z. VDRive: Leveraging reinforced VLA and diffusion policy for end-to-end autonomous driving. arXiv preprint arXiv:2510.15446, 2026. Hafner, D., Pasukonis, J., Ba, J., and Lillicrap, T. Mastering diverse control tasks through world models. Nature , 640 (8059):647–653, April 2025. ISSN 1476-4687. doi: 10.1038/s41586-025-08744-2. Han, Y., Wu, K., Yang, L., Wang, Z., Jiang, C., Xiao, Y., and Hu, L. Long-horizon consistent and interaction-aware world models for multi-style end-to-end driving. arXiv preprint arXiv:2609.03225, 2026. He, H., Hu, C., Su, Z., Zhang, H., Liu, H., Li, J., Tian, H., Shen, Z., Li, H., Li, Z., Yang, Y., Huang, B., Zhang, S., Chen, K., Zhang, X., Dai, W., Dai, H., Liu, S., Huang, Z., and Wang, N. DriveZero: End-to-end driving beyond 10 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+human demonstrations. arXiv preprint arXiv:2609.06055, 2026. Hu, Y., Yang, J., Chen, L., Li, K., Sima, C., Zhu, X., Chai, S., Du, S., Lin, T., Wang, W., Lu, L., Jia, X., Liu, Q., Dai, J., Qiao, Y., and Li, H. Planning-oriented autonomous driving. In 2023 IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition (CVPR) , pp. 17853–17862, 2023. Huang, Q., Huang, W., Chua, C., Fang, S., Chen, Z., Zhang, S., Wang, Z., Tian, D., and Lv, C. Occwam: Occupancy world-action models with joint scene-to-ego flow match-ing. arXiv preprint arXiv:2610.17688 , 2026a. Huang, W., Zhang, S., Huang, Q., Wang, Z., Mao, Z., Chua, C., Chen, Z., Chen, L., and Lv, C. AutoMoT: A unified vision-language-action model with asynchronous mixture -of-transformers for end-to-end autonomous driving. In 
+
+Proceedings of the 43rd International Conference on Ma-chine Learning , volume 306 of Proceedings of Machine Learning Research , pp. 48312–48326. PMLR, 06–11 Jul 2026b. Hui, L., Belkin, M., and Nakkiran, P. Limitations of neural collapse for understanding generalization in deep learn-ing. arXiv preprint arXiv:2202.08384, 2022. Jaeger, B., Chitta, K., and Geiger, A. Hidden biases of end-to-end driving models. In 2023 IEEE/CVF International Conference on Computer Vision (ICCV) , pp. 8206–8215, 2023. Jaeger, B., Dauner, D., Beißwenger, J., Gerstenecker, S., Chitta, K., and Geiger, A. CaRL: Learning scalable planning policies with simple rewards. In 9th Annual Conference on Robot Learning , 2025. Jain, N., Singh, J., Shetty, M., Zhang, T., Zheng, L., Sen, K., and Stoica, I. R2E-gym: Procedural environment genera-tion and hybrid verifiers for scaling open-weights SWE agents. In Second Conference on Language Modeling ,2025. Jia, X., Yang, Z., Li, Q., Zhang, Z., and Yan, J. Bench2Drive: Towards multi-ability benchmarking of closed-loop end-to-end autonomous driving. In Advances in Neural Infor-mation Processing Systems , volume 37, pp. 819–844. Cur-ran Associates, Inc., 2024. doi: 10.52202/079017-0025. Jiang, B., Chen, S., Xu, Q., Liao, B., Chen, J., Zhou, H., Zhang, Q., Liu, W., Huang, C., and Wang, X. VAD: Vectorized scene representation for efficient autonomous driving. In 2023 IEEE/CVF International Conference on Computer Vision (ICCV) , pp. 8306–8316, 2023. Jiang, B., Chen, S., Zhang, Q., Liu, W., and Wang, X. Al-phaDrive: Unleashing the power of VLMs in autonomous driving via reinforcement learning and reasoning. arXiv preprint arXiv:2503.07608, 2025. Jiang, M., Grefenstette, E., and Rockt¨ aschel, T. Prioritized level replay. In Proceedings of the 38th International Conference on Machine Learning , volume 139 of Pro-ceedings of Machine Learning Research , pp. 4940–4950. PMLR, 18–24 Jul 2021. Jiang, M., Dennis, M., Parker-Holder, J., Lupu, A., K¨ uttler, H., Grefenstette, E., Rockt¨ aschel, T., and Foerster, J. Grounding aleatoric uncertainty for unsupervised envi-ronment design. In Advances in Neural Information Pro-cessing Systems , volume 35, pp. 32868–32881. Curran Associates, Inc., 2022. doi: 10.52202/068431-2382. Kakade, S. and Langford, J. Approximately optimal approx-imate reinforcement learning. In Proceedings of the Nine-teenth International Conference on Machine Learning ,ICML ’02, pp. 267–274, San Francisco, CA, USA, 2002. Morgan Kaufmann Publishers Inc. ISBN 1558608737. Karnchanachari, N., Geromichalos, D., Tan, K. S., Li, N., Eriksen, C., Yaghoubi, S., Mehdipour, N., Bernasconi, G., Fong, W. K., Guo, Y., and Caesar, H. Towards learning-based planning: The nuPlan benchmark for real-world autonomous driving. In 2024 IEEE International Confer-ence on Robotics and Automation (ICRA) , pp. 629–636, 2024. doi: 10.1109/ICRA57147.2024.10610077. Kazemkhani, S., Pandya, A., Cornelisse, D., Shacklett, B., and Vinitsky, E. GPUDrive: Data-driven, multi-agent driving simulation at 1 million FPS. In International Conference on Learning Representations , volume 2025, pp. 19320–19336, 2025. Kearns, M. and Singh, S. Near-optimal reinforcement learn-ing in polynomial time. Machine learning , 49(2):209– 232, 2002. Kirichenko, P., Izmailov, P., and Wilson, A. G. Last layer re-training is sufficient for robustness to spurious correla-tions. In ICML 2022: Workshop on Spurious Correlations, Invariance and Stability , 2022. Lambert, N., Morrison, J., Pyatkin, V., Huang, S., Ivison, H., Brahman, F., Miranda, L. J. V., Liu, A., Dziri, N., Lyu, X., Gu, Y., Malik, S., Graf, V., Hwang, J. D., Yang, J., Bras, R. L., Tafjord, O., Wilhelm, C., Soldaini, L., Smith, N. A., Wang, Y., Dasigi, P., and Hajishirzi, H. Tulu 3: Pushing frontiers in open language model post-training. In Second Conference on Language Modeling , 2025. Li, D., Li, C., Wang, Y., Ren, J., Wen, X., Li, P., Xu, L., Zhan, K., Jia, P., Lang, X., Xu, N., and Zhao, H. Learning 11 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+personalized driving styles via reinforcement learning from human feedback. arXiv preprint arXiv:2503.10434, 2025. Li, M., Shu, Z., Yin, W., Xu, J., Jia, M., Liang, A., Zhong, Z., Li, S., Lu, D., Yue, L., Xu, Z., Zhang, K., Long, X.-X., Kong, L., and Zhang, Q. EponaX: Recipes for training and deploying world-action models in the real world. arXiv preprint arXiv:2611.35081, 2026a. Li, Q., Jia, X., Wang, S., and Yan, J. Think2Drive: Effi-cient reinforcement learning by thinking with latent world model for autonomous driving (in CARLA-v2). In Com-puter Vision – ECCV 2024 , pp. 142–158, Cham, 2024. Springer Nature Switzerland. ISBN 978-3-031-72995-9. Li, T., Chen, L., Wang, C., Liu, H., Chitta, K., Yang, Z., Lu, Y., Ye, N., Qiu, Y., Wang, Y., Zou, L., Peng, J., Pan, J., Su, Z., Bursuc, A., Li, S. E., Geiger, A., Su, P., and Li, H. World engine: Towards the era of post-training for autonomous driving. arXiv preprint arXiv:2606.19836, 2026b. Li, Y., Shang, S., Liu, W., Zhan, B., Wang, H., Wang, Y., Chen, Y., Wang, X., An, Y., Tang, C., HOU, L., Fan, L., and Zhang, Z. DriveVLA-w0: World models amplify data scaling law in autonomous driving. In International Conference on Learning Representations , volume 2026, pp. 7890–7911, 2026c. Li, Y., Tian, M., Zhu, D., Zhu, J., Lin, Z., Xiong, Z., and Zhao, X. Drive-r1: Bridging reasoning and planning in vlms for autonomous driving with reinforcement learn-ing. In Proceedings of the AAAI Conference on Artificial Intelligence , volume 40, pp. 6708–6716, 2026d. Li, Y., Xiong, K., Guo, X., Li, F., Yan, S., Xu, G., Zhou, L., Chen, L., Sun, H., WANG, B., Ma, K., Chen, G., Ye, H., Liu, W., and Wang, X. ReCogDrive: A reinforced cognitive framework for end-to-end autonomous driving. In The Fourteenth International Conference on Learning Representations , 2026e. Li, Z., Chang, N., Yao, W., Sun, X., Wang, Z., Shen, M., Chen, J., Song, J., Li, K., Wu, Z., Lan, S., and Alvarez, J. M. Zero-human demonstration end-to-end autonomous driving with trajectory scorer. arXiv preprint arXiv:2510.24108, 2026f. Lian, Z., Wang, H., Yan, X., Lin, W., Zhang, X., Chen, Y., and Hu, J. Fine-Tuning is Not Enough: A Parallel Framework for Collaborative Imitation and Reinforce-ment Learning in End-to-End Autonomous Driving . In 
+
+2026 IEEE/CVF Conference on Computer Vision and Pat-tern Recognition- FINDINGS Track (CVPRF) , pp. 920– 930, Los Alamitos, CA, USA, June 2026. IEEE Computer Society. doi: 10.1109/CVPRF71909.2026.00093. Liang, A., Kong, L., Yan, T., Liu, H., Yang, Y., Huang, Z., Yin, W., Zuo, J., Hu, Y., Zhu, D., Lu, D., Liu, Y., Jiang, G., Li, L., Li, X., Zhuo, L., Ng, L. X., Cottereau, B. R., Gao, C., Pan, L., Ooi, W. T., and Liu, Z. WorldLens: Full-spectrum evaluations of driving world models in real world. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pp. 36385–36399, June 2026. Liao, B., Chen, S., Yin, H., Jiang, B., Wang, C., Yan, S., Zhang, X., Li, X., Zhang, Y., Zhang, Q., and Wang, X. DiffusionDrive: Truncated diffusion model for end-to-end autonomous driving. In 2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pp. 12037–12047, 2025. doi: 10.1109/CVPR52734.2025.011 24. Lin, H., Zheng, C., Yang, Y., Li, X., Chen, S., Deng, J., Chen, K., Zhang, D., Feng, J., Zhang, Y., Liu, X., Cui, S., Wang, B., and Li, Z. RoXDrive: Closed-loop reinforce-ment learning for end-to-end autonomous driving via action-faithful rollouts. arXiv preprint arXiv:2609.36851, 2026. Liu, D., Gao, Y., Qian, D., Zhang, Q., Ye, X., Han, J., Zheng, Y., Liu, X., Xia, Z., Ding, D., Pan, Y., and Zhao, D. TakeAD: Preference-based post-optimization for end-to-end autonomous driving with expert takeover data. 
+
+IEEE Robotics and Automation Letters , 11(2):1738–1745, 2026a. doi: 10.1109/LRA.2025.3643264. Liu, H., Li, T., Yang, H., Chen, L., Wang, C., Guo, K., Tian, H., Li, H., Li, H., and Lv, C. Reinforced refinement with self-aware expansion for end-to-end autonomous driv-ing. IEEE Transactions on Pattern Analysis and Machine Intelligence , 48(5):5774–5792, 2026b. Liu, J., Liu, G., Liang, J., Li, Y., Liu, J., Wang, X., Wan, P., ZHANG, D., and Ouyang, W. Flow-GRPO: Training flow matching models via online RL. In Advances in Neural Information Processing Systems , volume 38, Main Conference, pp. 40783–40818. Curran Associates, Inc., 2025. doi: 10.52202/085713-1362. Liu, S., Chen, W., Li, W., Wang, Z., Yang, L., Huang, J., YipinZhang, Huang, Z., Cheng, Z., and Yang, H. BridgeDrive: Diffusion bridge policy for closed-loop trajectory planning in autonomous driving. In Interna-tional Conference on Learning Representations , volume 2026, pp. 130989–131009, 2026c. Mao, H., Venkatakrishnan, S. B., Schwarzkopf, M., and Al-izadeh, M. Variance reduction for reinforcement learning in input-driven environments. In International Confer-ence on Learning Representations , 2019. 12 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+Mesnard, T., Weber, T., Viola, F., Thakoor, S., Saade, A., Harutyunyan, A., Dabney, W., Stepleton, T. S., Heess, N., Guez, A., Moulines, E., Hutter, M., Buesing, L., and Munos, R. Counterfactual credit assignment in model-free reinforcement learning. In Proceedings of the 38th International Conference on Machine Learning , volume 139 of Proceedings of Machine Learning Research , pp. 7654–7664. PMLR, 18–24 Jul 2021. Nguyen, L., Fauth, M., Jaeger, B., Dauner, D., Igl, M., Geiger, A., and Chitta, K. LEAD: Minimizing learner-expert asymmetry in end-to-end driving. In Conference on Computer Vision and Pattern Recognition 2026 , 2026. Ni, C., Zhao, G., Wang, X., Zhu, Z., Qin, W., Chen, X., Jia, G., Huang, G., and Mei, W. ReconDreamer-RL: Enhancing reinforcement learning via diffusion-based re-construction. In Computer Vision – ECCV 2026 , pp. 677– 696, Cham, 2026. Springer Nature Switzerland. ISBN 978-3-032-37356-4. Noguchi, C. and Yamamoto, T. Pseudo-Expert Regularized Offline RL for End-to-End Autonomous Driving in Photo-realistic Closed-Loop Environments . In 2026 IEEE/CVF Conference on Computer Vision and Pattern Recognition-FINDINGS Track (CVPRF) , pp. 1096–1105, Los Alami-tos, CA, USA, June 2026. IEEE Computer Society. doi: 10.1109/CVPRF71909.2026.00110. Nota, C., Thomas, P., and Silva, B. C. D. Posterior value functions: Hindsight baselines for policy gradient meth-ods. In Proceedings of the 38th International Conference on Machine Learning , volume 139 of Proceedings of Ma-chine Learning Research , pp. 8238–8247. PMLR, 18–24 Jul 2021. NVIDIA, Wang, Y., Luo, W., Bai, J., Cao, Y., Che, T., Chen, K., Chen, Y., Diamond, J., Ding, Y., Ding, W., Feng, L., Heinrich, G., Huang, J., Karkus, P., Li, B., Li, P., Lin, T.-Y., Liu, D., Liu, M.-Y., Liu, L., Liu, Z., Lu, J., Mao, Y., Molchanov, P., Pavao, L., Peng, Z., Ranzinger, M., Schmerling, E., Shen, S., Shi, Y., Tariq, S., Tian, R., Wekel, T., Weng, X., Xiao, T., Yang, E., Yang, X., You, Y., Zeng, X., Zhang, W., Ivanovic, B., and Pavone, M. Alpamayo-r1: Bridging reasoning and action prediction for generalizable autonomous driving in the long tail. arXiv preprint arXiv:2511.00088, 2026. Pan, J., Wang, X., Neubig, G., Jaitly, N., Ji, H., Suhr, A., and Zhang, Y. Training software engineering agents and verifiers with SWE-gym. In Proceedings of the 42nd International Conference on Machine Learning , volume 267 of Proceedings of Machine Learning Research , pp. 47717–47737. PMLR, 13–19 Jul 2025. Papyan, V., Han, X. Y., and Donoho, D. L. Preva-lence of neural collapse during the terminal phase of deep learning training. Proceedings of the National Academy of Sciences , 117(40):24652–24663, 2020. doi: 10.1073/pnas.2015509117. Pinto, L., Andrychowicz, M., Welinder, P., Zaremba, W., and Abbeel, P. Asymmetric actor critic for image-based robot learning. In Proceedings of Robotics: Science and Systems , Pittsburgh, Pennsylvania, June 2018. doi: 10.15607/RSS.2018.XIV.008. Rawal, I., Gupta, S., Hu, Y., and Zhan, W. NoRD: A data-efficient vision-language-action model that drives without reasoning. In Conference on Computer Vision and Pattern Recognition 2026 , 2026. Renz, K., Chen, L., Arani, E., and Sinavski, O. Sim-Lingo: Vision-only closed-loop autonomous driving with language-action alignment. In 2025 IEEE/CVF Con-ference on Computer Vision and Pattern Recognition (CVPR) , pp. 11993–12003, 2025. doi: 10.1109/CV PR52734.2025.01120. Rowe, L., Girgis, R., de Schaetzen, R., Cornelisse, D., Grandhi, A., Heide, F., Vinitsky, E., Pal, C., and Paull, L. Scaling self-play for end-to-end driving. arXiv preprint arXiv:2606.19641, 2026. Salimans, T. and Chen, R. Learning montezuma’s re-venge from a single demonstration. arXiv preprint arXiv:1812.03381 , 2018. Schulman, J., Moritz, P., Levine, S., Jordan, M. I., and Abbeel, P. High-dimensional continuous control using generalized advantage estimation. In International Con-ference on Learning Representations , 2016. Schulman, J., Wolski, F., Dhariwal, P., Radford, A., and Klimov, O. Proximal policy optimization algorithms. arXiv preprint arXiv:1707.06347, 2017. Shang, S., Chen, Y., Wang, Y., Li, Y., and Zhang, Z. DriveDPO: Policy learning via safety DPO for end-to-end autonomous driving. In The Thirty-ninth Annual Conference on Neural Information Processing Systems ,2025. Shao, Z., Wang, P., Zhu, Q., Xu, R., Song, J., Bi, X., Zhang, H., Zhang, M., Li, Y., Wu, Y., et al. Deepseekmath: Push-ing the limits of mathematical reasoning in open language models. arXiv preprint arXiv:2402.03300 , 2024. Shen, Z., Du, J., Guo, Z., Luo, H., Peng, L., Zhou, J. T., Luo, H., and Li, T. Plan in sandbox, navigate in open worlds: Learning physics-grounded abstracted experience for embodied navigation. In Forty-third International Conference on Machine Learning , 2026. 13 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+Shi, Y., Cai, H., Ghavamzadeh, M., and Porikli, F. CLEAR: Closed-loop reinforcement learning at scale for end-to-end autonomous driving. arXiv preprint arXiv:2607.02841, 2026. Sima, C., Renz, K., Chitta, K., Chen, L., Zhang, H., Xie, C., Beißwenger, J., Luo, P., Geiger, A., and Li, H. DriveLM: Driving with graph visual question answering. In Com-puter Vision – ECCV 2024 , pp. 256–274, Cham, 2024. Springer Nature Switzerland. ISBN 978-3-031-72943-0. Song, Z., Liu, L., Pan, H., Liao, B., Guo, M., Yang, L., Zhang, Y., Xu, S., Jia, C., and Luo, Y. DIVER: Rein-forced diffusion breaks imitation bottlenecks in end-to-end autonomous driving. IEEE Transactions on Pattern Analysis and Machine Intelligence , 48(11):13856–13872, 2026. doi: 10.1109/TPAMI.2026.3708096. Sun, J., Xue, F., Long, T., Liu, C., Hu, J.-F., Zheng, W.-S., and Sebe, N. Risk-aware world model predictive control for generalizable end-to-end autonomous driving. arXiv preprint arXiv:2602.23259 , 2026a. Sun, W., Lin, X., Shi, Y., Zhang, C., Wu, H., and Zheng, S. SparseDrive: End-to-end autonomous driving via sparse scene representation. In 2025 IEEE International Confer-ence on Robotics and Automation (ICRA) , pp. 8795–8801, 2025. Sun, W., Lin, X., Chen, K., Pei, Z., Li, X., Shi, Y., and Zheng, S. SparseDriveV2: Scoring is all you need for end-to-end autonomous driving. In Computer Vision – ECCV 2026 , pp. 446–463, Cham, 2026b. Springer Nature Switzerland. ISBN 978-3-032-37362-5. Tang, Y., Xu, Z., Meng, Z., and Cheng, E. HiP-AD: Hier-archical and multi-granularity planning with deformable attention for autonomous driving in a single decoder. In 2025 IEEE/CVF International Conference on Com-puter Vision (ICCV) , pp. 25605–25615, 2025. doi: 10.1109/ICCV51701.2025.02375. Tian, H., Li, T., Liu, H., Yang, J., Qiu, Y., Li, G., Wang, J., Gao, Y., Zhang, Z., Wang, L., Ye, H., Chen, L., and Li, H. SimScale: Learning to drive via real-world simulation at scale. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pp. 36365–36374, June 2026. Uchendu, I., Xiao, T., Lu, Y., Zhu, B., Yan, M., Simon, J., Bennice, M., Fu, C., Ma, C., Jiao, J., Levine, S., and Hausman, K. Jump-start reinforcement learning. In 
+
+Proceedings of the 40th International Conference on Ma-chine Learning , volume 202 of Proceedings of Machine Learning Research , pp. 34556–34583. PMLR, 23–29 Jul 2023. Wang, Q., Fan, L., Wang, Y., Chen, Y., and Zhang, Z. FreeVS: Generative view synthesis on free driving tra-jectory. In The Thirteenth International Conference on Learning Representations , 2025. Wang, X., Zhu, Z., Huang, G., Chen, X., Zhu, J., and Lu, J. DriveDreamer: Towards real-world-drive world models for autonomous driving. In Computer Vision – ECCV 2024 , pp. 55–72, Cham, 2024. Springer Nature Switzer-land. ISBN 978-3-031-73195-2. Wang, Z., Li, Z., Shan, Z., Mao, Z., Huang, Q., Chen, Z., Liang, J., Yu, H., and Lv, C. Beyond planning: Differen-tiable control-in-the-loop end-to-end autonomous driving. arXiv preprint arXiv:2610.18167, 2026. Wolpert, D. H. Stacked generalization. Neural networks , 5 (2):241–259, 1992. Wu, Z., Rangesh, A., Li, W., Chang, W.-J., Lee, Z., Bonab, S., Wang, T., and Zhan, W. TerraZero: Procedural driv-ing simulation for zero-demonstration self-play at scale. arXiv preprint arXiv:2607.13028, 2026. Xi, Z., Chen, W., Hong, B., Jin, S., Zheng, R., He, W., Ding, Y., Liu, S., Guo, X., Wang, J., Guo, H., Shen, W., Fan, X., Zhou, Y., Dou, S., Wang, X., Zhang, X., peng sun, Gui, T., Zhang, Q., and Huang, X. Training large language models for reasoning through reverse curricu-lum reinforcement learning. In Forty-first International Conference on Machine Learning , 2024. Xiong, Z., Li, W., Wu, Z., Rangesh, A., Bonde, S., Hall, G., Tang, C., Hu, Y., and Zhan, W. TerraTransfer++: Demonstration-free end-to-end planner. arXiv preprint arXiv:2610.30319, 2026a. Xiong, Z., Li, W., Wu, Z., Rangesh, A., Bonde, S., Hall, G., Tang, C., Hu, Y., and Zhan, W. TerraTransfer: Learning end-to-end driving policies without expert demonstra-tions. arXiv preprint arXiv:2606.17386, 2026b. Yan, T., Tang, T., Gui, X., Li, Y., Zheng, J., Huang, W., Kong, L., Han, W., Zhou, X., Zhang, X., Zhan, Y., Zhan, K., Xu, C.-z., and Shen, J. AD-R1: Closed-Loop Rein-forcement Learning for End-to-End Autonomous Driving with Impartial World Models . In 2026 IEEE/CVF Con-ference on Computer Vision and Pattern Recognition-FINDINGS Track (CVPRF) , pp. 1085–1095, Los Alami-tos, CA, USA, June 2026. IEEE Computer Society. doi: 10.1109/CVPRF71909.2026.00109. Yang, J., Chitta, K., Gao, S., Chen, L., Shao, Y., Jia, X., Li, H., Geiger, A., Yue, X., and Chen, L. ReSim: Reliable world simulation for autonomous driving. In Advances in Neural Information Processing Systems , volume 38, Main Conference, pp. 167710–167741. Curran Associates, Inc., 2025a. doi: 10.52202/085713-5591. 14 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+Yang, P., Lu, B., Xia, Z., Han, C., Gao, Y., Zhang, T., Zhan, K., Lang, X., Zheng, Y., and Zhang, Q. WorldRFT: La-tent world model planning with reinforcement fine-tuning for autonomous driving. Proceedings of the AAAI Con-ference on Artificial Intelligence , 40(14):11649–11657, Mar. 2026a. doi: 10.1609/aaai.v40i14.38149. Yang, P., Zheng, Y., Qian, D., Xing, Z., Zhang, Q., Wang, L., Zhang, Y., Guo, S., Xia, Z., Chen, Q., Han, J., Xu, L., Pan, Y., and Zhao, D. DreamerAD: Efficient reinforcement learning via latent world model for autonomous driving. arXiv preprint arXiv:2603.24587, 2026b. Yang, Z., Jia, X., Li, Q., Yang, X., Yao, M., and Yan, J. Raw2Drive: Reinforcement learning with aligned world models for end-to-end autonomous driving (in CARLA v2). In Advances in Neural Information Processing Sys-tems , volume 38, Main Conference, pp. 134122–134147. Curran Associates, Inc., 2025b. doi: 10.52202/085713-4 471. Yasarla, R., Hegde, D., Cheng, H.-P., Han, S., Shi, Y., MeysamSadeghi, Ackermann, H., Liu, L., Desai, P., Porikli, F., Ghavamzadeh, M., and Cai, H. MAPLE: La-tent multi-agent play for end-to-end autonomous driving. In The Fortieth Annual Conference on Neural Information Processing Systems , 2026a. Yasarla, R., Hegde, D., Han, S., Cheng, H.-P., Shi, Y., MeysamSadeghi, Mahajan, S., Bhattacharyya, A., Liu, L., Garrepalli, R., Svantesson, T., Ghavamzadeh, M., Porikli, F., and Cai, H. Generative scenario rollouts for end-to-end autonomous driving. In The Fortieth Annual Conference on Neural Information Processing Systems , 2026b. Yin, L., Ju, R., Guo, G., and Cheng, E. DiffRefiner: Coarse to fine trajectory planning via diffusion refine-ment with semantic interaction for end to end autonomous driving. Proceedings of the AAAI Conference on Artifi-cial Intelligence , 40(14):12009–12017, Mar. 2026a. doi: 10.1609/aaai.v40i14.38189. Yin, Y., Ramzi, E., Lafon, M., Charraut, V., Bares, V., Xu, Y., ´ Eloi Zablocki, Boulch, A., Buhet, T., Bursuc, A., and Cord, M. Pictura: Perspective-view self-play at scale for driving. arXiv preprint arXiv:2607.26005, 2026b. Yin, Z., Lin, Z., Zeng, J., Hu, R., Tian, Y., and Zhou, Y. I2R-AD: Imitation learning-assisted closed-loop reinforce-ment learning for end-to-end autonomous driving. IEEE Robotics and Automation Letters , 12(1):318–325, 2027. doi: 10.1109/LRA.2026.3752303. Zhang, D., Liang, J., Guo, K., Lu, S., Wang, Q., Xiong, R., Miao, Z., and Wang, Y. CarPlanner: Consistent auto-regressive trajectory planning for large-scale re-inforcement learning in autonomous driving. In 2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pp. 17239–17248, 2025a. doi: 10.1109/CVPR52734.2025.01607. Zhang, K., Tang, Z., Hu, X., Pan, X., Guo, X., Liu, Y., Huang, J., Yuan, L., Zhang, Q., Long, X.-X., Cao, X., and Yin, W. Epona: Autoregressive diffusion world model for autonomous driving. In 2025 IEEE/CVF In-ternational Conference on Computer Vision (ICCV) , pp. 27220–27230, 2025b. Zhang, L., Yuan, Y., Wu, C., Chang, X., Cai, X., Zeng, S., Shi, L., Wang, S., Zhang, H., and Xu, M. Mind-Driver: Introducing progressive multimodal reasoning for autonomous driving. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pp. 17831–17841, June 2026. Zheng, X., Yang, Z., Chen, Y., Peng, Y., Tang, Y., Liu, G., Chen, B., and Gong, J. CoIRL-AD: Collaborative-competitive imitation-reinforcement learning in latent world models for autonomous driving. In Forty-third International Conference on Machine Learning , 2026. Zhong, L., Sicking, J., Hueger, F., and Gottschalk, H. RoG-DAgger: Rollout-guided post-training for end-to-end driv-ing. arXiv preprint arXiv:2608.24525, 2026. Zhou, H., Lin, L., Wang, J., Lu, Y., Bai, D., Liu, B., Wang, Y., Geiger, A., and Liao, Y. HUGSIM: A real-time, photo-realistic and closed-loop simulator for au-tonomous driving. IEEE Transactions on Pattern Anal-ysis and Machine Intelligence , 48(4):4673–4691, 2026. doi: 10.1109/TPAMI.2025.3647952. Zhou, Z., Cai, T., Zhao, S., Zhang, Y., Huang, Z., Zhou, B., and Ma, J. AutoVLA: A vision-language-action model for end-to-end autonomous driving with adaptive reason-ing and reinforcement fine-tuning. In Advances in Neural Information Processing Systems , volume 38, Main Con-ference, pp. 27920–27956. Curran Associates, Inc., 2025. doi: 10.52202/085713-0942. Zimmerlin, J., Beißwenger, J., Jaeger, B., Geiger, A., and Chitta, K. Hidden biases of end-to-end driving datasets. arXiv preprint arXiv:2412.09602, 2024. Zou, J., Chen, S., Liao, B., Zheng, Z., Song, Y., Zhang, L., Zhang, Q., Liu, W., and Wang, X. DiffusionDriveV2: Reinforcement learning-constrained truncated diffusion modeling in end-to-end autonomous driving. arXiv preprint arXiv:2512.07745, 2025. 15 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+## A. Theory: Proofs and Estimators 
+
+This section expands Sections 3.1 and 3.3. Throughout, t counts decision steps; a policy π(a | ot) acts on the current observation; and the discounted occupancy of a start distribution μ under π is dπμ(s) = (1 −γ)∑︁ t≥0 γtP(st = s | s0 ∼ μ, π ).Terminal states are absorbing with zero reward. TV( p, q ) = sup A |p(A) − q(A)| ∈ [0 , 1] , and for any bounded f we use 
+
+|Epf − Eq f | ≤ TV( p, q ) (sup f − inf f ). Capp´ e et al. (2005) define the total-variation norm on [0 , 2] ; bounds taken from their convention are halved accordingly. 
+
+A.1. Lemma 1: surrogate gap 
+
+The lemma is the simulation lemma (Kearns & Singh, 2002) with an observation channel and a reward error added. We use it only to identify which errors the sandbox must control. ϵT and ϵO are suprema of total variation over Svalid that we do not measure, so the bound has no numerical value here; the audit (Section B.6) measures proxies on visited states. 
+
+Lemma 1 (restated). Let |r|, |ˆr| ≤ Rmax . For every policy π(at | ot) and episodes that stay in Svalid , |JM (π) − Jd0 
+
+> Σ
+
+(π)| ≤ 
+
+ϵr /(1 − γ) + 2 Rmax (γϵ T + ϵO )/(1 − γ)2.Proof. Fix π. At deployment, the policy induces a Markov chain on S with kernel P (s′ | s) = ∑︁ o G(o | s)∑︁ a π(a |
+
+o) T (s′ | s, a ) and expected reward rπ (s) = ∑︁ o G(o | s)∑︁ a π(a | o) r(s, a ); the sandbox chain ˆP , ˆrπ is defined with 
+
+ˆG, ˆT , ˆr. For s ∈ S valid , |rπ (s) − ˆrπ (s)| ≤ 2Rmax ϵO + ϵr, because ∑︁ a π(a | o)r(s, a ) ranges over an interval of length 
+
+2Rmax , and TV( P (· | s), ˆP (· | s)) ≤ ϵO + ϵT . The values satisfy V = rπ + γP V and ˆV = ˆ rπ + γ ˆP ˆV , so 
+
+V − ˆV = ( rπ − ˆrπ ) + γP (V − ˆV ) + γ(P − ˆP ) ˆV . 
+
+Since sup ˆV − inf ˆV ≤ 2Rmax /(1 − γ),
+
+∥V − ˆV ∥∞ ≤ 11 − γ(︂ ϵr + 2 Rmax ϵO + 2γR max (ϵT + ϵO )1 − γ)︂ = ϵr
+
+1 − γ + 2Rmax (γϵ T + ϵO )(1 − γ)2 ,
+
+and |JM (π) − Jd0 
+
+> Σ
+
+(π)| = |Es0∼d0 [V (s0) − ˆV (s0)] | is bounded by the same quantity. □
+
+The observation term alone. The proof bounds the observation error by its total variation, but the value depends on it only through one scalar per state. Let ˆQ(s, a ) = ˆ r(s, a )+ γ∑︁ s′ ˆT (s′ | s, a ) ˆV (s′) and fs(o) = ∑︁ a π(a | o) ˆQ(s, a ). Exchanging first the world and then the observation channel gives V − ˆV = γP (V − ˆV )+∆ T,r +∆ O with ∆O (s) = ∑︁ o(︁ G(o | s)− ˆG(o |
+
+s))︁ fs(o) and |∆T,r (s)| ≤ ϵr + 2 γR max ϵT /(1 − γ), hence |JM (π) − Jd0 
+
+> Σ
+
+(π)| ≤ (︁ sup s |∆O (s)| + sup s |∆T,r (s)|)︁ /(1 − γ),which is (7). Since fs ranges over an interval of length at most 2Rmax /(1 − γ), |∆O (s)| ≤ 2Rmax ϵO /(1 − γ) recovers the lemma. The lemma assumes that G and ˆG draw an observation afresh at each decision. When the residual ξ persists across decisions, as in AutoSandbox-T, the same argument applies to the augmented state (s, ξ ), with ϵO measured on the augmented observation channel. It also assumes the same decision period in both environments; at deployment the policy is queried every 0.2 s rather than every 0.5 s , a difference the lemma does not cover. 
+
+Leaving Svalid . Let τ be the first decision step with sτ /∈ S valid and q = E[γτ ] under each process ( γ∞ = 0 ). Stopping an episode at τ changes its return by at most γτ Rmax /(1 − γ). Mapping states outside Svalid to a single absorbing state does not increase total variation, so the two stopped processes still satisfy the bounds above. Applying the lemma then gives 
+
+|JM (π) − Jd0 
+
+> Σ
+
+(π)| ≤ ϵr /(1 − γ) + 2 Rmax (γϵ T + ϵO )/(1 − γ)2 + Rmax (qM + qΣ)/(1 − γ). The truncation counts of Table B4 estimate qΣ. The seven properties of Section 3.2 constrain ϵT , ϵO and ϵr .
+
+A.2. Proposition 1: coverage and bias Proposition 1 (restated). Under matched starts, TV( Pμ(· | o), Pd(· | o)) = β(o) TV ν (o) with β(o) = wPν (o)/((1 −
+
+w)Pd(o) + wPν (o)) .Proof. The discounted occupancy is linear in the start distribution, so Pμ(o, h ) = (1 − w)Pμ0 (o, h ) + wPν (o, h ) = (1 − w)Pd(o, h ) + wPν (o, h ) by matched starts. Dividing by Pμ(o) = (1 − w)Pd(o) + wPν (o) gives Pμ(h | o) = (1 − β(o)) Pd(h | o) + β(o)Pν (h | o), hence Pμ(· | o) − Pd(· | o) = β(o)(︁ Pν (· | o) − Pd(· | o))︁ , and taking total variation proves the claim. □
+
+16 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+When starts do not match. Matched starts hold only approximately: log starts have the largest weighted shift of all sources with the fine bins of Table A1. Without the assumption, log starts enter as one more shifted source. With 
+
+β0(o) = (1 − w)Pμ0 (o)/Pμ(o) and β(o) computed with Pμ0 in place of Pd, the same argument gives TV( Pμ(· | o), Pd(· | 
+
+o)) ≤ β(o)TV ν (o) + β0(o)TV( Pμ0 (· | o), Pd(· | o)) , and Proposition 2(i) holds with this sum in place of β(o)TV ν (o).
+
+Several start sources. The scheduler draws new episodes from log starts μ0, the restart set ν and the failure buffer L
+
+(continued episodes are not new starts and leave the occupancy unchanged). With μ =∑︁ j wj μj , μ0 matching deployment as above and βj (o) = wj Pj (o)/∑︁ k wkPk(o) (with P0 = Pd), the same argument gives Pμ(· | o) − Pd(· | o) = ∑︁   
+
+> j̸=0
+
+βj (o)(︁ Pj (· | o) − Pd(· | o))︁ , so TV( Pμ(· | o), Pd(· | o)) ≤∑︁ j̸ =0 βj (o)TV j (o). The failure buffer selects states by their outcome, a collision or a failure to yield shortly afterwards, so its shift TV L is not small by construction; it is controlled by its share (one quarter of new episodes, Table D1) and measured in Section A.5. 
+
+A.3. Proposition 2: decision bias and its decay Proposition 2 (restated). Assume matched starts, bounded rewards, forgetting and o = x. With Qd(o, a ) =
+
+Ed[Qπ (s, a ) | o], Qμ(o, a ) = Eμ[Qπ (s, a ) | o] and aμ(o) ∈ arg max a Qμ(o, a ): (i) max a Qd(o, a ) − Qd(o, a μ(o)) ≤
+
+4Rmax β(o)TV ν (o) [1 /(1 − γκ ) + δ/ (1 − γ)] ; (ii) m decisions after a restart, the expected reward differs from that after a restart with h redrawn from Pd(· | o0) by at most 2Rmax (κm + δ) Eo0∼ν [TV( ν(· | o0), Pd(· | o0))] .
+
+Why forgetting needs δ. Terminal states are absorbing with zero reward. If the hidden part ends the episode from (x, h ) but not from (x, h ′), for example by a collision with an occluded agent, the later rewards differ for good, however quickly the rest of h is forgotten. κm covers the part of h that is forgotten, and δ is an upper bound, over actions, policies and m, on the difference in the probability that the episode has ended. The bias therefore decays to a floor proportional to δ rather than to zero. δ is largest where an occluded agent can cause a collision; we do not estimate it. 
+
+Proof of (i). Qπ (s, a ) is the expected return of taking a in s and following π afterwards. By forgetting, applied to the first action a and the subsequent policy π, two states (x, h ) and (x, h ′) yield expected rewards m decisions later that differ by at most 2Rmax (κm + δ), so |Qπ (( x, h ), a ) − Qπ (( x, h ′), a )| ≤ ∑︁ m γm2Rmax (κm + δ) = 2 Rmax [1 /(1 − γκ ) + δ/ (1 − γ)] .Hence, for every a,
+
+|Qμ(o, a ) − Qd(o, a )| =⃓⃓⃓∑︂ 
+
+> h
+
+(︁ 
+
+Pμ(h | o) − Pd(h | o))︁ Qπ (( x, h ), a )⃓⃓⃓ ≤ 2Rmax [︂ 11 − γκ + δ
+
+1 − γ]︂ β(o)TV ν (o)
+
+by Proposition 1. With a⋆ ∈ arg max a Qd(o, a ) and Qμ(o, a ⋆) ≤ Qμ(o, a μ(o)) , Qd(o, a ⋆) − Qd(o, a μ) ≤ [Qd(o, a ⋆) −
+
+Qμ(o, a ⋆)] + [ Qμ(o, a μ) − Qd(o, a μ)] , which is at most twice the bound above. □
+
+Proof of (ii). Let fm(s) be the expected reward m decisions after starting in s under π, and ¯ν(x, h ) = ν(x)Pd(h | x).Then Eν [rm] − E¯ν [rm] = ∑︁ x ν(x)∑︁ h(︁ ν(h | x) − Pd(h | x))︁ fm(x, h ). By forgetting, fm(x, ·) varies by at most 
+
+2Rmax (κm + δ) over h, so the difference is at most 2Rmax (κm + δ)∑︁ x ν(x)TV( ν(· | x), Pd(· | x)) . □
+
+Corollary A.1 (Return of an improvement step) . Assume the conditions of Proposition 2 and, in addition, that the deployment posterior Pd(h | o) is the same under π and under the policy π+ 
+
+> μ
+
+that selects aμ(o). Then 
+
+JM (π+ 
+
+> μ
+
+) − JM (π) ≥ 11 − γ Eo[︂ max  
+
+> a
+
+Ad(o, a )]︂ − 4Rmax 
+
+1 − γ[︂ 
+
+11 − γκ + δ
+
+1 − γ]︂ Eo[︁ β(o)TV ν (o)]︁ ,
+
+where Ad(o, a ) = Qd(o, a ) − Ea′∼π(·| o)Qd(o, a ′) and Eo is over the deployment occupancy of π+ 
+
+> μ
+
+.Proof. The performance difference lemma (Kakade & Langford, 2002) gives JM (π+ 
+
+> μ
+
+) − JM (π) = 
+
+> 11−γ
+
+Es∼dπ+
+
+> μd0
+
+[Aπ (s, a μ(o))] = 11−γ Eo[Ad(o, a μ(o))] , using the assumption to replace the posterior under π+ 
+
+> μ
+
+by Pd(h | o).Part (i) bounds max a Ad(o, a ) − Ad(o, a μ(o)) . □
+
+The first term is the improvement that the same step would achieve with deployment posteriors; the second is the price of training posteriors. The additional assumption holds when the hidden part, given the visible part, does not depend on how the ego vehicle has driven; it is plausible for small policy updates such as those that PPO’s clipping enforces, and we do not prove it. 
+
+Relation to restarts from demonstrations. Restarts from demonstrations mostly assume full observability (Salimans & Chen, 2018; Uchendu et al., 2023; Xi et al., 2024; Bauza et al., 2025), and resampling hidden variables from the ground-truth 17 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+posterior (Jiang et al., 2022) needs a posterior model; DMR-PPO needs none, because Proposition 2 bounds the bias that selecting on h introduces. 
+
+A.4. Proposition 3: when the critic does not bias the policy 
+
+Proof of (i). Conditioning on ot and using ut ⊥ at | ot, E[∇θ log πθ (at | ot) b(ut)] = Eot[︁ E[∇θ log πθ (at | ot) |
+
+ot] E[b(ut) | ot]]︁ , and E[∇θ log πθ (at | ot) | ot] = ∇θ∑︁ a πθ (a | ot) = 0 . The same holds after weighting by γt and summing over t. The current state st is fixed before at is sampled from πθ (· | ot), so it satisfies the condition (Nota et al., 2021); logged quantities likewise satisfy it, since no action changes them (Mao et al., 2019), whereas the realized future of agents that react to the ego vehicle depends on at (Mesnard et al., 2021). □
+
+Proof of (ii). If ot = f (st, η t) with ηt drawn independently at each step, the states form a Markov chain under π with kernel Eη∑︁ a π(a | f (s, η )) T (s′ | s, a ), so V π (s) is well defined and E[ˆ rt + γV π (st+1 ) | st, a t] = Qπ (st, a t). The likelihood-ratio gradient E[∇θ log πθ (at | ot)Qπ (st, a t)] is the gradient of the return of the induced state-level policy, and 
+
+V π (st) is a valid baseline by (i), so advantages built from δVt with V π are unbiased. When the noise persists across steps, the Markov state is (st, η t), and a critic on st alone is an approximation; with history-dependent policies the critic must also read the history (Baisero & Amato, 2022). □
+
+A.5. Estimating the posterior shift 
+
+We estimate Eo[β(o) |Pν (E | o)−Pd(E | o)|] for an event E that the policy cannot observe at decision time: an agent outside the field of view enters a conflict zone of the ego path within 4 s . Observations are binned by a discrete descriptor b(o) of the visible scene (scenario type, ego speed band and distance band to the next conflict zone). For each bin we estimate ˜Pν (E | b)
+
+from restart episodes, ˜Pd(E | b) from the policy’s own drives on held-out logs, which stand in for deployment (not the 220 evaluation routes), and ˜β(b) from the counts of the two sources in training, and report ∑︁ b ˜Pd(b) ˜β(b) |˜Pν (E | b)− ˜Pd(E | b)|
+
+separately for log starts, the failure buffer and restarts at each lead time, with bootstrap intervals over episodes. The rate ˜κ is fitted by regressing the logarithm of the per-step shift on the time since the restart. Since TV ν (o) is at least the shift of any single event, the population quantity Eo[β(o) |Pν (E | o) − Pd(E | o)|] is a lower bound on Eo[β(o)TV ν (o)] . The binned estimate approximates it but is not a bound: within a bin, the visible scene can be distributed differently under restarts and at deployment, which may add to the posterior shift or partly cancel it. Finer descriptors reduce this error. 
+
+Measurement. The final policy of AutoSandbox-S is frozen and rolled out by the training code with the end-of-training state restored (restart set, its curriculum and the failure buffer), so the recorded starts follow the training mixture: 15,110 episodes from log starts, 6,918 from the failure buffer, 5,783 from restarts and 657 from perturbed launches. The deployment stand-in drives from the route start of each clip, without restarts: 11,404 episodes on training clips and 1,964 on 22 of the 23 held-out clips (Section B.1; the remaining one has no valid route start). The descriptor b(o) uses 43 scenario types, ego speed bands (0.5, 4, 8 m /s) and bands of the distance to the nearest visible conflict (10, 25, 50 m ), 688 occupied bins; a coarse version without scenario types has 16. Intervals come from 200 bootstrap draws over episodes; since the plug-in absolute difference is biased upward by sampling noise, particularly in thin bins, we report the bootstrap bias-corrected value (twice the plug-in value minus the bootstrap mean).                                                      
+
+> Table A1. Posterior shift by start source (AutoSandbox-S, bias-corrected, 95% intervals). Share: of training decisions. Deployment stand-in: route-start drives on training clips (fine and coarse bins) or on held-out clips (fine). ˜κ: per-decision decay of the per-bin shift after the start. Start source Share Fine bins Coarse bins Held-out clips ˜κ
+> Log starts 0.57 +0 .0161 [0.0148, 0.0173] +0 .0180 +0 .0333 –Failure buffer 0.18 +0 .0114 [0.0106, 0.0122] +0 .0229 +0 .0219 0.99 Restart, 2 s 0.07 +0 .0028 [0.0026, 0.0030] +0 .0023 +0 .0034 0.90 Restart, 4 s 0.04 +0 .0021 [0.0018, 0.0023] +0 .0017 +0 .0022 0.92 Restart, 6 s 0.12 +0 .0047 [0.0042, 0.0052] +0 .0054 +0 .0056 0.93 Perturbed launch 0.03 +0 .0006 [0.0003, 0.0008] +0 .0025 0.0000 –Mixture 1.00 +0 .0336 [0.0313, 0.0356] +0 .0377 +0 .0623 –
+
+Reading. The restarts, selected on annotations, hold 23% of the decisions and add 29% of the total shift, and their shift decays: at a 2 s lead the per-bin shift is 0.36 at the start, 0.16 after 2 s and about 0.10, the level of log starts and the failure buffer, after 3.5–4.5 s ; at 4 and 6 s leads it peaks at 0.2 and falls to the same level by the decisive moment. The shift of 18 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+the failure buffer does not decay ( ˜κ ≈ 0.99 ); like that of log starts, it is mainly the covariate shift between their states and route-start drives within a bin, which the binned estimate cannot separate from a posterior shift. The level of about 0.10 to which the restarts fall is this common shift, not an estimate of δ. With fine bins, log starts carry the largest shift of all sources, almost half of the total, so the matched-starts assumption of Proposition 1 is only approximate; Section A.2 gives the bound without it. On held-out clips the mixture is larger (0.062), mostly through log starts, and the restarts are unchanged; keeping only decisions with the whole 4 s look-ahead gives a mixture of 0.037. 
+
+A.6. Testing for action leakage 
+
+The leakage test checks the condition of Proposition 3(i). Two classifiers of the same architecture predict the policy’s action 
+
+at from the policy’s log-probabilities log π(· | ot) together with ut, where at is sampled as in training: one reads ut directly, the other reads ut permuted across decisions, destroying any information about at beyond ot. Both are trained on rollouts of the final policy and evaluated on held-out rollouts. The statistic is the gain in held-out log-likelihood per decision, with a bootstrap interval over episodes. We test the current full state st, which the critic reads and which should show no gain; the logged futures of other agents, which no action changes; the realized futures of reactive agents, which depend on at, though only weakly within one decision, too weakly to leak it in Table A2; and, as a positive control, the ego vehicle’s realized position after the decision, which the chosen path determines. 
+
+Measurement. The decisions are those of the training-mixture recording of Section A.5 with their full critic input, split by episode into 70% for training (15% of it for early stopping) and 30% for testing (63,498 decisions, 7,070 episodes). The policy’s own log-probabilities of the path (256 options) and the speed (9 classes) represent ot, since they are its sufficient statistic for at; each classifier adds a learned scale of them, a bias and an MLP of ut. Logged futures are the agents’, the expert’s and the lights’ logged states 1, 2 and 3 s ahead; realized futures are every agent’s position 0.5, 1, 2 and 3 s ahead in the rollout; the ego vehicle’s realized future is its own pose and speed at the same times.                                 
+
+> Table A2. Action leakage : held-out log-likelihood gain (nats per decision) for the policy’s action when the classifier reads utrather than
+> utpermuted across decisions; 95% bootstrap intervals over episodes. The policy’s own negative log-likelihood of its sampled actions is 5.33 nats.
+> utTotal Path Speed Current full state (critic input) −0.0003 [−0.0013 ,+0 .0005 ]−0.0001 −0.0002
+> Logged futures +0 .0004 [−0.0007 ,+0 .0015 ]−0.0002 +0 .0006
+> Realized futures of other agents −0.0000 [−0.0010 ,+0 .0010 ]−0.0001 +0 .0000
+> Ego vehicle’s realized future (control) +1 .234 [1.200 ,1.267 ]+1 .067 +0 .166
+> Distance to each vocabulary path (control) +0 .754 [0.733 ,0.774 ]+0 .645 +0 .109
+
+A.7. Relation to the learner–expert asymmetry 
+
+In imitation learning, a privileged expert sees what the sensor-based student cannot, so some demonstrations are not causal for the student; the remedy is to remove that information from the expert (Nguyen et al., 2026). In our setting the learner, not an expert, holds the privilege, and nothing is imitated. The policy sees frozen perception features with a limited field of view, while the restart distribution and the critic read annotations. Restarts chosen on hidden agents shift the posterior (Propositions 1–2), and a critic that read action-dependent futures would leak the action (Proposition 3); lead times and the posterior-shift estimate address the first, a critic on the current state and the leakage test the second. 
+
+## B. Sandbox Construction 
+
+This section expands Section 3.2 and reports the audit of its properties. 
+
+B.1. Task compilation AutoSandbox-S. The Bench2Drive base set has 1,000 clips. We remove 74 whose route doubles back and hold out 23 by a fixed rule, which leaves 903 training clips ( 6.28 h ). The converter is the one we use for the full set; compared against an independent conversion on 30 clips, it produces identical tasks. Companion assets are recomputed per clip: the signed navigation (903 of 903 clips), the route tail (869 of 903), the table of segments where driving in the oncoming lane is allowed (all 105 TwoWays scenarios), the index of the expert’s own contacts, and the sources of traffic flows. 19 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+AutoSandbox-T. The PDM-Lite logs released with carla garage are recorded at 4 Hz . We convert 5,366 routes ( 48 .4 h ), keep the 5,186 that pass the carla garage filter (status Perfect or Completed and score at least 60), hold out 127 by a hash of the route name, and train on the remaining 5,059 ( 40 .5 h ). No Bench2Drive route enters training. Both instances resample their logs to a 10 Hz simulation clock at load time. Compilation fails for no clip of AutoSandbox-S and for 2 of 5,368 routes of AutoSandbox-T, which have no sensor frames. 
+
+Expert replay (Table B1). We replay the expert in the training world of each instance, built by the training code with the final run’s settings: at every step the ego vehicle is placed on the logged expert pose, and the rest of the world advances unchanged. The reward program fails the expert in 21.2% (AutoSandbox-S) and 18.8% (AutoSandbox-T) of the rollout windows kept by the start filters (23.8% and 22.4% before them). Most are contacts with regenerated traffic, which by design does not make way for the expert (16.6% and 10.0%). For AutoSandbox-T, another 6.9% are stop-sign and red-light tests failed by the expert at rolling stops in the 4 Hz logs; in training the override brakes the policy there. The remaining world errors, 4.5% and 1.7%, include box overlaps of 0.1– 0.5 m with logged agents on their logged poses or with curbs and guard rails, and cases where the reactive layer moves a logged car into the path of the replayed expert, as when a lead car brakes for a HardBreakRoute event on its own clock, 5– 7 m behind its logged position.                                                              
+
+> Table B1. Expert replay in the training world : share (%) of rollout windows or whole logs in which the reward program fails the expert, by the object or rule of the first failure. Windows: the regular window starts of the training pool, before and after the start filters (Section B.2). Whole logs of AutoSandbox-T: the 800 routes of a smaller development subset. AutoSandbox-S AutoSandbox-T all windows kept whole logs all windows kept whole logs Number 3,569 3,364 903 23,722 22,092 800 Fails, total 23.8 21.2 28.0 22.4 18.8 23.9 Regenerated traffic (by design) 18.6 16.6 20.6 13.3 10.0 12.5 Stop sign, red light (override in training) 0.1 0.1 0.1 6.5 6.9 8.9 Expert’s own logged contact 0.6 0.0 0.9 0.4 0.2 0.1 Logged agent on its logged pose 2.9 2.7 4.1 1.2 0.8 0.8 Logged agent moved by the reactive layer 0.4 0.4 0.6 0.7 0.8 1.5 Curb, guard rail 1.3 1.4 1.8 0.2 0.1 0.1 World errors, total 4.6 4.5 6.4 2.2 1.7 2.4
+
+B.2. World Agents. Agents replay the log. Once the ego vehicle is more than 1 m from the synchronized expert pose, background vehicles switch to reactive behavior: car following with the Intelligent Driver Model, yielding to the ego vehicle and stopping at red lights. Scenario actors are triggered by the ego position: the scenario clock starts when the ego vehicle passes the trigger. 
+
+Traffic flows. Flows are regenerated offline by the rules of CARLA’s ActorFlow scenarios, with speeds and gaps taken from the official routes of the same scenario type. Their start is anchored at the scenario trigger, not cleared for the expert. Twelve synthetic background vehicles are added. 
+
+Start filter (both instances). A frame is not a valid start if, when the log is followed for 3 s , the ego center comes within 
+
+2.5 m of a non-static agent; if the ego vehicle already overlaps an at-fault agent at the start (checked over one step for AutoSandbox-T and over five steps within 0.5 s for AutoSandbox-S); if it is off the road or on a curb at the start; or if an agent spawns inside the ego box at the route start. Frames after the expert’s own contacts are excluded for AutoSandbox-S (23 clips); AutoSandbox-T relies on the route-level filter of carla garage. 
+
+Agents after the ego vehicle departs (property counterfactually valid ). In the training-mixture recording of Section A.5 (AutoSandbox-S, 0.85 M decisions), we check every agent between consecutive decisions. Reactive agents, which have switched from replay because the ego vehicle left the log, jump further than their speed explains in 0.002% of transitions, brake harder than 10 m /s2 in 1.2%, and overlap another vehicle’s box in 1.9% of vehicle-decisions; log-replayed agents give 0.42%, 0.31% and 3.3%, the overlaps mostly from padded boxes of vehicles queuing in the logs. The reactive layer thus keeps agents at least as plausible as the log, except that hard braking is four times as frequent. 
+
+Emergency vehicles and scenario lights. Crossing emergency vehicles are retimed to a constant 60 km /h; scenario traffic 20 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+lights stay green. 
+
+Scenario-type weighting. For AutoSandbox-S, log starts are reweighted so that no scenario type exceeds four times its natural share; AutoSandbox-T samples uniformly. 
+
+Termination and truncation. A lateral deviation from the route of more than 10 m is a failure (penalty 20, no bootstrapping). The domain of validity ends 60 m from the synchronized expert pose, relaxed to 1,000 m when the ego vehicle is behind the expert; leaving it truncates the episode with bootstrapping. AutoSandbox-T also truncates when the state of a traffic light ahead on the route is unknown in the log. 
+
+Ego vehicle. The ego vehicle is advanced by the tracking controller of Section D and the dynamic single-track model of Wang et al. (2026), calibrated for the Bench2Drive vehicle, at 20 Hz with two ticks per 0.1 s simulation step. 
+
+Instance-specific fixes. For AutoSandbox-S, the conversion of the base set recomputes the oncoming-lane table, the traffic-flow sources and a 20 m route tail (Section B.1), fixes background agents and pedestrians, and splits roles in TwoWays scenarios. For AutoSandbox-T, the world adds a box for opened doors, zero collision tolerance for standing vehicles, a validity fix for background vehicles and delayed removal of agents inside junctions; it replays the expert’s yielding only near the expert and latches a red-light hold (Section B.3). Table D1 lists the other instance-specific settings. 
+
+B.3. Rule-based reward and rule-based override Reward per 0.1 s simulation step. ˆr = prog ·flane fdir fspeed − 20 · 1fail , where prog is the arc-length increment along the route in meters; flane = 1 − 0.5 min (︁ 1, (dlane /(w/ 2)) 2)︁ with dlane the lateral distance to the center of a same-direction lane and w the lane width, not applied inside junctions or in segments where the scenario allows using the oncoming lane; 
+
+fdir decreases smoothly to 0 with the lateral position inside the oncoming lane, with the same exemptions; and fspeed 
+
+decreases linearly to 0 between the speed limit and 8 km /h above it, with limits from the map’s speed-limit table. 
+
+Two adjustments of the progress term. Progress is paid only up to 0.6 times the speed limit, and it is halved under a time-to-collision warning (an overlap when agents are extrapolated at constant velocity for 0.5 or 1 s ). The five step rewards of a decision are summed with discount 0.99 into the decision reward. 
+
+Failure terminations (penalty 20, no bootstrapping): collisions with vehicles, pedestrians, static objects, guard rails and curbs, filtered by at-fault rules, with zero tolerance for static objects (and, for AutoSandbox-T, for standing vehicles); leaving the road; running a red light or a stop sign; and a lateral deviation from the route of more than 10 m . A route is complete, without penalty or bootstrapping, by CARLA’s criterion (99% completed or within 10 m of the end). 
+
+Reward hacking is checked by the rank correlation between sandbox and closed-loop scores (Table B2) and by the world errors of the expert replay (Table B1). The sandbox score of Table B2 replays each Bench2Drive route offline in the sandbox of the checkpoint’s instance, with the reward program’s terminations, a fixed observation model with real residuals for all checkpoints, and a Bench2Drive-shaped score. Over the four checkpoints of AutoSandbox-S it correlates with closed-loop DS (Spearman 0.80), but it places the variant without the annotation critic (79.51) above the final model (78.87), which the closed loop reverses, and on single routes it agrees with CARLA’s pass or fail only moderately.                               
+
+> Table B2. Sandbox against closed-loop scores for six checkpoints of Table 2 (220 Bench2Drive routes); the variants of AutoSandbox-S without earlier leads, without the failure buffer or without real residuals are not scored. Each instance is scored by its own sandbox. Sandbox: Bench2Drive-shaped score of the offline replay; DS: closed loop; Agree: share of routes on which both pass or both fail; Kappa: Cohen’s kappa of pass / fail. AutoSandbox-S: Spearman 0.80, Pearson 0.87 over its four checkpoints. Checkpoint Sandbox DS Agree Kappa
+> AutoSandbox-S
+> Final 78.87 90.41 0.76 0.42 w/o restarts 77.75 87.44 0.69 0.28 w/o annotation critic 79.51 88.75 0.69 0.26 Plain PPO 75.70 85.63 0.68 0.29
+> AutoSandbox-T
+> Final (seed 1) 84.72 89.76 0.76 0.31 w/o real residuals 74.20 79.05 0.63 0.23
+
+Rule-based override. For a fair comparison with TF++, whose released agent stops at stop signs by a rule on its detected 21 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+stop-sign boxes rather than by its learned planner (Jaeger et al., 2023; Zimmerlin et al., 2024), both instances leave stop signs to a perception-based rule, in training and at deployment. We extend the rule to red lights for a reason that follows from Section 3.3. The remaining time of a red phase is part of the hidden state h: the policy sees at most the light’s color but never when it turns green, the ego vehicle cannot change it, and the critic, which reads no logged future, does not see it either. It hampers both channels of DMR-PPO. For credit assignment, the return of every decision on the approach and during the wait depends on this clock, so their advantages carry variance that neither the policy’s nor the critic’s input explains. For restarts, the clock decides the reward for the whole wait, which can exceed the discount horizon of about 10 s , so the forgetting condition holds only with κ close to 1 and the decay of Proposition 2 is lost. Stopping at red and going at green, by contrast, needs no learning: the rule takes this decision, and the policy never learns a stop-or-go decision whose outcome turns on the clock. The override handles red lights (yellow is treated as red and is released 0.5 s after green), stop signs, and a 2.4 s hold at the start of a route. When it triggers, it sets the longitudinal command to full braking; steering still follows the option. The policy does not see its output, and its interventions do not enter the PPO ratio. Training and deployment use the same controller and constants, with different inputs: logged light states and stop signs in the sandbox; at deployment, for AutoSandbox-T, the classes of TF++’s detection head (non-green lights affecting the ego lane and stop signs), and for AutoSandbox-S, the trigger elements of SparseDriveV2’s map head, scored by a per-element classifier. AutoSandbox-T latches a red-light hold once started. AutoSandbox-S additionally latches light instances at deployment and releases after a full stop of 50 s under red; neither is present in training. 
+
+B.4. State interface 
+
+States are batched tensors on the GPU. A full state can be stored and restored, and a forked branch replays bit-exactly. Each PPO iteration collects 2 × 2,048 × 60 ≈ 2.46 × 10 5 environment steps (12 decisions per environment) and takes about 
+
+10 .0 s (AutoSandbox-S) or 10 .4 s (AutoSandbox-T) on two RTX 3090 GPUs, including the learner update. The 60-step rollout is recorded as one CUDA graph and replayed. 
+
+B.5. Uses of annotations 
+
+Table B3 lists where each part of a log enters the sandbox or DMR-PPO.                           
+
+> Table B3. Where annotations enter. Each part of a log feeds the sandbox or DMR-PPO. None is used as an action label, an imitation reward, a KL target or a training target, and none is a policy input: the policy reads its observation and the route, as at deployment, so it receives no signal of where conflicts are. In the log Enters as
+> Sandbox
+> Map, route, scenario actors and triggers →task definition Expert completes the route →evidence that the task is solvable Expert pose and speed →validity of rollout windows Times of the expert’s own contacts →no starts after a contact Trajectories of other agents →world: replay, reaction, regeneration Sensor frames with annotated states →fit of gϕand B
+> DMR-PPO
+> Expert pose and speed →restart states (no actions) Where and when the expert meets a conflict →location of decisive moments Other agents, including out of view →critic input (current full state only) Expert trajectories (PDM-Lite logs, both instances) →path vocabulary (action space, Section D.1)
+
+B.6. Sandbox audit 
+
+Table B4 measures each property of Section 3.2 on both instances; Section B.1 lists the logs removed or held out. The expert replay counts the rollout windows, after the start filters, in which the reward program fails the expert (Table B1). It separates world errors from contacts with regenerated traffic, which by design does not make way for the expert, and from stop-sign and red-light failures at the expert’s rolling stops, which the override brakes in training. Reactive agents are compared with log replay on the same vehicle-decisions: they jump and overlap less often but brake hard more often; AutoSandbox-T uses the same reactive layer. The sandbox score correlates with closed-loop DS (Spearman 0.80 over four 22 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+checkpoints of AutoSandbox-S; the two of AutoSandbox-T in the same order; Figure 5d, Table B2), but it swaps the two best checkpoints of AutoSandbox-S and agrees only moderately route by route, so every result we report is a closed-loop evaluation. While the ego vehicle moves, rendered and real features agree on stop or go about as often as two draws of the training observation do, and less often on the speed band. The larger gap lies in standing states, where they agree on stop or go in 53.1% of the states for AutoSandbox-S (two draws: 83.6%) and in 75.5% for AutoSandbox-T (90.8%); there, AutoSandbox-S would move off in front of lane-blocking obstacles with the training observation (Section C).                                                                   
+
+> Table B4. Sandbox audit : the properties of Section 3.2 measured on both instances. Parentheses: the reference named in the metric; –: not measured. Segment: one 6 s rollout segment of training; training statistics are means over the last 200 of 4,000 updates. Property Metric AutoSandbox-S AutoSandbox-T
+> compiled from logs Training tasks 903 clips 5,059 routes Driving time 6.28 h 40 .5 h
+> Logs that fail to compile 0 / 1,000 2 / 5,368
+> valid Expert-replay windows failed: world errors 4.5% 1.7% regenerated traffic (by design) 16.6% 10.0% stop sign, red light (override in training) 0.1% 6.9%
+> counterfactually valid Segments truncated at the validity boundary 1.0% 2.0% Reactive agents (log replay): position jumps 0.002% (0.42%) same layer as S hard braking >10 m /s21.2% (0.31%) vehicle overlaps 1.9% (3.3%)
+> verifiable reward Spearman, sandbox vs. closed-loop score 0.80, n=4 same order, n=2
+> Route-level pass agreement 68–76% 63–76% Cohen’s kappa of pass / fail 0.26–0.42 0.23–0.31
+> resettable Time per update ( 2.46 ×10 5steps) 9.97 s 10 .39 s
+> Start selection per update 0.63 s 0.71 s
+> Restart-set build 6 min 33 min
+> Replay of a forked state bit-exact bit-exact
+> interface-consistent Rendered vs. real tokens: cosine; gain 0.76–0.93; 0.94–1.00 –Rendered object amplitude (noise σ): vehicles; props –8.7–12; 2–5 Same stop / go while moving (two training draws) 98.7% (98.8%) 97.7% (98.7%) Same speed band while moving (two training draws) 84.7% (86.8%) 80.2% (85.2%) Same stop / go while standing (two training draws) 53.1% (83.6%) 75.5% (90.8%)
+> expert-independent Expert actions in any loss none none World cleared for the expert no no
+
+## C. Observation Model and Perception Post-Training 
+
+This section expands Section 3.2. Because the policy gradient does not pass through gϕ, any forward model can serve as gϕ;it needs planning-interface features that are determined mainly by the scene state, that change with edits to it, and that come with paired data. 
+
+AutoSandbox-S. The planning interface of SparseDriveV2 consists of 56 detection tokens and 50 map tokens, each of 256 dimensions with a presence bit. The observation model is fitted on paired frames of the Bench2Drive base set and then post-trained on the full set (below). Residuals are drawn per object, binned by class and distance for detections and by class, side and distance for map elements, together with visibility draws, false-positive tokens and map geometry errors. The observation model stays frozen during RL. 
+
+AutoSandbox-T. The observation model renders the fused BEV features of TF++ ( 1,512 × 8 × 8, reduced by PCA to 
+
+64 × 128 ). Residuals are whole frames drawn from two banks, inside and outside junctions, and redrawn with probability 0.154 at each decision, so a residual persists for about 3.2 s . Pedestrians are attenuated in the policy’s observation by a table of measured signal ratios; at most eight static objects are rendered. 
+
+Perception post-training. In the main text, RL post-trains the policy (or, for AutoSandbox-S, trains it from scratch) while perception stays as it is. The sandbox also supports the complementary step on the perception side. Keeping the observation 23 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+term of Lemma 1 separate gives, for every policy π and episodes that stay in Svalid (Section A.1), 
+
+JM (π) ≥ Jd0 
+
+> Σ
+
+(π)
+
+⏞ ⏟⏟ ⏞ 
+
+> policy post-training
+
+− 11 − γ sup 
+
+> s∈S valid
+
+⃓⃓⃓ Ez∼G(·| s)[︁ fs(z)]︁ − Eˆz∼ ˆG(·| s)[︁ fs(ˆ z)]︁⃓⃓⃓ ⏞ ⏟⏟ ⏞
+
+> perception post-training
+
+− CT,r , (7) where fs(z) = ∑︁ a π(a | z, c ) ˆQπ (s, a ) is the sandbox value of the decision that π takes on features z, and CT,r =
+
+ϵr /(1 − γ) + 2 γR max ϵT /(1 − γ)2 collects the reward and transition errors. Policy post-training raises the first term in a fixed sandbox. Perception post-training reduces the second: it adapts the observation channel ˆG, that is gϕ and B, to the features that the backbone produces on new images, and the policy is then trained on this channel with the same tasks, world, reward and learner. The weights of P stay frozen, as in last-layer retraining, which corrects a model on held-out data without changing its representation (Kirichenko et al., 2022). The step needs images with annotated states, but no expert actions and no new tasks. Only errors that change fs count, which is why we also measure the agreement of decisions below. 
+
+Why unseen images. At deployment every image is new to the backbone, whereas the logs may be the images it was trained on, and deep networks do not represent the two alike: features of one class collapse toward their mean on the training set (Papyan et al., 2020) but not on the test set (Hui et al., 2022). Residuals collected on training images can therefore come from a different domain than those met at deployment, and bounds for domain adaptation contain this discrepancy as a term that more data from the source domain does not remove (Ben-David et al., 2010). Stacked generalization gives the practical rule: a second-stage learner, here the policy, is trained on first-stage outputs for inputs that the first stage was not fitted on (Wolpert, 1992). What remains is sampling error. For a fixed policy it falls as n−1/2 in the number n of unseen clips that contain a given class at a given distance; more frames of the same clip add little. 
+
+Procedure and result. SparseDriveV2 was trained on the training split of the base set, so only the 50 validation clips are new to it. The base-set observation model takes its residuals and detection rates from these clips, but trucks, bicycles and pedestrians are each detected in at most four of them. Perception post-training adds 840 full-set clips, disjoint from the base set and from the evaluation routes. It re-estimates detection rates, residuals, false positives and visibility, class by class where a test on 368 further clips supports the update, and refits the map tokens to predicted rather than annotated geometry. On these 368 clips, the rendered features move closer to the real ones (Table C1): the base-set model draws residuals of trucks and bicycles that are too small and renders half again as many false positives as the detector produces, and post-training corrects most of both. In closed loop, perception post-training is worth 6.5 DS (Table C2), an effect as large as that of the components of DMR-PPO (Table F2); without it, AutoSandbox-S has about twice as many vehicle collisions and five times as many infractions outside route lanes. The comparison does not separate the added images from the new map geometry. We post-train AutoSandbox-S only: the observation model of AutoSandbox-T is fitted on the logs released with TF++, and the same step remains open there.                                                      
+
+> Table C1. Observation channel before and after perception post-training (AutoSandbox-S), on 368 full-set clips that no fit used; they decided which detection classes to update. Rate error: mean over distance bins of the absolute difference between rendered and real detection rate. Residual size: mean norm relative to real residuals, range over distance bins. Map probe: lateral error, on real map tokens near the ego vehicle, of a position decoder trained on rendered ones. Detection rate error ↓Residual size (real: 1) False positives Map probe ↓
+> Observation model Car Truck Bicycle Car Truck Bicycle per frame (real: 0.32) (m) Base set only 0.040 0.322 0.063 0.99–1.12 0.47–0.63 0.44–0.84 0.49 1.23 Post-trained (final) 0.011 0.096 0.021 0.98–1.02 0.98–1.06 0.89–1.02 0.36 0.94
+> Table C2. Perception post-training of AutoSandbox-S ; Bench2Drive, 220 routes, one evaluation each. ∆DS: paired by route with the final model, bootstrap 95% interval. Observation model DS SR (%) Ability Effic. Comf. ∆DS Base set only 83.90 58.64 60.50 217.28 25.77 −6.51 [−9.62 ,−3.31 ]Post-trained on full-set images (final) 90.41 75.91 76.43 215.21 23.42 –
+
+Feature fidelity. We measure how strongly a rendered object appears in the features, in units of the feature noise, and the cosine and gain between rendered and real features of the same object (Table B4). In the BEV features of AutoSandbox-T, rendered vehicles stand far above the noise at the real amplitude; static props are weaker and, near the ego vehicle, match 24 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+the real amplitude but differ in direction, while distant cones are weaker in real features than in rendered ones. Real features also carry energy that is not rendered, to the front right of the ego vehicle, from guard rails, curbs, poles and unlogged props. For AutoSandbox-S, on 368 held-out full-set clips that no fit used, rendered detection tokens are close to the real ones at nearly unit gain, closest for pedestrians, bicycles and static props and least for distant vehicles; rendered visibility and false positives follow the detector, and rendered map tokens move the policy’s path by centimeters. 
+
+Decision agreement. On the states of each final policy’s own Bench2Drive evaluation, the policy decides once on the real features and once on the training observation of the same state, rebuilt from the logged CARLA state; with the real features it reproduces its deployed decisions almost exactly. We compare coarse decisions and take two independent draws of the training observation as the reference, since the policy itself reacts to the residual (Table C3). While the ego vehicle moves, real and training observations agree on stop or go about as often as two training draws do, and less often on the speed band and the path. The largest gap lies in standing states, that is, in when to move off. For AutoSandbox-S almost all of it lies on routes where the policy waits in front of an obstacle that blocks its lane (ConstructionObstacleTwoWays, AccidentTwoWays) but would move off with the training observation; without these two scenario types, agreement while standing comes close to the reference. This gap is a likely cause of the main failure of AutoSandbox-S in TwoWays scenarios (Section G). Two caveats hold for both instances: the states are those the policy reached with real features, which biases its real decisions toward stopping, and parked vehicles that belong to the map are missing from the CARLA logs, although adding them from the compiled scenes barely changes the agreement while moving.                         
+
+> Table C3. Decision agreement (%) between real features and the training observation on the states of each final policy’s own Bench2Drive evaluation (every 0.5 s , rule-based holds excluded); parentheses: between two draws of the training observation. Speed band: 0, 2–4, 6–10 or 13–22 m/s; path cluster: seven bins of the lateral offset of the path’s end point. Moving Standing Policy Stop / go Speed band Path cluster Stop / go AutoSandbox-S 98.7 (98.8) 84.7 (86.8) 40.1 (46.8) 53.1 (83.6) without the two TwoWays obstacle types 99.0 (99.0) 84.9 (87.0) 40.5 (46.9) 76.3 (79.6) AutoSandbox-T, seed 1 (final) 97.7 (98.7) 80.2 (85.2) 43.9 (55.4) 75.5 (90.8) AutoSandbox-T, seed 2 97.8 (98.3) 79.7 (84.7) 43.2 (54.2) 82.5 (92.5)
+
+## D. Implementation Details and Hyperparameters 
+
+This section expands Sections 3.3 and 4.1. 
+
+D.1. Losses and algorithm Policy. The two heads are independent, πθ (a | o) = πpath  
+
+> θ
+
+(apath | o) πspeed  
+
+> θ
+
+(aspeed | o), and the probability ratio 
+
+ρt(θ) = πθ (at | ot)/π θold (at | ot) is taken jointly: 
+
+LCLIP (θ) = −Et[︁ min (︁ ρt ˆAt, clip( ρt, 1 − ϵclip , 1 + ϵclip ) ˆAt)︁]︁ − cH Et[︁ H(πpath  
+
+> θ
+
+) + H(πspeed  
+
+> θ
+
+)]︁ ,
+
+with the values of Table D1. The loss contains no value term; advantages are standardized over all live decisions of a GPU’s batch. 
+
+Critic. The critic Vψ is a small token transformer on annotated tokens (the nearest agents, the route, lights, stop signs, lanes, the navigation command and a junction flag); it reads neither the observation nor the logged future. After the policy update it is fitted with its own optimizer on LV (ψ) = Et[︁(︁ (Vψ (st) − V targ  
+
+> t
+
+)/20 )︁ 2]︁ , where the λV -return V targ  
+
+> t
+
+, like the advantages, is computed with the critic before this fit. 
+
+Returns. The five step rewards of a decision are summed with the per-step discount; GAE and the targets operate on decisions (Section 3.3). Terminations are not bootstrapped; truncations are bootstrapped with Vψ .
+
+Options. The 256 paths, in the ego frame at decision time, are k-means++ clusters of expert ego trajectories from the PDM-Lite training routes, balanced by final lateral offset and heading before clustering. Both instances use this vocabulary; expert trajectories appear only here, where they shape the action space, and enter no loss. Each head samples (Gumbel-max) in training and takes its argmax at deployment. Within an option, the path is re-anchored at the current pose every 0.2 s and tracked by pure pursuit, a target-speed law and a speed cap derived from the curvature ahead. 25 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+Algorithm D1 DMR-PPO in AutoSandbox 
+
+1: Build the restart set K from annotations (Equation (5)) 
+
+2: for iteration = 1 , . . . , 4000 do 
+
+3: For each environment whose episode ended: start from the failure buffer L (about 25% of new episodes), from K
+
+with ν(k) ∝ pk(1 − pk) + 0 .01 (about 25%, Equation (6)), or from log starts μ0; other environments continue their episodes 
+
+4: Roll out 2,048 environments per GPU for 60 steps (12 decisions each) 
+
+5: Compute λ-returns and advantages with the asymmetric critic Vψ (st) (Section 3.3) 
+
+6: Update the policy with LCLIP 
+
+7: Fit the critic with LV
+
+8: Update pk and the curriculum level of each restart entry; add new decisive states to L
+
+9: end for D.2. Hyperparameters 
+
+Table D1 lists the hyperparameters of the two final models, shared and instance-specific. 
+
+Table D1. Hyperparameters of the final models , from the saved arguments of the two runs. (a) Shared by both instances; (b) instance-specific. Observation-model settings are in Section C. 
+
+(a) Shared PPO 
+
+Optimizer Adam (0 .9, 0.999) 
+
+Learning rate 2 × 10 −4, cosine to 0.1× after it. 2,000 Clip range ϵclip 0.2 Epochs × minibatches 3 × 4
+
+Gradient-norm clip 0.5 Entropy coefficient cH 0.01 per head Iterations 4,000 
+
+Rollout and returns 
+
+GPUs × environments 2 × 2,048 
+
+Steps per iteration 60 (12 decisions) Decision period 0.5 s (deployment 0.2 s )Discount γ 0.99 per step, 0.951 per decision GAE λ 0.95 
+
+Critic 
+
+Input 103 annotated tokens Architecture transformer, 2 layers, width 128 Optimizer Adam (0 .9, 0.95) 
+
+Critic-only warm-up 60 iterations 
+
+Starts (DMR-PPO) 
+
+Continuing episodes ≈ 2/3 of environments New starts L / K / μ0 25 / 25 / 50% Lead times ∆ {2, 4, 6} s
+
+Restart sampling ν(k) ∝ pk (1 − pk ) + 0 .01 
+
+Curriculum earlier ∆ at success > 0.65 
+
+Entry success no failure, progress ≥ 0.5× expert Launch entries ≤ 10% of K
+
+Failure buffer L 4,096 states per GPU, ≤ 3 uses 
+
+World and reward 
+
+Start-filter horizon 3 s 
+
+Validity domain 60 m from the expert Route-deviation failure > 10 m 
+
+Failure penalty 20 
+
+Options and deployment 
+
+Paths 256 of 30 m 
+
+Target speeds (m/s) 0, 2, 4, 6, 8, 10, 13, 17, 22 Checkpoint iteration 4,000, no EMA Decoding argmax per head 
+
+(b) Instance-specific 
+
+AutoSandbox-S AutoSandbox-T Critic learning rate 2 × 10 −4, fixed decayed with the policy Critic epochs × minibatches 6 × 16 2 × 16 
+
+Critic target λV 1 0.95 At-fault overlap check at start 5 steps 1 step 
+
+D.3. Critic schedule 
+
+Fork probes during development showed, for both instances, that the critic overestimates values in high-risk states when its learning rate decays with the policy’s. A fixed learning rate with λV = 1 reduced the overestimate severalfold, so the final AutoSandbox-S fits its critic this way (Table D1). Neither constant-velocity conflict features in the critic input, an auxiliary risk head, nor layer normalization in the value head removed the bias at junctions. 26 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+D.4. Compute 
+
+AutoSandbox-S trains for 11 .2 h on two RTX 3090 GPUs (22.4 GPU-hours) and AutoSandbox-T for 12 .1 h (24.2 GPU-hours), each for about 9.8 × 10 8 environment steps, including building the restart set. One-off costs are small and not included: compiling the tasks takes minutes of CPU time, and extracting perception features once takes about 11 GPU-hours for AutoSandbox-S, 14 more for its perception post-training, and under 2 for AutoSandbox-T, plus a few hours to fit each observation model. 
+
+Entries of Table 3. Ours: parameters of the policy plus the critic; in parentheses the frozen perception, the first stage of SparseDriveV2 (ResNet-50, FPN, detection and map heads) and the TF++ backbone that outputs the fused BEV features, without its planning heads; GPU-hours include building the restart set. Think2Drive learns a world model in CARLA; its steps are the range of its ablation curves, as the main run is not reported. CaRL trains in CARLA. The DriveZero teacher trains in a GPU-batched data-driven simulator on nuPlan logs; its steps are derived from 196,608 parallel worlds × 110 steps 
+
+× 2,400 updates, as the paper states no total. Raw2Drive’s parameters are a lower bound: a world model of Think2Drive’s size plus a BEVFormer encoder. RAD reports no time; its parameters (image encoder and planning head) and steps (one pass over its 3,968 clips) are lower bounds, and its scene reconstruction and planning pre-training are not reported. MindDrive’s GPU-hours count 32 A800 GPUs over the 24 h of RL data collection, without PPO updates; its steps are 44 routes × 5rollouts × 2 epochs of about 450 steps; its LoRA adapters sit on a 0.5 B model. CRAFT’s GPU-hours take the midpoint of one 6– 10 h run on 8 GPUs; its steps are one pass over the 220 routes of about 450 steps, as in its default script; it trains one classification branch of HiP-AD, whose 97 .4 M parameters stay otherwise frozen. CLEAR’s GPU-hours add the learner’s H100-hours and the V100-hours of its 64 CARLA servers; its residual head sits on a frozen InternVL3-1B. 
+
+Perception pre-training (Section 4.7) is not included in our GPU-hours. TF++ trains each of its two stages for about three days on four A100 GPUs (carla garage instructions), about 580 GPU-hours. SparseDriveV2 reports no training time. We estimate its perception stage from the samples of its released configuration (about 4.7 × 10 6, a ResNet-50 on six images) and the throughput in the released stage-1 log of its predecessor (Sun et al., 2025), which has the same backbone on smaller images: 330–430 GPU-hours depending on the cost of the larger images, so we report about 400 A800-class GPU-hours. DriveZero trains its teacher on 96 GPUs for about 21 h and its camera student for 608 GPU-hours; the pre-training of its vision backbone is not reported. 
+
+## E. Evaluation and Disclosures 
+
+We evaluate with the official Bench2Drive scripts on all 220 routes; a route that crashes the evaluation server is rerun up to three times and, if no attempt leaves a record, counts as zero DS and as failed in every table; runtime failures also count as failures. Numbers of other methods are copied from the original papers, with ability scores in the version reported by HiP-AD and SparseDriveV2 and the Efficiency and Comfortness of TF++ from R2SE; AutoMoT is listed without its generative planner, TakeVLA with the creep rule it uses at inference, and RoG-DAgger as the mean of three training runs, while CoReVLA, EvaDrive and Drive My Way are excluded for different training data or protocols. The scores of SparseDriveV2 (Sun et al., 2026b), whose perception model AutoSandbox-S uses, are those reported in its paper. The settings of its released evaluation code differ from those of the official toolkit in two respects: the planner receives target points from the global route sampled every 2 m rather than every 50 m , and the simulator runs at 10 Hz rather than 
+
+20 Hz . The per-route results released with this code match the reported DS of 89.15 and SR of 70.00%, and their recorded durations, all multiples of 0.1 s , are consistent with 10 Hz . Both AutoSandbox instances are evaluated with the official 50 m 
+
+spacing and 20 Hz simulation. We note these settings only to make the comparison clear; we did not examine the evaluation code of the other methods. We disclose three choices of our own. The path vocabulary of both instances is clustered from PDM-Lite trajectories (Section D.1), so AutoSandbox-S, whose tasks and observation model use only Think2Drive-expert data, takes the shape of its action space from the logs of the other expert. Perception post-training of AutoSandbox-S uses images beyond the base set: 840 full-set clips, none of them in the base set or on an evaluation route. Red lights and stop signs are executed by a rule-based controller (Section B.3). 27 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+## F. Additional Experiments 
+
+This section expands Sections 4.1 to 4.3 and 4.5. AutoSandbox-S tests the structural ablations of DMR-PPO and the behavior-cloning control; AutoSandbox-T tests seed variation and long routes. 
+
+F.1. Multi-ability results 
+
+Table F1 lists the five ability scores behind the Ability column of Table 1. AutoSandbox-S has the highest mean among methods trained on Think2Drive-expert data, mainly through Merging and Give Way; Overtaking, Emergency Brake and Traffic Sign remain below the methods that roll out in learned latent spaces. AutoSandbox-T has the highest mean among methods trained on PDM-Lite data; Give Way is its weakest ability, and Emergency Brake the only one below TF++. 
+
+Table F1. Multi-ability success rates (%) on Bench2Drive. Top block: methods trained on Think2Drive-expert data; bottom block: methods trained on PDM-Lite data. Best in bold and second underlined within each block. Method Merging Overtaking Emerg. Brake Give Way Traffic Sign Mean ORION (Fu et al., 2025) 25.00 71.11 78.33 30.00 69.15 54.72 HiP-AD (Tang et al., 2025) 50.00 84.44 83.33 40.00 72.10 65.98 SparseDriveV2 (Sun et al., 2026b) 66.25 75.55 75.00 50.00 71.57 67.67 ReCogDrive (Li et al., 2026e) 29.73 20.00 69.09 20.00 71.34 42.03 VDRive (Guo & Zhang, 2026) 22.35 48.23 50.96 40.00 66.72 45.65 PerlAD (Gao et al., 2026c) 40.00 75.56 68.33 50.00 52.11 57.20 TakeAD (Liu et al., 2026a) 30.77 35.56 56.67 50.00 42.02 43.00 MindDrive (Fu et al., 2026) 32.89 75.56 68.33 50.00 57.89 56.94 Raw2Drive (Yang et al., 2025b) 43.35 51.11 60.00 50.00 62.26 53.34 GeRo (on ORION) (Yasarla et al., 2026b) 40.06 78.24 87.32 50.00 76.83 66.49 Crisp-Drive (Han et al., 2026) 45.22 65.00 80.00 65.00 70.00 65.04 MAPLE (Yasarla et al., 2026a) 46.3 80.7 88.1 60.0 78.1 70.6 CRAFT (on HiP-AD) (Chen et al., 2026) 40.00 64.40 73.30 50.00 48.40 55.20 
+
+AutoSandbox-S 72.50 (+6.25) 73.33 (−2.22) 80.00 (+5.00) 80.00 (+30.00) 76.32 (+4.75) 76.43 (+8.76) 
+
+TF++ (Zimmerlin et al., 2024) 58.75 57.77 83.33 40.00 82.11 64.39 SimLingo (Renz et al., 2025) 54.01 57.04 88.33 53.33 82.45 67.03 DiffRefiner (Yin et al., 2026a) 63.8 60.0 85.0 50.0 86.3 69.0 BridgeDrive (Liu et al., 2026c) 69.92 66.67 90.00 50.00 89.47 73.15 R2SE (Liu et al., 2026b) 53.33 61.25 90.00 50.00 84.21 67.76 CLEAR (Shi et al., 2026) 57.5 66.7 85.0 70.0 69.8 69.8 TakeVLA (Gao et al., 2026b) 63.64 64.44 91.67 50.00 85.48 71.05 RoG-DAgger (Zhong et al., 2026) 67.09 64.44 85.00 50.00 84.74 70.25 
+
+AutoSandbox-T 77.50 (+18.75) 75.56 (+17.79) 76.67 (−6.66) 60.00 (+20.00) 88.89 (+6.78) 75.72 (+11.33) 
+
+F.2. Full ablation results 
+
+Each variant changes only the stated component; every other setting, including the seed (seed 2 for AutoSandbox-T), is kept equal to the final model’s. Each variant is evaluated once on all 220 routes and paired route by route with the reported final model (Table F2); behavior cloning is described in Section F.3. The mechanism metrics (Table F3) show how the components act. Without decisive-moment restarts, the policy of AutoSandbox-S stands at a junction until the time limit on three routes that the final model passes without waiting, and it collides more often with vehicles in junctions. Without the failure buffer, it waits longer at junctions, five times beyond 20 s , runs out of time on twice as many routes and collides more often with vehicles, although it ends fewer training segments in a collision than the final model. With restarts kept at their shortest lead, 19 of its 48 junction crossings with a conflicting vehicle are tight ( |PET | < 1 s ), against 13 for the final model. For AutoSandbox-S, restart success in training rises with the lead time. The margins of junction crossings do not separate the variants. Reading only rendered features, both instances collide with vehicles far more often than their final models (AutoSandbox-S 88 against 20 times, AutoSandbox-T almost three times as often as its seed-matched final model) and run out of time on more routes, although in training they have more restart successes, a higher return and about half the collision terminations. 28 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+Table F2. Ablations in full. Components and shading as in Table 2; ∆DS: paired by route with the final model, bootstrap 95% interval. DMR-PPO Obs. Restart Buffer Critic Resid. ∆DS Effic. Comf. Merging Overtaking Emerg. Brake Give Way Traffic Sign 
+
+AutoSandbox-S 
+
+behavior cloning – −27 .30 [−31 .93 , −22 .60 ] 197.40 41.62 32.50 37.78 43.33 50.00 50.53 
+
+✗ ✗ ✗ ✓ −4.78 [−7.73 , −1.91 ] 217.06 24.30 57.50 62.22 73.33 60.00 70.53 
+
+✗ ✓ ✓ ✓ −2.97 [−5.83 , −0.20 ] 216.68 25.31 65.00 73.33 75.00 80.00 67.37 2 s ✓ ✓ ✓ −3.31 [−6.50 , −0.07 ] 215.31 25.00 75.00 68.89 71.67 60.00 72.11 
+
+✓ ✗ ✓ ✓ −4.80 [−7.61 , −2.06 ] 214.10 27.56 65.00 68.89 63.33 80.00 71.58 
+
+✓ ✓ ✗ ✓ −1.67 [−4.32 , +0 .95 ] 220.20 25.73 73.75 75.56 71.67 80.00 71.05 
+
+✓ ✓ ✓ ✗ −16 .65 [−20 .51 , −12 .93 ] 223.31 26.51 42.50 42.22 48.33 60.00 58.42 
+
+✓ ✓ ✓ ✓ – 215.21 23.42 72.50 73.33 80.00 80.00 76.32 
+
+AutoSandbox-T 
+
+✓ ✓ ✓ ✗ −10 .71 [−14 .26 , −7.29 ] 229.62 31.00 52.50 44.44 65.00 50.00 76.19 
+
+✓ ✓ ✓ ✓ – 228.94 28.59 77.50 75.56 76.67 60.00 88.89 
+
+Table F3. Mechanism metrics of the ablation variants. Restart success: in training, at lead times 2 / 4 / 6 s ; other columns: closed loop on Bench2Drive. Tight: junction crossings with |PET | < 1 s among those with a conflicting vehicle; timeouts include blocked routes. Variant Restart success Junction wait (s) Waits 
+
+> 20 s Tight Median 
+
+|PET | (s) Timeouts Vehicle coll. (junction) 
+
+AutoSandbox-S 
+
+behavior cloning – 8.78 13 5/45 2.8 56 111 (14) w/o restarts, buffer, critic – 0.36 0 12/47 2.0 8 36 (7) w/o restarts – 4.78 9 17/52 1.5 12 30 (10) no earlier lead (2 s) 0.87 / 0.95 / 0.95 1.73 1 19/48 1.7 15 32 (11) w/o failure buffer 0.71 / 0.83 / 0.92 2.29 5 12/50 1.4 16 32 (11) w/o annotation critic 0.81 / 0.84 / 0.91 1.86 1 22/51 1.4 7 23 (6) w/o real residuals 0.79 / 0.94 / 0.96 3.40 2 12/45 1.6 20 88 (25) final 0.73 / 0.82 / 0.93 0.48 0 13/48 2.6 8 20 (6) 
+
+AutoSandbox-T 
+
+w/o real residuals (seed 2) 0.75 / 0.87 / 0.96 8.12 9 12/51 2.0 27 71 (13) final, seed 2 0.69 / 0.75 / 0.90 8.29 8 19/50 1.3 18 25 (6) final, seed 1 0.67 / 0.62 / 0.91 3.09 3 18/56 1.6 14 26 (5) 
+
+F.3. Behavior-cloning control 
+
+This control separates the effect of RL from that of the network, the action space and the rules: the policy of AutoSandbox-S is trained by behavior cloning (BC) of the expert instead of RL. 
+
+Training. The network, its inputs, the frozen perception model, the path and speed vocabularies, the option controller and the rule-based override are those of AutoSandbox-S. The policy learns from 902 of the 903 clips (the images of one are missing), 222,775 frames in total, each clip up to the expert’s first contact, and reads the real features of these frames instead of rendered ones. The path label is the path of the vocabulary closest to the next 30 m that the expert drives. The speed label is the target speed that, when tracked from the current speed, stays closest to the expert’s speed over the next 0.5 s ; frames in which a red or yellow light or a stop sign governs the expert have no speed label, because the override acts there. Loss, optimizer and schedule are the defaults of the second training stage of SparseDriveV2: a focal loss per head in which the other classes are weighted by their distance to the expert, AdamW with a learning rate of 3 × 10 −4 and a weight decay of 
+
+10 −3, batches of 96, and 10 epochs. One default differs: SparseDriveV2 matches speeds over 3 s , but a constant target speed fitted over 3 s starts too early when the policy decides anew every 0.2 s .
+
+Result. BC reaches a DS of 63.11 and an SR of 35.91%. It collides with vehicles 111 times, against 20 for AutoSandbox-S, and does not finish 56 routes, being blocked on 26 and running out of time on 30; on 49 of the 56 it has collided before the end. AutoSandbox-S finishes 50 of these 56 routes. One further route has no record: BC stops after 24 m and stands still until the simulator crashes, in all three attempts. It counts as failed (Section E) and is missing from the Efficiency and Comfortness of Table F2 and from Table F3. 29 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+Scope. The gap compares RL with BC for this policy; it does not show that RL outperforms imitation learning in general. SparseDriveV2 also learns its planner by pure imitation on Bench2Drive and reports a DS of 89.15, but it trains perception jointly with the planner, scores composed trajectories rather than path and speed independently, and is evaluated with denser target points (Section E). Our control keeps perception frozen, uses one training seed, and was not tuned in closed loop. 
+
+F.4. Seed variation (AutoSandbox-T) 
+
+We retrain the final recipe of AutoSandbox-T with seeds 1 and 3, changing only the seed, and evaluate each once on all 220 routes (Table F4); the main text reports seed 1, the highest DS. The spread, which combines training and evaluation variation, is small: DS varies by less than one point and SR by less than three, and neither seed 1 nor seed 3 differs significantly from seed 2 when paired by route. Overtaking and Give Way vary most among the abilities. The three seeds also train almost identically (Figure F1): at the end of training, the standard deviation across seeds is about 2% of the mean or less for each curve. 0.0 2.5 5.0 7.5             
+
+> environment steps ( 10 8)
+> −5 0510 15 20
+> return per 6 s segment
+> 0.0 2.5 5.0 7.5
+> environment steps ( 10 8)
+> 0.4 0.6 0.8 1.0
+> route progress / expert
+> 0.0 2.5 5.0 7.5
+> environment steps ( 10 8)
+> 0.05 0.1 0.2 0.5
+> segments ending in a collision
+> 0.0 2.5 5.0 7.5
+> environment steps ( 10 8)
+> 0.2 0.4 0.6 0.8 1.0
+> critic explained variance
+> abcd
+
+Figure F1. Training curves of AutoSandbox-T over three seeds against environment steps. (a) Discounted return per 6 s rollout segment; (b) route progress relative to the expert over the same time; (c) share of segments ending in a collision (log scale); (d) explained variance of the critic. Line: mean of seeds 1–3; band: one standard deviation; each curve is smoothed over 50 iterations. 
+
+Table F4. Three training seeds of AutoSandbox-T , each evaluated once on all 220 routes; Std: sample standard deviation. Seed 2 is used for the ablation variant and Longest6 v2. Seed DS SR (%) Merging Overtaking Emerg. Brake Give Way Traffic Sign Ability Effic. Comf. 1 89.76 76.82 77.50 75.56 76.67 60.00 88.89 75.72 228.94 28.59 2 89.09 76.36 72.50 77.78 81.67 50.00 86.84 73.76 225.90 29.50 3 89.34 74.09 73.75 62.22 80.00 60.00 90.48 73.29 231.28 26.64 Mean 89.40 75.76 74.58 71.85 79.45 56.67 88.74 74.26 228.71 28.24 Std 0.34 1.46 2.60 8.42 2.55 5.77 1.82 1.29 2.70 1.46 
+
+F.5. Capabilities on long-horizon driving 
+
+Bench2Drive routes are short, about 0.1 km each. Longest6 v2, the CARLA 0.9.15 version of Longest6 (Chitta et al., 2023) in carla garage, has 36 routes of 0.7– 3.2 km with Leaderboard 2.0 scenarios and dense traffic. We follow the carla garage protocol with one evaluation seed and one exception: AutoSandbox-T receives target points every 50 m , the spacing of the routes it was trained on, resampled from the dense route that the leaderboard passes to the agent, instead of every 200 m . On curves, a point 200 m ahead lies far off the road, and the policy, trained on the denser plan, steers toward it. At about the route completion of TF++, AutoSandbox-T reaches a higher DS (Table F5). About half of the routes are completed; most of the others end blocked after a contact, from which the policy cannot back out because the option set has no reverse. TFv6, trained on LEAD data, and the privileged planners remain far ahead. 
+
+## G. Additional Case Studies 
+
+This section adds cases to Section 4.4. They support the claim of Sections 4.2 and 4.3 that the policies do not inherit their expert’s style, including some of its failures, and show where the learned behavior fails. Think2Drive never drove the evaluation routes, so we compare AutoSandbox-S with Think2Drive’s base-set clips of the same scenario type, whose 30 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+Table F5. Longest6 v2 : driving score (DS), route completion (RC) and infraction score (IS); shaded: privileged planners. AutoSandbox-T receives the route every 50 m instead of 200 m .Method Training data DS RC IS 
+
+PDM-Lite, privileged (Nguyen et al., 2026) – 73 100 –
+
+PlanT 2.0, privileged (Gerstenecker et al., 2025) PDM-Lite 74.7 98.8 –
+
+CaRL, privileged (Jaeger et al., 2025) RL 64 82 –
+
+Think2Drive, privileged (reproduced by CaRL) RL 7 – –TF++ (TFv5) (Nguyen et al., 2026) PDM-Lite 23 70 –SimLingo (Nguyen et al., 2026) PDM-Lite 22 70 –CLEAR (Shi et al., 2026) PDM-Lite + RL 39.9 – –RoG-DAgger (Zhong et al., 2026) PDM-Lite + DAgger 45 83 –TFv6 (Nguyen et al., 2026) LEAD 62 91 –
+
+AutoSandbox-T PDM-Lite 28.89 (+5.89) 69.43 (−0.57) 0.437 
+
+triggers and layouts are standardized, and with PDM-Lite on the same routes, an expert whose logs it uses only for the path vocabulary. AutoSandbox-T (seed 1, the model of Table 1) is compared with its own training logs and with PDM-Lite on the same routes. Stops caused by the rule-based override are excluded. We screened all 44 scenario types and report those with a clear difference; all cases come from one evaluation. The cases are selected and do not show that the policies drive better than their experts overall. On the 220 routes, PDM-Lite has a fault (an infraction, an unfinished route, or a standstill of 20 s or more with no traffic ahead) on 20 routes; AutoSandbox-S and AutoSandbox-T avoid it on 11 and 14 of them, but have a fault on 42 and 41 routes where PDM-Lite has none, most often a collision with a vehicle. Against Think2Drive, AutoSandbox-S brakes to a stop abruptly in fewer runs (19% vs. 61%) but overlaps a moving road user slightly more often (10% vs. 6.9%): its driving is smoother than the expert. −4.4 s, 8.4 m/s −0.4 s, 8.0 m/s +3.6 s, 7.4 m/s −12.7 s, 7.7 m/s −0.7 s, 0.0 m/s +4.3 s, 9.0 m/s −40 −20 0 20 0510                  
+
+> speed (m/s)
+> −40 −20 020 −2 024
+> lateral, left + (m)
+> 010
+> standing time (s)
+> 0510 15 20 25
+> time to cross zone (s)
+> −3.5 s, 8.4 m/s +0.6 s, 6.4 m/s +4.6 s, 6.0 m/s −1.0 s, 6.7 m/s +1.3 s, 0.0 m/s +4.0 s, 5.2 m/s 050.0 2.5 5.0 7.5 10.0
+> speed (m/s)
+> 0502468
+> gap to cutting-in car (m)
+> 02
+> min speed (m/s)
+> 46810 12
+> max speed drop in 1 s (m/s)
+> 37 / 38 at 0 m/s
+> Ours Think2Drive
+> abc
+> distance to the parked car (m)
+> d
+> Ours Think2Drive
+> efg
+> time since the parked car starts moving (s)
+> h
+> Ours (AutoSandbox-S), B2D-220 routes Think2Drive, B2D-base clips PDM-Lite, same routes
+
+Figure G1. Parked and pulling-out vehicles (AutoSandbox-S). Each row: camera frames of ours (top) and Think2Drive (bottom) with time and ego speed; two profiles; one point per route or clip. Blue: ours; orange: Think2Drive clips; green: PDM-Lite on the same routes; lines and bands: median and 10–90% range; thin lines: the camera strips. (a–d) ParkedObstacleTwoWays: ours passes through short oncoming gaps without stopping, Think2Drive always stops. (e–h) ParkingCutIn: ours brakes at the first motion of the car and keeps rolling, Think2Drive stops in 37 of 38 clips. 
+
+Parked and pulling-out vehicles (Figure G1). In ParkedObstacleTwoWays, AutoSandbox-S succeeds on all five routes without stopping, passing through oncoming gaps of 2.4– 4.0 s , while Think2Drive stops in all 23 clips and never accepts a gap shorter than 5.7 s ; the clearance of our policy to the parked car is small, 0– 0.8 m . In ParkingCutIn (also Figure 1b), Think2Drive brakes hard and stops in 37 of 38 clips; our policy lowers its target speed within 0.2 s of the car’s first motion, never stops, and keeps a larger gap when the car enters its lane. Neither behavior occurs in the expert’s logs on which the policy was trained, so it is learned from interaction rather than imitated. The partial offset fails when an obstacle blocks the 31 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving 
+
+whole lane: in ConstructionObstacleTwoWays the policy waits before the cones until the time limit on all five routes, and in AccidentTwoWays one of five routes succeeds, whereas the expert waits and then moves into the other lane entirely. This is the main source of lost score in TwoWays scenarios. −1.8 s, 9.4 m/s +2.2 s, 2.4 m/s +6.2 s, 13.0 m/s −1.5 s, 7.6 m/s +2.5 s, 0.0 m/s +6.5 s, 9.6 m/s 0 50510 15                   
+
+> speed (m/s)
+> 050246
+> gap to pedestrian (m)
+> 0.0 2.5 5.0
+> min gap (m)
+> 0246
+> min speed (m/s)
+> 24333: near-miss
+> −3.0 s, 9.3 m/s +1.0 s, 2.4 m/s +5.0 s, 8.0 m/s −1.0 s, 7.7 m/s +1.8 s, 0.0 m/s +3.3 s, 5.2 m/s 050510
+> speed (m/s)
+> 050246
+> gap to pedestrian (m)
+> 02
+> min gap (m)
+> 0123
+> min speed (m/s)
+> 18252: collision
+> −2.6 s, 2.4 m/s +1.4 s, 2.1 m/s +5.4 s, 8.0 m/s −0.3 s, 8.1 m/s +0.5 s, 9.4 m/s +1.3 s, 4.0 m/s 050.0 2.5 5.0 7.5 10.0
+> speed (m/s)
+> 050246
+> gap to cyclist (m)
+> 0.0 2.5 5.0
+> min gap (m)
+> 02468
+> min speed (m/s)
+> 2 / 27 clips: box overlap
+> Ours Think2Drive
+
+a b c
+
+> time since the pedestrian starts walking (s)
+
+d
+
+> Ours Think2Drive
+
+e f g
+
+> time since the pedestrian starts walking (s)
+
+h
+
+> Ours Think2Drive
+
+i j k
+
+> time since the cyclist starts crossing (s)
+
+l  
+
+> Ours (AutoSandbox-S), B2D-220 routes Think2Drive, B2D-base clips PDM-Lite, same routes
+
+Figure G2. Pedestrians and cyclists (AutoSandbox-S) , layout as in Figure G1. (a–h) DynamicObjectCrossing and ParkingCrossing-Pedestrian: ours slows and passes behind the pedestrian, Think2Drive mostly stops. (i–l) VehicleTurningRoute: Think2Drive’s box overlaps the crossing cyclist in 2 of 27 clips; ours keeps 1.0– 1.5 m on all five routes. 
+
+Pedestrians and cyclists (Figure G2). In DynamicObjectCrossing and ParkingCrossingPedestrian, Think2Drive stops fully in most clips; our policy slows early, passes behind the pedestrian without stopping, and succeeds on 9 of 10 routes, but keeps smaller gaps than the expert and hits the pedestrian on one route. In VehicleTurningRoute, a cyclist crosses the road into which the ego turns. Think2Drive stops in most clips, yet its box overlaps the cyclist in 2 of 27 clips, once at 8.4 m /s.Our policy keeps 1.0– 1.5 m on all five routes and does not stop on three of them, while PDM-Lite comes within 0.5– 1.0 m 
+
+on the same routes. With five routes against 27 clips, this shows a different behavior. 
+
+AutoSandbox-T against its own expert (Figure G3). PDM-Lite is imperfect: it collides in 116 of its 5,059 training logs (2.3%). In VehicleOpensDoorTwoWays, PDM-Lite stops behind a car with an opened door on two evaluation routes for about four minutes, although both neighboring lanes are free, a failure of the rule-based expert in a new layout; our policy passes within its lane on all five routes. In MergerIntoSlowTrafficV2 (Section 4.4; Figure G3, bottom), the collisions of PDM-Lite are mostly side impacts, and on route 24092 it stands for 90 s after being hit; our policy passes that route at 15– 20 m /s. In HighwayCutIn, our policy likewise moves a whole lane over for the merging car on all five routes, which PDM-Lite never does in its 81 training logs of this scenario; there PDM-Lite brakes and keeps larger gaps, so the behavior is different, not necessarily safer. On route 28099, PDM-Lite turns left across an oncoming car, collides and stands for over three minutes; both of our instances slow down and turn behind it. In TwoWays scenarios, AutoSandbox-T fails in the same way as AutoSandbox-S. 32 AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving +0.3 s, 15.6 m/s +2.3 s, 14.1 m/s +4.3 s, 10.9 m/s +3.0 s, 0.0 m/s +121.0 s, 0.0 m/s +240.0 s, 8.2 m/s −40 −20 0 20 0510 15       
+
+> speed (m/s)
+> −40 −20 020 −2 024
+> lateral, left + (m)
+> 0110 100
+
+standing time (s)         
+
+> 0.5 1.0 1.5 2.0
+> gap to door car (m)  3476 3482
+> −3.4 s, 9.3 m/s −1.4 s, 19.0 m/s +2.6 s, 16.8 m/s +0.8 s, 18.1 m/s +3.2 s, 5.0 m/s +69.8 s, 0.0 m/s −50 002468
+> lateral, away from the flow (m)
+> −50 0010 20
+> speed (m/s)
+> 0510
+
+max lateral offset (m) 
+
+> 010 20
+> min speed (m/s)
+> PDM-Lite never leaves its lane; 23 logs collide (×) Town06: not completed
+> Ours PDM-Lite
+
+a b c
+
+distance to the door car (m) 
+
+d
+
+> Ours PDM-Lite
+
+e f g
+
+distance to the merge point (m) 
+
+h
+
+Ours (AutoSandbox-T), B2D-220 routes PDM-Lite, its training logs PDM-Lite, same routes 
+
+Figure G3. AutoSandbox-T against its training expert , layout as in Figure G1 (orange: PDM-Lite training logs; crosses: collisions). Top: on route 3476, PDM-Lite waits behind a car with an opened door until the scenario ends; ours passes within its lane. Bottom: the full version of Figure 4; on route 24092, slow traffic merges into the ego lane; PDM-Lite stays in it and collides, as in 23 of its 93 training logs, none of which leaves the lane. Ours moves one lane over before the merge. 
+
+33

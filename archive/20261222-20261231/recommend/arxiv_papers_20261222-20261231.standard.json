@@ -1,0 +1,1081 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-31T04:21:50.203007+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 3,
+    "deep_divecandidates": 26,
+    "deep_cap": 8,
+    "deep_selected": 8,
+    "quick_candidates": 57,
+    "quick_skim_target": 13,
+    "quick_selected": 13
+  },
+  "deep_dive": [
+    {
+      "id": "2612.36909v1",
+      "source": "arxiv",
+      "title": "Knowing Is Not Doing: Reducing the Knowing-Doing Gap of Driving VLAs with Attention-Guided Distillation",
+      "abstract": "Recent driving vision-language-action models (VLAs) are trained to predict explicit spatiotemporal information about their surroundings. However, our analysis reveals that this knowledge does not always translate into safe actions. For example, in roughly one-third of Qwen-Drive's NAVSIM navtest collisions, its planned trajectory intersects its own forecasts of surrounding vehicles. This suggests that the VLA's scene representation contains collision-relevant information that its action expert does not reliably act on. We demonstrate this knowing-doing gap for two recent VLAs with different types of spatiotemporal knowledge, namely Qwen-Drive and DriveVLA-W0. To address the gap, we introduce RAWD (Reweighted Attention With self-Distillation). During training, a teacher network increases the action expert's attention to hazard tokens identified by the model itself. A student learns to reproduce this behavior, so that the model can be deployed without additional inference cost. On NAVSIM navtest, RAWD reduces collisions by 29% for Qwen-Drive and 27% for DriveVLA-W0, while reducing time-to-collision violations by 25% and 19% respectively. In contrast, plain trajectory-imitation fine-tuning on the same data reduces neither. The gains transfer zero-shot to nuReasoning, reducing agent collisions by 13% and 8%, and to closed-loop evaluation on held-out AlpaSim PAI-AV scenes, reducing time-to-collision infractions by 7% and 10%. Additionally, supervision based on ground-truth perception yields smaller collision reductions than supervision guided by the model's explicit spatiotemporal knowledge. Project page: https://gergi.tech/rawd",
+      "authors": [
+        "Shamoun Gergi",
+        "Truls Nyberg",
+        "Yunus Emre Sahin",
+        "Olov Andersson"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-22T12:25:39+00:00",
+      "link": "https://arxiv.org/pdf/2612.36909v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 10.0,
+      "llm_evidence_en": "Driving VLA planning failures on NAVSIM addressed through attention-guided distillation",
+      "llm_evidence_cn": "éè¿æ³¨æåå¼å¯¼è¸é¦æ¹åé©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åå¨NAVSIMä¸­çè§åå¤±æ",
+      "llm_evidence": "éè¿æ³¨æåå¼å¯¼è¸é¦æ¹åé©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åå¨NAVSIMä¸­çè§åå¤±æ",
+      "canonical_evidence": "éè¿æ³¨æåå¼å¯¼è¸é¦æ¹åé©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åå¨NAVSIMä¸­çè§åå¤±æ",
+      "llm_tldr_en": "The study identifies a gap between scene knowledge and safe actions in two driving VLAs, finding that roughly one-third of Qwen-Drive's NAVSIM collisions contradict its own forecasts, and proposes attention-guided distillation.",
+      "llm_tldr_cn": "éå¯¹é©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åè½å¤é¢æµå¨å´äº¤éåä¸ç¶æï¼å´æªæ®æ­¤çæå¨ä½çé®é¢ï¼è®ºæç³»ç»åææ¨¡åçç¥è¡å·®è·ãç ç©¶åç°ï¼å¨NAVSIMæµè¯ä¸­ï¼Qwen-Driveçº¦ä¸åä¹ä¸çç¢°ææ¡ä¾æ¶åè§åè½¨è¿¹ä¸èªèº«é¢æµçå¨è½¦è½¨è¿¹ç¸äº¤ï¼å¹¶å¨å¦ä¸ç§é©¾é©¶æ¨¡åä¸­ç¡®è®¤ç±»ä¼¼ç°è±¡ãæ®æ­¤æåºéå ææ³¨æåå¼å¯¼çè¸é¦æ¹æ³ï¼æ¨å¨ä¿è¿å¨ä½ä¸å®¶å©ç¨åºæ¯ä¸­çç¢°æé£é©ä¿¡æ¯ï¼ä¸ºæåé©¾é©¶å¤§æ¨¡åè§åæ§æä¾ä¾æ®ã",
+      "llm_tldr": "éå¯¹é©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åè½å¤é¢æµå¨å´äº¤éåä¸ç¶æï¼å´æªæ®æ­¤çæå¨ä½çé®é¢ï¼è®ºæç³»ç»åææ¨¡åçç¥è¡å·®è·ãç ç©¶åç°ï¼å¨NAVSIMæµè¯ä¸­ï¼Qwen-Driveçº¦ä¸åä¹ä¸çç¢°ææ¡ä¾æ¶åè§åè½¨è¿¹ä¸èªèº«é¢æµçå¨è½¦è½¨è¿¹ç¸äº¤ï¼å¹¶å¨å¦ä¸ç§é©¾é©¶æ¨¡åä¸­ç¡®è®¤ç±»ä¼¼ç°è±¡ãæ®æ­¤æåºéå ææ³¨æåå¼å¯¼çè¸é¦æ¹æ³ï¼æ¨å¨ä¿è¿å¨ä½ä¸å®¶å©ç¨åºæ¯ä¸­çç¢°æé£é©ä¿¡æ¯ï¼ä¸ºæåé©¾é©¶å¤§æ¨¡åè§åæ§æä¾ä¾æ®ã",
+      "llm_title_zh": "ç¥éä¸ç­äºåå°ï¼éè¿æ³¨æåå¼å¯¼è¸é¦ç¼©å°é©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åçç¥è¡å·®è·",
+      "llm_motivation_cn": "é©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åå³ä½¿ææ¡å¨å´è½¦è¾çæ¶ç©ºä¿¡æ¯ï¼ä¹å¯è½æ æ³å°è¿äºç¥è¯è½¬åä¸ºé©¾é©¶å¨ä½ã",
+      "llm_method_cn": "åæä¸¤ç§é©¾é©¶æ¨¡åçåºæ¯é¢æµä¸è§åè½¨è¿¹ä¹é´çå²çªï¼å¹¶æåºéå ææ³¨æåå¼å¯¼çè¸é¦æ¹æ³ã",
+      "llm_result_cn": "å¨æµè¯ç¢°ææ¡ä¾ä¸­ï¼åé®é©¾é©¶æ¨¡åçº¦ä¸åä¹ä¸çè§åè½¨è¿¹ä¸èªèº«é¢æµçå¨è½¦è½¨è¿¹åçç¸äº¤ã",
+      "llm_conclusion_cn": "é©¾é©¶æ¨¡åçç¶é¢å¨äºåºæ¯é¢æµï¼è¿å¨äºå¨ä½ä¸å®¶è½å¦å¯é å©ç¨å·²æçç¢°æé£é©ç¥è¯ã",
+      "llm_tags": [
+        "query:ad-vla-vlm"
+      ],
+      "matched_query_tag": "query:ad-vla-vlm",
+      "matched_query_text": "vision-language-action VLA model end-to-end autonomous driving",
+      "matched_requirement_id": "req-7",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.38396v2",
+      "source": "arxiv",
+      "title": "Driving-OPD: Learning Complementary Driving Experts with Reward Variance-Aware RL and On-Policy Distillation",
+      "abstract": "Reinforcement learning (RL) is increasingly adopted for post-training of Vision-Language-Action (VLA) models in end-to-end autonomous driving. However, existing approaches mainly optimize a single policy, leaving the effect of different RL treatments on driving capabilities underexplored. Under structured driving rewards, we find that GRPO's variance-dependent scaling changes the relative optimization emphasis across rollout groups. Motivated by this, we introduce reward-variance-aware RL, which explores different treatments of variance-dependent scaling to induce complementary driving specializations. Specifically, Dr.GRPO removes standard-deviation normalization and yields a safety-oriented expert, while our Variance-Gated Scaling GRPO (VGS-GRPO) retains controlled variance-dependent scaling and produces a progress-oriented expert from the same base policy and RL data. Building on this finding, we propose Driving-OPD, a three-stage post training framework consisting of supervised fine-tuning (SFT), reward-variance-aware RL for complementary expert learning, and On-Policy Distillation (OPD) for expert integration. We use Win-Margin-Based Scenario Selection and Dual-Teacher Routing to improve multi-expert distillation by providing more effective expert-specific supervision. Without explicit Chain-of-Thought reasoning or additional planning modules, Driving-OPD directly generates trajectories autoregressively and achieves 92.8 PDMS on NAVSIM v1 and 91.4 EPDMS on NAVSIM v2, highlighting the strong post-training potential of autoregressive Driving VLAs.",
+      "authors": [
+        "Zhiqi Xia",
+        "Yihuan Wang",
+        "Jinlong Hu",
+        "Yikang Zhou",
+        "Congliang Li",
+        "Junjie Yao",
+        "Chao Lu",
+        "Huanran Wang",
+        "Zhiyong Cui",
+        "Shunping Ji"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-23T06:00:39+00:00",
+      "link": "https://arxiv.org/pdf/2612.38396v2",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 10.0,
+      "llm_evidence_en": "End-to-end driving VLA post-training with GRPO variants and on-policy expert distillation",
+      "llm_evidence_cn": "ç«¯å°ç«¯é©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åçGRPOåä½åè®­ç»ä¸åç­ç¥ä¸å®¶è¸é¦",
+      "llm_evidence": "ç«¯å°ç«¯é©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åçGRPOåä½åè®­ç»ä¸åç­ç¥ä¸å®¶è¸é¦",
+      "canonical_evidence": "ç«¯å°ç«¯é©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åçGRPOåä½åè®­ç»ä¸åç­ç¥ä¸å®¶è¸é¦",
+      "llm_tldr_en": "Driving-OPD studies how reward variance scaling in GRPO shapes driving specialization, training complementary autonomous driving VLA experts and using on-policy distillation to combine their capabilities.",
+      "llm_tldr_cn": "ç°æç«¯å°ç«¯èªå¨é©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åéå¸¸éç¨åä¸ç­ç¥è¿è¡å¼ºåå­¦ä¹ åè®­ç»ï¼å°æªæ¢ç´¢ä¸åä¼åæºå¶å¯¹é©¾é©¶è½åçå½±åãè®ºæåç°ï¼ç»ç¸å¯¹ç­ç¥ä¼åä¸­çå¥å±æ¹å·®ç¼©æ¾ä¼æ¹åä¸åéæ ·ç»çä¼åæéï¼è¿èæåºå¥å±æ¹å·®æç¥å¼ºåå­¦ä¹ ä¸åç­ç¥è¸é¦æ¡æ¶ãç ç©¶è¡¨æï¼ç§»é¤æ åå·®å½ä¸åè½å¤å½¢æåéæ§çé©¾é©¶ä¸å®¶ãè¯¥å·¥ä½ä¸ºè½åäºè¡¥çé©¾é©¶ä¸å®¶å¹¶å°ç¥è¯æ´åå°ç»ä¸ç­ç¥ä¸­æä¾äºæ°çåè®­ç»æè·¯ã",
+      "llm_tldr": "ç°æç«¯å°ç«¯èªå¨é©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åéå¸¸éç¨åä¸ç­ç¥è¿è¡å¼ºåå­¦ä¹ åè®­ç»ï¼å°æªæ¢ç´¢ä¸åä¼åæºå¶å¯¹é©¾é©¶è½åçå½±åãè®ºæåç°ï¼ç»ç¸å¯¹ç­ç¥ä¼åä¸­çå¥å±æ¹å·®ç¼©æ¾ä¼æ¹åä¸åéæ ·ç»çä¼åæéï¼è¿èæåºå¥å±æ¹å·®æç¥å¼ºåå­¦ä¹ ä¸åç­ç¥è¸é¦æ¡æ¶ãç ç©¶è¡¨æï¼ç§»é¤æ åå·®å½ä¸åè½å¤å½¢æåéæ§çé©¾é©¶ä¸å®¶ãè¯¥å·¥ä½ä¸ºè½åäºè¡¥çé©¾é©¶ä¸å®¶å¹¶å°ç¥è¯æ´åå°ç»ä¸ç­ç¥ä¸­æä¾äºæ°çåè®­ç»æè·¯ã",
+      "llm_title_zh": "Driving-OPDï¼éè¿å¥å±æ¹å·®æç¥å¼ºåå­¦ä¹ ä¸åç­ç¥è¸é¦å­¦ä¹ äºè¡¥é©¾é©¶ä¸å®¶",
+      "llm_motivation_cn": "åä¸é©¾é©¶ç­ç¥çå¼ºåå­¦ä¹ åè®­ç»é¾ä»¥æ¢ç´¢ä¸åå¥å±ä¼åæºå¶å¸¦æ¥çè½åååã",
+      "llm_method_cn": "è°æ´ç»ç¸å¯¹ç­ç¥ä¼åä¸­çå¥å±æ¹å·®ç¼©æ¾æºå¶ï¼è®­ç»äºè¡¥é©¾é©¶ä¸å®¶å¹¶è¿è¡åç­ç¥è¸é¦ã",
+      "llm_result_cn": "ç ç©¶åç°æ¹å·®ç¼©æ¾ä¼æ¹ååéæ ·ç»çä¼åéç¹ï¼ç§»é¤æ åå·®å½ä¸åå¯äº§çåä¸å®¶ã",
+      "llm_conclusion_cn": "å¥å±æ¹å·®æç¥ä¼åä¸ä¸å®¶è¸é¦ä¸ºç«¯å°ç«¯é©¾é©¶æ¨¡åçå¤è½ååååè®­ç»æä¾äºæ°éå¾ã",
+      "llm_tags": [
+        "query:ad-worldmodel-rl"
+      ],
+      "matched_query_tag": "query:ad-worldmodel-rl",
+      "matched_query_text": "reinforcement learning post-training GRPO DPO distillation imitation learning overcoming causal confusion in end-to-end driving",
+      "matched_requirement_id": "req-16",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.43213v1",
+      "source": "arxiv",
+      "title": "ReSightDrive:Learning from Privileged Futures and Sample Disagreement in World-Action Models",
+      "abstract": "Video-generation-based world-action models (WAMs) extend pretrained video generators to autonomous driving by jointly predicting future scenes and ego trajectories. However, inaccurate imagined futures can mislead trajectory generation, while repeated rajectory samples for the same scene vary substantially in driving quality. We propose ReSightDrive, an end-to-end driving system integrating an efficient world-action model with two new post-training methods: imagination-swap distillation (ISD) and learning from disagreement (LfD). ISD is designed to transfer planning guidance from a teacher conditioned on recorded future observations to the student. Rather than imitating human or teacher trajectories, ISD distills the teacher's planning behavior within the student's own generation process, improving planning with the student's imagined futures. To generate high-quality trajectories more consistently, we present LfD, which learns from within-scene disagreement. It uses reward contrasts to guide policy updates while preserving their relative strength across scenes. ReSightDrive achieves state-of-the-art performance among comparable WAMs on NAVSIM dataset. It scores 92.7 PDMS on navtest and 43.5 EPDMS on navhard, and incorporating SimScale data raises these scores to 93.3 and 51.9. Our model also achieves strong performance on PhysicalAI-AV and WOD-E2E, demonstrating its generality across driving datasets.",
+      "authors": [
+        "Yuhao Su",
+        "Boyang Jia",
+        "Wanjun Du",
+        "Jiawei Pan",
+        "Yang Li",
+        "Shunli Zhang"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-24T13:15:02+00:00",
+      "link": "https://arxiv.org/pdf/2612.43213v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 10.0,
+      "llm_evidence_en": "End-to-end driving video world-action model with privileged-future distillation and disagreement-based post-training",
+      "llm_evidence_cn": "ç«¯å°ç«¯é©¾é©¶è§é¢ä¸çå¨ä½æ¨¡åç»åç¹ææªæ¥è¸é¦ä¸æ ·æ¬åæ­§åè®­ç»",
+      "llm_evidence": "ç«¯å°ç«¯é©¾é©¶è§é¢ä¸çå¨ä½æ¨¡åç»åç¹ææªæ¥è¸é¦ä¸æ ·æ¬åæ­§åè®­ç»",
+      "canonical_evidence": "ç«¯å°ç«¯é©¾é©¶è§é¢ä¸çå¨ä½æ¨¡åç»åç¹ææªæ¥è¸é¦ä¸æ ·æ¬åæ­§åè®­ç»",
+      "llm_tldr_en": "ReSightDrive combines a video-generative driving world-action model with imagination-swap distillation from recorded futures and learning from trajectory disagreement to address unreliable predictions and inconsistent plans.",
+      "llm_tldr_cn": "éå¯¹è§é¢çæå¼èªå¨é©¾é©¶ä¸çå¨ä½æ¨¡åä¸­ä¸åç¡®çæªæ¥æ³è±¡å¯è½è¯¯å¯¼è½¨è¿¹è§åãåä¸åºæ¯å¤æ¬¡éæ ·è´¨éå·®å¼æ¾èçé®é¢ï¼è®ºææåºç«¯å°ç«¯é©¾é©¶ç³»ç»ReSightDriveãè¯¥ç³»ç»èåé¢æµæªæ¥åºæ¯ä¸èªè½¦è½¨è¿¹ï¼å¹¶å¼æ³è±¡äº¤æ¢è¸é¦ååæ­§å­¦ä¹ ä¸¤ç§åè®­ç»æ¹æ³ï¼å©ç¨çå®æªæ¥è§æµæå¯¼å­¦çæ¨¡åï¼èéç´æ¥æ¨¡ä»¿æå¸è½¨è¿¹ãè¯¥ç ç©¶å°è§é¢ä¸çæ¨¡åãç¹æä¿¡æ¯è¸é¦ä¸è§åæ ·æ¬è´¨éä¼åç¸ç»åï¼ç´æ¥ååºäºç«¯å°ç«¯é©¾é©¶ä¸çæ¨¡åçå¯é æ§é®é¢ã",
+      "llm_tldr": "éå¯¹è§é¢çæå¼èªå¨é©¾é©¶ä¸çå¨ä½æ¨¡åä¸­ä¸åç¡®çæªæ¥æ³è±¡å¯è½è¯¯å¯¼è½¨è¿¹è§åãåä¸åºæ¯å¤æ¬¡éæ ·è´¨éå·®å¼æ¾èçé®é¢ï¼è®ºææåºç«¯å°ç«¯é©¾é©¶ç³»ç»ReSightDriveãè¯¥ç³»ç»èåé¢æµæªæ¥åºæ¯ä¸èªè½¦è½¨è¿¹ï¼å¹¶å¼æ³è±¡äº¤æ¢è¸é¦ååæ­§å­¦ä¹ ä¸¤ç§åè®­ç»æ¹æ³ï¼å©ç¨çå®æªæ¥è§æµæå¯¼å­¦çæ¨¡åï¼èéç´æ¥æ¨¡ä»¿æå¸è½¨è¿¹ãè¯¥ç ç©¶å°è§é¢ä¸çæ¨¡åãç¹æä¿¡æ¯è¸é¦ä¸è§åæ ·æ¬è´¨éä¼åç¸ç»åï¼ç´æ¥ååºäºç«¯å°ç«¯é©¾é©¶ä¸çæ¨¡åçå¯é æ§é®é¢ã",
+      "llm_title_zh": "ReSightDriveï¼å¨ä¸çå¨ä½æ¨¡åä¸­ä»ç¹ææªæ¥ä¿¡æ¯ä¸æ ·æ¬åæ­§ä¸­å­¦ä¹",
+      "llm_motivation_cn": "éè¯¯çæªæ¥åºæ¯çæå¯è½è¯¯å¯¼èªè½¦è§åï¼ä¸åä¸åºæ¯ä¸éå¤çæçè½¨è¿¹å­å¨æ¾èé©¾é©¶è´¨éå·®å¼ã",
+      "llm_method_cn": "èåçææªæ¥åºæ¯ä¸èªè½¦è½¨è¿¹ï¼éè¿æ³è±¡äº¤æ¢è¸é¦ä¼ éçå®æªæ¥è§æµæä¾çè§åæå¯¼ï¼å¹¶å©ç¨æ ·æ¬åæ­§å­¦ä¹ ã",
+      "llm_result_cn": "ç³»ç»å°é«æä¸çå¨ä½æ¨¡åä¸ä¸¤ç§åè®­ç»æ¹æ³ç»åï¼ç°ææè¦æªæ«é²é­ç¯é©¾é©¶ææ æéåæ¹ååº¦ã",
+      "llm_conclusion_cn": "å©ç¨çå®æªæ¥ä¿¡æ¯åè½¨è¿¹æ ·æ¬å·®å¼è¿è¡åè®­ç»ï¼ä¸ºæé«ç«¯å°ç«¯é©¾é©¶ä¸çå¨ä½æ¨¡åçè§åå¯é æ§æä¾äºç´æ¥æ¹æ¡ã",
+      "llm_tags": [
+        "query:ad-worldmodel-rl:composite"
+      ],
+      "matched_query_tag": "query:ad-worldmodel-rl:composite",
+      "matched_query_text": "Papers central to 自动驾驶世界模型（4D 占据/视频生成与闭环仿真）及端到端后训练（强化学习、GRPO/DPO 偏好对齐、知识蒸馏）, especially work that connects or combines: autonomous driving world model video generation 4D occupancy closed-loop simulation; post-training reinforcement learning GRPO DPO preference alignment end-to-end autonomous driving; 4D occupancy forecasting world model end-to-end autonomous driving planning; autonomous driving world model 4D occupancy forecasting neural simulator for closed-loop end-to-end planning; reinforcement learning post-training GRPO DPO distillation imitation learning overcoming causal confusion in end-to-end driving.",
+      "matched_requirement_id": "req-composite-ad-worldmodel-rl",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.37685v1",
+      "source": "arxiv",
+      "title": "Frontier Models are Strong Closed-Loop Drivers",
+      "abstract": "Recent advances in frontier vision-language models (VLMs) have demonstrated their potential for embodied decision-making, yet their capabilities in closed-loop driving remain largely unexplored. In this work, we systematically evaluate frontier generalist VLMs such as GPT-6.2-Astra and Claude Fable 5.2 as standalone driving agents without driving-specific fine-tuning or architectural modifications. Using a natural-language interface that translates visual observations and navigation instructions into target speeds and geometric paths, we evaluate these models on Bench2Drive and Fail2Drive in the CARLA simulator. Our results show that frontier generalist VLMs achieve closed-loop driving performance comparable to the specialist model SimLingo, while demonstrating substantially stronger generalization to novel driving scenarios. We further demonstrate that a representative generalist VLM maintains strong driving performance across changes in scene representation, camera configuration, and image modality, under which SimLingo suffers substantial performance degradation. A detailed analysis of GPT-6.2-Sol reveals significantly stronger collision avoidance than SimLingo, with counterfactual rollouts attributing this advantage primarily to longitudinal decision-making. However, GPT-6.2-Sol frequently fails to complete routes due to prolonged waiting around obstacles and junctions. We show that explicit driving instructions and actor-aware reasoning can mitigate these failures, with improvements observed across GPT and Claude models without additional training. Together, our findings establish frontier generalist VLMs as competitive closed-loop driving agents and highlight their potential for robust, adaptable driving through natural-language interaction.",
+      "authors": [
+        "Liangyu Zhong",
+        "Joachim Sicking",
+        "Yi Wang",
+        "Fabian Hueger",
+        "Hanno Gottschalk"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "cs.CV"
+      ],
+      "published": "2026-12-22T18:39:32+00:00",
+      "link": "https://arxiv.org/pdf/2612.37685v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 10.0,
+      "llm_evidence_en": "Standalone generalist VLM driving agents evaluated closed-loop on Bench2Drive and Fail2Drive in CARLA",
+      "llm_evidence_cn": "å¨CARLAä¸­ä½¿ç¨Bench2Driveä¸Fail2Driveé­ç¯è¯æµç¬ç«éç¨è§è§è¯­è¨é©¾é©¶æºè½ä½",
+      "llm_evidence": "å¨CARLAä¸­ä½¿ç¨Bench2Driveä¸Fail2Driveé­ç¯è¯æµç¬ç«éç¨è§è§è¯­è¨é©¾é©¶æºè½ä½",
+      "canonical_evidence": "å¨CARLAä¸­ä½¿ç¨Bench2Driveä¸Fail2Driveé­ç¯è¯æµç¬ç«éç¨è§è§è¯­è¨é©¾é©¶æºè½ä½",
+      "llm_tldr_en": "Generalist VLMs directly generate target speeds and geometric paths from visual observations and navigation instructions, achieving closed-loop CARLA performance comparable to SimLingo without driving-specific tuning.",
+      "llm_tldr_cn": "éç¨è§è§è¯­è¨æ¨¡åå¨èº«å³ç­ä¸­å±ç°åºæ½åï¼ä½æ éé©¾é©¶ä¸é¡¹è®­ç»å³å¯æ§è¡é­ç¯é©¾é©¶çè½åå°ç¼ºä¹ç³»ç»è¯ä¼°ãè®ºæå°åæ²¿éç¨è§è§è¯­è¨æ¨¡åç´æ¥ä½ä¸ºé©¾é©¶æºè½ä½ï¼éè¿èªç¶è¯­è¨æ¥å£å°è§è§è§æµåå¯¼èªæä»¤è½¬æ¢ä¸ºç®æ éåº¦ä¸å ä½è·¯å¾ï¼å¹¶å¨CARLAæ¨¡æå¨çBench2DriveåFail2Driveåºåä¸è¿è¡æµè¯ãç»æè¡¨æï¼æ éé©¾é©¶å¾®è°ææ¶æä¿®æ¹ï¼éç¨æ¨¡åå³å¯åå¾ä¸ä¸ç¨æ¨¡åSimLingoç¸å½çé­ç¯è¡¨ç°ï¼ä¸ºè§è§è¯­è¨é©¾é©¶ç­ç¥çè½åè¯ä¼°æä¾ç´æ¥è¯æ®ã",
+      "llm_tldr": "éç¨è§è§è¯­è¨æ¨¡åå¨èº«å³ç­ä¸­å±ç°åºæ½åï¼ä½æ éé©¾é©¶ä¸é¡¹è®­ç»å³å¯æ§è¡é­ç¯é©¾é©¶çè½åå°ç¼ºä¹ç³»ç»è¯ä¼°ãè®ºæå°åæ²¿éç¨è§è§è¯­è¨æ¨¡åç´æ¥ä½ä¸ºé©¾é©¶æºè½ä½ï¼éè¿èªç¶è¯­è¨æ¥å£å°è§è§è§æµåå¯¼èªæä»¤è½¬æ¢ä¸ºç®æ éåº¦ä¸å ä½è·¯å¾ï¼å¹¶å¨CARLAæ¨¡æå¨çBench2DriveåFail2Driveåºåä¸è¿è¡æµè¯ãç»æè¡¨æï¼æ éé©¾é©¶å¾®è°ææ¶æä¿®æ¹ï¼éç¨æ¨¡åå³å¯åå¾ä¸ä¸ç¨æ¨¡åSimLingoç¸å½çé­ç¯è¡¨ç°ï¼ä¸ºè§è§è¯­è¨é©¾é©¶ç­ç¥çè½åè¯ä¼°æä¾ç´æ¥è¯æ®ã",
+      "llm_title_zh": "åæ²¿æ¨¡åæ¯å¼ºå¤§çé­ç¯é©¾é©¶æºè½ä½",
+      "llm_motivation_cn": "åæ²¿éç¨è§è§è¯­è¨æ¨¡åçèº«å³ç­è½åä¸æ­æåï¼ä½ä½ä¸ºç¬ç«é­ç¯é©¾é©¶æºè½ä½çè¡¨ç°å°ä¸æç¡®ã",
+      "llm_method_cn": "éè¿èªç¶è¯­è¨æ¥å£è¾åºç®æ éåº¦åå ä½è·¯å¾ï¼å¨ä¸¤ä¸ªä»¿çé©¾é©¶åºåä¸æµè¯æªç»é©¾é©¶å¾®è°çéç¨è§è§è¯­è¨æ¨¡åã",
+      "llm_result_cn": "éç¨è§è§è¯­è¨æ¨¡åæ éé©¾é©¶ä¸é¡¹å¾®è°ææ¶æä¿®æ¹ï¼å³å¯åå¾ä¸ä¸ç¨é©¾é©¶æ¨¡åç¸å½çé­ç¯é©¾é©¶è¡¨ç°ã",
+      "llm_conclusion_cn": "éç¨è§è§è¯­è¨æ¨¡åå¤ç´æ¥æ§è¡é­ç¯é©¾é©¶çæ½åï¼ä¸ºç«¯å°ç«¯è§è§è¯­è¨é©¾é©¶ç³»ç»æä¾äºéè¦è¯æµåã",
+      "llm_tags": [
+        "query:e2e-ad-core"
+      ],
+      "matched_query_tag": "query:e2e-ad-core",
+      "matched_query_text": "closed-loop end-to-end autonomous driving evaluation Bench2Drive NAVSIM CARLA",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.38559v1",
+      "source": "arxiv",
+      "title": "ReTranDrive: A Reinforced Transition-Aware Framework for Vision-Language-Action Autonomous Driving",
+      "abstract": "Autonomous driving policies are commonly optimized by evaluating the quality of each predicted plan in isolation, despite being executed through continuous replanning. This formulation overlooks a distinct aspect of sequential decision-making: the quality of transitions between consecutive plans. As a result, a planner can produce individually high-quality trajectories while exhibiting unstable behavior over time, repeatedly altering its intended motion without a corresponding change in the scene. The missing ingredient is an explicit objective over inter-plan transitions, capturing whether successive predictions evolve coherently with the changing scene rather than merely optimizing each plan in isolation. We present ReTranDrive, which defines this objective by shifting the optimization target from single-step planning quality to sequential execution coherence: scoring a plan against the current observation alone becomes a transition-aware formulation over consecutive plan pairs. Applied to a VLM-conditioned diffusion planner as a differentiable term during imitation and a simulator-verifiable reward during reinforcement, it regularizes only those inter-plan changes not warranted by scene evolution rather than enforcing unconditional temporal consistency. To resolve the credit-assignment challenge inherent in pairwise scoring, we introduce an asymmetric scheme that assigns inconsistency strictly to the decision responsible for it. On the NAVSIM benchmark, ReTranDrive attains a state-of-the-art EPDMS of 90.94 under the extended metric and a PDMS of 94.40, reaching 99.58% of human driving performance. Code is available at https://github.com/AFARI-Research/ReTranDrive",
+      "authors": [
+        "Rongjing Wang",
+        "Ji Song",
+        "Hao Chen",
+        "Yanghui Lin",
+        "Liang Zheng",
+        "Chong Zhao",
+        "Feiyang Tan"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-23T08:23:18+00:00",
+      "link": "https://arxiv.org/pdf/2612.38559v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 10.0,
+      "llm_evidence_en": "Reinforced VLA autonomous driving planner explicitly optimizing consistency between consecutive plans",
+      "llm_evidence_cn": "å¼ºåå­¦ä¹ é©±å¨çèªå¨é©¾é©¶è§è§è¯­è¨å¨ä½è§åå¨æ¾å¼ä¼åè¿ç»­è§åçä¸è´æ§",
+      "llm_evidence": "å¼ºåå­¦ä¹ é©±å¨çèªå¨é©¾é©¶è§è§è¯­è¨å¨ä½è§åå¨æ¾å¼ä¼åè¿ç»­è§åçä¸è´æ§",
+      "canonical_evidence": "å¼ºåå­¦ä¹ é©±å¨çèªå¨é©¾é©¶è§è§è¯­è¨å¨ä½è§åå¨æ¾å¼ä¼åè¿ç»­è§åçä¸è´æ§",
+      "llm_tldr_en": "ReTranDrive introduces transition-aware reinforcement for vision-language-action autonomous driving, targeting temporal consistency between consecutive plans rather than optimizing each predicted trajectory independently.",
+      "llm_tldr_cn": "ç°æèªå¨é©¾é©¶ç­ç¥éå¸¸ç¬ç«è¯ä»·æ¯æ¬¡é¢æµè½¨è¿¹çè´¨éï¼å¿½ç¥è¿ç»­éè§åè¿ç¨ä¸­ç¸é»è®¡åä¹é´çè¡æ¥ï¼å¯è½å¯¼è´åºæ¯æªåçææ¾ååæ¶è½¦è¾ä»é¢ç¹è°æ´è¿å¨æå¾ãReTranDriveæåºé¢åè§è§è¯­è¨å¨ä½èªå¨é©¾é©¶çå¼ºåå­¦ä¹ æ¡æ¶ï¼å°è¿ç»­è®¡åä¹é´çè½¬æ¢è´¨éçº³ä¼åç®æ ãè¯¥æ¹æ³é¢æµç»æè½å¦éåºæ¯ååä¿æåçä¸è´ï¼æè¦æªæ«é²éåè¯æµç»æãç ç©¶ä¸ºæåé©¾é©¶ç­ç¥çæ¶åºç¨³å®æ§ä¸è¿ç»­å³ç­è´¨éæä¾äºç´æ¥æè·¯ã",
+      "llm_tldr": "ç°æèªå¨é©¾é©¶ç­ç¥éå¸¸ç¬ç«è¯ä»·æ¯æ¬¡é¢æµè½¨è¿¹çè´¨éï¼å¿½ç¥è¿ç»­éè§åè¿ç¨ä¸­ç¸é»è®¡åä¹é´çè¡æ¥ï¼å¯è½å¯¼è´åºæ¯æªåçææ¾ååæ¶è½¦è¾ä»é¢ç¹è°æ´è¿å¨æå¾ãReTranDriveæåºé¢åè§è§è¯­è¨å¨ä½èªå¨é©¾é©¶çå¼ºåå­¦ä¹ æ¡æ¶ï¼å°è¿ç»­è®¡åä¹é´çè½¬æ¢è´¨éçº³ä¼åç®æ ãè¯¥æ¹æ³é¢æµç»æè½å¦éåºæ¯ååä¿æåçä¸è´ï¼æè¦æªæ«é²éåè¯æµç»æãç ç©¶ä¸ºæåé©¾é©¶ç­ç¥çæ¶åºç¨³å®æ§ä¸è¿ç»­å³ç­è´¨éæä¾äºç´æ¥æè·¯ã",
+      "llm_title_zh": "ReTranDriveï¼é¢åè§è§è¯­è¨å¨ä½èªå¨é©¾é©¶çå¼ºåå­¦ä¹ è½¬æ¢æç¥æ¡æ¶",
+      "llm_motivation_cn": "ç¬ç«ä¼ååæ¬¡é¢æµè½¨è¿¹å¿½ç¥äºè¿ç»­éè§åçè¡æ¥è´¨éï¼å®¹æé æé©¾é©¶æå¾åå¤åååè¡ä¸ºä¸ç¨³å®ã",
+      "llm_method_cn": "å¨è§è§è¯­è¨å¨ä½é©¾é©¶æ¡æ¶ä¸­å¼å¼ºåå­¦ä¹ ä¸è®¡åé´è½¬æ¢ç®æ ï¼æ¾å¼å»ºæ¨¡è¿ç»­é¢æµçæ¶åºä¸è´æ§ã",
+      "llm_result_cn": "æåºåºååæ¬¡è½¨è¿¹è´¨éä¸è¿ç»­è®¡åè½¬æ¢è´¨éçä¼åæ¡æ¶ï¼æç»æè¦æªæ«é²é­ç¯æ§è½ææ ã",
+      "llm_conclusion_cn": "å°ç¸é»è§åä¹é´çåçè¡æ¥çº³ä¼åç®æ ï¼æææ¹åè§è§è¯­è¨å¨ä½é©¾é©¶ç­ç¥çè¿ç»­å³ç­ç¨³å®æ§ã",
+      "llm_tags": [
+        "query:ad-vla-vlm"
+      ],
+      "matched_query_tag": "query:ad-vla-vlm",
+      "matched_query_text": "vision-language-action VLA model end-to-end autonomous driving",
+      "matched_requirement_id": "req-7",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.38555v1",
+      "source": "arxiv",
+      "title": "AutoSandbox: Driving Logs as Sandboxes for Efficient Reinforcement Learning of End-to-End Driving",
+      "abstract": "End-to-end autonomous driving is dominated by imitation of expert logs, a paradigm that suffers from distribution shift, causal confusion, and imperfect demonstrations. Reinforcement learning (RL) promises closed-loop robustness without inheriting expert biases, but remains constrained by the cost of closed-loop interaction at scale. We instead close the loop on the logs themselves: AutoSandbox compiles annotated driving logs into validated tasks with reactive traffic, verifiable rewards, and resettable states, rendering observations in the feature space to make large-scale closed-loop RL affordable. DMR-PPO (Decisive-Moment Restart PPO) keeps the privileged annotations inside the learner: it restarts training before decisive moments in the logs and channels annotations to the critic, with a formal bound on the bias the restarts introduce. Evaluated on Bench2Drive with logs from two experts of different driving styles and two perception pre-training paradigms, RL from scratch on a pretrained perception-only backbone yields the first end-to-end policy trained without imitation to approach state-of-the-art performance (75.9% success rate and 90.4 driving score within 24 GPU-hours), while RL post-training of TransFuser++ raises its driving score from 84.2 to 89.8. Case studies further show that the RL policies can avoid failures the experts incur in certain scenarios.",
+      "authors": [
+        "Zhidong Wang",
+        "Qihang Huang",
+        "Yangang Ren",
+        "Zirui Li",
+        "Zhan Chen",
+        "Han Yu",
+        "Chen Lv"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "cs.LG"
+      ],
+      "published": "2026-12-23T08:22:04+00:00",
+      "link": "https://arxiv.org/pdf/2612.38555v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 10.0,
+      "llm_evidence_en": "Closed-loop RL on driving logs explicitly addresses imitation learning distribution shift and causal confusion",
+      "llm_evidence_cn": "å¨é©¾é©¶æ¥å¿ä¸å¼å±é­ç¯å¼ºåå­¦ä¹ ï¼ç´æ¥éå¯¹æ¨¡ä»¿å­¦ä¹ çåå¸åç§»ä¸å ææ··æ·",
+      "llm_evidence": "å¨é©¾é©¶æ¥å¿ä¸å¼å±é­ç¯å¼ºåå­¦ä¹ ï¼ç´æ¥éå¯¹æ¨¡ä»¿å­¦ä¹ çåå¸åç§»ä¸å ææ··æ·",
+      "canonical_evidence": "å¨é©¾é©¶æ¥å¿ä¸å¼å±é­ç¯å¼ºåå­¦ä¹ ï¼ç´æ¥éå¯¹æ¨¡ä»¿å­¦ä¹ çåå¸åç§»ä¸å ææ··æ·",
+      "llm_tldr_en": "AutoSandbox turns annotated driving logs into resettable closed-loop RL environments with reactive traffic and feature-space observations, addressing imitation learning limitations through decisive-moment restart PPO.",
+      "llm_tldr_cn": "ç«¯å°ç«¯èªå¨é©¾é©¶ä¾èµä¸å®¶æ¥å¿æ¨¡ä»¿å­¦ä¹ ï¼å®¹æåå°åå¸åç§»ãå ææ··æ·åä¸å®ç¾ç¤ºèçå½±åï¼èå¤§è§æ¨¡é­ç¯å¼ºåå­¦ä¹ åé¢ä¸´é«æçäº¤äºææ¬ãè®ºææåºAutoSandboxï¼å°æ æ³¨é©¾é©¶æ¥å¿è½¬æ¢ä¸ºååºå¼äº¤éåä¸ãå¯éªè¯å¥å±åå¯éç½®ç¶æçé­ç¯ä»»å¡ï¼å¹¶å¨ç¹å¾ç©ºé´çæè§æµãè¿ä¸æ­¥æåºæ¶å»éå¯ç­ç¥ä¼åç®æ³ï¼å¨å­¦ä¹ å¨å©ç¨ç¹ææ æ³¨éæ©éå¯ä½ç½®ãè¯¥æ¹æ³ä¸ºä½ææ¬æ©å±ç«¯å°ç«¯é©¾é©¶é­ç¯å¼ºåå­¦ä¹ æä¾äºç´æ¥æ¹æ¡ã",
+      "llm_tldr": "ç«¯å°ç«¯èªå¨é©¾é©¶ä¾èµä¸å®¶æ¥å¿æ¨¡ä»¿å­¦ä¹ ï¼å®¹æåå°åå¸åç§»ãå ææ··æ·åä¸å®ç¾ç¤ºèçå½±åï¼èå¤§è§æ¨¡é­ç¯å¼ºåå­¦ä¹ åé¢ä¸´é«æçäº¤äºææ¬ãè®ºææåºAutoSandboxï¼å°æ æ³¨é©¾é©¶æ¥å¿è½¬æ¢ä¸ºååºå¼äº¤éåä¸ãå¯éªè¯å¥å±åå¯éç½®ç¶æçé­ç¯ä»»å¡ï¼å¹¶å¨ç¹å¾ç©ºé´çæè§æµãè¿ä¸æ­¥æåºæ¶å»éå¯ç­ç¥ä¼åç®æ³ï¼å¨å­¦ä¹ å¨å©ç¨ç¹ææ æ³¨éæ©éå¯ä½ç½®ãè¯¥æ¹æ³ä¸ºä½ææ¬æ©å±ç«¯å°ç«¯é©¾é©¶é­ç¯å¼ºåå­¦ä¹ æä¾äºç´æ¥æ¹æ¡ã",
+      "llm_title_zh": "AutoSandboxï¼ä»¥é©¾é©¶æ¥å¿ä¸ºæ²çå®ç°ç«¯å°ç«¯é©¾é©¶çé«æå¼ºåå­¦ä¹",
+      "llm_motivation_cn": "ä¸å®¶æ¨¡ä»¿å­¦ä¹ å­å¨åå¸åç§»åå ææ··æ·ï¼èå¤§è§æ¨¡é­ç¯å¼ºåå­¦ä¹ çç¯å¢äº¤äºææ¬è¿é«ã",
+      "llm_method_cn": "å°é©¾é©¶æ¥å¿æå»ºä¸ºå¯éç½®é­ç¯ä»»å¡ï¼ç»åç¹å¾ç©ºé´è§æµçæåæ¶å»éå¯ç­ç¥ä¼åã",
+      "llm_result_cn": "æ¡æ¶æ¯æååºå¼äº¤éãå¯éªè¯å¥å±ä¸ç¶æéå¯ï¼æè¦æªæ«é²é©¾é©¶æ§è½åææ¬æ°æ®ã",
+      "llm_conclusion_cn": "ç´æ¥å¨é©¾é©¶æ¥å¿ä¸æå»ºé­ç¯äº¤äºç¯å¢ï¼ä¸ºææ¨¡ä»¿å­¦ä¹ å±éåæ©å¤§å¼ºåå­¦ä¹ è§æ¨¡æä¾äºæ¹æ³ã",
+      "llm_tags": [
+        "query:ad-worldmodel-rl"
+      ],
+      "matched_query_tag": "query:ad-worldmodel-rl",
+      "matched_query_text": "reinforcement learning post-training GRPO DPO distillation imitation learning overcoming causal confusion in end-to-end driving",
+      "matched_requirement_id": "req-16",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.43201v1",
+      "source": "arxiv",
+      "title": "MoEAD: Efficient Heterogeneous Behavior Mixture-of-Experts for Real-Time End-to-End Diffusion Driving",
+      "abstract": "The computational and memory demands of billion-parameter vision-language-action (VLA) foundation models create a growing efficiency gap for real-time autonomous driving. We investigate how architectural specialization and shared computation can improve planning performance without scaling model size. We propose MoEAD, an efficient heterogeneous mixture-of-experts framework for end-to-end diffusion driving. With only 12.56M trainable parameters atop a frozen ResNet-34 backbone, MoEAD combines a shared diffusion base with four behavior-specific experts through per-trajectory Top-2 routing, generating diverse trajectory candidates in a single two-step denoising pass. To address gradient imbalance and directional conflicts during multi-branch training, we introduce AnchorGrad, an asymmetric gradient coordinator that imposes relative norm bounds and a primary-centered trust region. We establish a theoretical lower bound on primary-gradient alignment before optimizer preconditioning, with no additional inference cost. On 12,146 NAVSIM navtest scenes, MoEAD achieves a mean Predictive Driver Model Score of 89.98 across three inference-noise seeds, reaching a peak of 90.04 without online reinforcement learning. On an NVIDIA RTX PRO 6000 at batch size one, MoEAD achieves 39.2 FPS in eager FP32 with 322 MB of peak GPU memory and 110.4 FPS with FP32 CUDA Graph replay. Expanding the candidate pool from 20 to 100 adds only 1.0 ms for MoEAD versus 23.0 ms for repeated DiffusionDrive sampling with the same ranker in eager FP32. Compared with WAM-Diff at its default reduced precision on the same GPU, MoEAD in eager FP32 achieves a 167-fold inference speedup and uses 82 times less peak GPU memory. These results demonstrate the potential of architectural specialization and computation sharing for efficient autonomous driving. Code and model weights will be available at https://github.com/COOWAI/MoEAD.",
+      "authors": [
+        "Runxi Zhang",
+        "Hengke Chen",
+        "Wenlong Liao",
+        "Hui Xue",
+        "Wenhao Li",
+        "Bo Jin"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-23T06:10:06+00:00",
+      "link": "https://arxiv.org/pdf/2612.43201v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 10.0,
+      "llm_evidence_en": "End-to-end diffusion driving with behavior-specific experts and two-step denoising for diverse trajectory planning",
+      "llm_evidence_cn": "é¢åç«¯å°ç«¯é©¾é©¶çè¡ä¸ºä¸å®¶æ©æ£è§åå¨ï¼éè¿ä¸¤æ­¥å»åªçæå¤æ ·ååéè½¨è¿¹",
+      "llm_evidence": "é¢åç«¯å°ç«¯é©¾é©¶çè¡ä¸ºä¸å®¶æ©æ£è§åå¨ï¼éè¿ä¸¤æ­¥å»åªçæå¤æ ·ååéè½¨è¿¹",
+      "canonical_evidence": "é¢åç«¯å°ç«¯é©¾é©¶çè¡ä¸ºä¸å®¶æ©æ£è§åå¨ï¼éè¿ä¸¤æ­¥å»åªçæå¤æ ·ååéè½¨è¿¹",
+      "llm_tldr_en": "MoEAD combines a shared diffusion planner with four behavior-specific experts and per-trajectory Top-2 routing, producing diverse driving trajectories in two denoising steps with 12.56 million trainable parameters.",
+      "llm_tldr_cn": "å¤§è§æ¨¡è§è§è¯­è¨å¨ä½æ¨¡åçè®¡ç®ä¸å­éæ±ç»å®æ¶èªå¨é©¾é©¶é¨ç½²å¸¦æ¥å°é¾ï¼å¦ä½å¨ä¸æ©å¤§æ¨¡åè§æ¨¡çæåè§åè½åæä¸ºé®é¢ãè®ºææåºå¼æè¡ä¸ºæ··åä¸å®¶æ©æ£é©¾é©¶æ¡æ¶ï¼å¨å»ç»çè§è§éª¨å¹²ç½ç»ä¸ç»åæ©æ£æ¨¡åä¸åä¸ªè¡ä¸ºä¸å±ä¸å®¶ï¼å¹¶ä¸ºæ¯æ¡è½¨è¿¹éæ©ä¸¤ä¸ªä¸å®¶åä¸è®¡ç®ãè¯¥æ¨¡åéä¸åäºç¾äºåä¸ä¸ªå¯è®­ç»åæ°ï¼å³å¯éè¿ä¸¤æ­¥å»åªçæå¤æ ·ååéè½¨è¿¹ï¼ä¸ºé¡¾å®æ¶æ¨çãè¡ä¸ºå¤æ ·æ§ååæ°æççç«¯å°ç«¯é©¾é©¶è§åæä¾äºç´æ¥æ¹æ¡ã",
+      "llm_tldr": "å¤§è§æ¨¡è§è§è¯­è¨å¨ä½æ¨¡åçè®¡ç®ä¸å­éæ±ç»å®æ¶èªå¨é©¾é©¶é¨ç½²å¸¦æ¥å°é¾ï¼å¦ä½å¨ä¸æ©å¤§æ¨¡åè§æ¨¡çæåè§åè½åæä¸ºé®é¢ãè®ºææåºå¼æè¡ä¸ºæ··åä¸å®¶æ©æ£é©¾é©¶æ¡æ¶ï¼å¨å»ç»çè§è§éª¨å¹²ç½ç»ä¸ç»åæ©æ£æ¨¡åä¸åä¸ªè¡ä¸ºä¸å±ä¸å®¶ï¼å¹¶ä¸ºæ¯æ¡è½¨è¿¹éæ©ä¸¤ä¸ªä¸å®¶åä¸è®¡ç®ãè¯¥æ¨¡åéä¸åäºç¾äºåä¸ä¸ªå¯è®­ç»åæ°ï¼å³å¯éè¿ä¸¤æ­¥å»åªçæå¤æ ·ååéè½¨è¿¹ï¼ä¸ºé¡¾å®æ¶æ¨çãè¡ä¸ºå¤æ ·æ§ååæ°æççç«¯å°ç«¯é©¾é©¶è§åæä¾äºç´æ¥æ¹æ¡ã",
+      "llm_title_zh": "MoEADï¼é¢åå®æ¶ç«¯å°ç«¯æ©æ£é©¾é©¶çé«æå¼æè¡ä¸ºæ··åä¸å®¶æ¨¡å",
+      "llm_motivation_cn": "å¤§è§æ¨¡è§è§è¯­è¨å¨ä½æ¨¡åçè®¡ç®ä¸å­å¼ééå¶å®æ¶é¨ç½²ï¼éè¦æ´è½»éä¸å¤å¤æ ·åè§åè½åçæ¶æã",
+      "llm_method_cn": "æ©æ£åºç¡æ¨¡åä¸åä¸ªè¡ä¸ºä¸å®¶ååå·¥ä½ï¼å¯¹æ¯æ¡åéè½¨è¿¹éæ©ä¸¤ä¸ªä¸å®¶å¹¶æ§è¡ä¸¤æ­¥å»åªã",
+      "llm_result_cn": "å»ç»è§è§éª¨å¹²åéä¸åäºç¾äºåä¸ä¸ªå¯è®­ç»åæ°ï¼å³å¯å¨ä¸¤æ­¥å»åªè¿ç¨ä¸­çæå¤æ ·åè½¨è¿¹ã",
+      "llm_conclusion_cn": "è®¡ç®ä¸è¡ä¸ºä¸ä¸åç¸ç»åï¼ä¸ºå®æ¶ç«¯å°ç«¯æ©æ£è§åå¨é¡¾æ¨¡åæçåè½¨è¿¹å¤æ ·æ§æä¾äºæ¹æ¡ã",
+      "llm_tags": [
+        "query:e2e-ad-core"
+      ],
+      "matched_query_tag": "query:e2e-ad-core",
+      "matched_query_text": "diffusion policy trajectory planning end-to-end autonomous driving",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.40282v1",
+      "source": "arxiv",
+      "title": "Polarity-Aware Interactive Routing for VLA-Based Autonomous Driving",
+      "abstract": "Vision-Language-Action (VLA) models provide a unified framework for autonomous driving, yet existing approaches often rely on implicit attention to fuse latent world states with ego-motion information, without explicitly modeling their planning-relevant interactions. We propose Polarity-Aware Interactive Routing (PAIR), an ego-conditioned interaction module that models dynamic-geometry interactions across multiple future horizons and softly routes them through Stable, Conflict, and Fade polarity branches to construct compact planner-facing interaction tokens. We integrate PAIR into a latent-reasoning VLA framework and evaluate it on nuScenes and NAVSIM V2 using paired bootstrap analysis. Relative to exposing latent world states alone, explicit dynamic-geometry interaction modeling recovers most of the trajectory and compliance degradation on nuScenes, and polarity-aware routing adds scene-dependent gains in drivable-area compliance and in Stop-and-Go and risk-sensitive groups, at the cost of reduced motion comfort. On NAVSIM V2, PAIR consistently increases ego progress under both zero-shot and fine-tuned protocols, but trades off safety, compliance, and comfort and does not improve the overall score over generic interaction modeling. Routing and occlusion analyses indicate that the learned branches do not behave as a static mixture: routing mass shifts from Stable toward Conflict as interaction and risk increase, and the branches exhibit different visual sensitivities and spatial support patterns. These results suggest that structured polarity-aware ego-scene interaction is a viable alternative to purely implicit fusion, with benefits that are scene-dependent rather than uniform.",
+      "authors": [
+        "Xin Li",
+        "Changmook Kang"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "cs.CV"
+      ],
+      "published": "2026-12-24T04:13:54+00:00",
+      "link": "https://arxiv.org/pdf/2612.40282v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 10.0,
+      "llm_evidence_en": "Latent-reasoning VLA driving architecture with ego-conditioned planning interactions evaluated on nuScenes and NAVSIM V2",
+      "llm_evidence_cn": "åºäºæ½å¨æ¨ççèªå¨é©¾é©¶VLAæ¶æï¼æ¾å¼å»ºæ¨¡èªè½¦æ¡ä»¶äº¤äºï¼å¹¶å¨nuScenesåNAVSIM V2ä¸è¯æµ",
+      "llm_evidence": "åºäºæ½å¨æ¨ççèªå¨é©¾é©¶VLAæ¶æï¼æ¾å¼å»ºæ¨¡èªè½¦æ¡ä»¶äº¤äºï¼å¹¶å¨nuScenesåNAVSIM V2ä¸è¯æµ",
+      "canonical_evidence": "åºäºæ½å¨æ¨ççèªå¨é©¾é©¶VLAæ¶æï¼æ¾å¼å»ºæ¨¡èªè½¦æ¡ä»¶äº¤äºï¼å¹¶å¨nuScenesåNAVSIM V2ä¸è¯æµ",
+      "llm_tldr_en": "PAIR explicitly models interactions between ego motion and latent world geometry across future horizons, routing them into compact planning tokens for VLA driving evaluated on nuScenes and NAVSIM V2.",
+      "llm_tldr_cn": "ç°æèªå¨é©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åéå¸¸ä¾é éå¼æ³¨æåèåæ½å¨ä¸çç¶æä¸èªè½¦è¿å¨ä¿¡æ¯ï¼ç¼ºä¹å¯¹è§åäº¤äºçæ¾å¼å»ºæ¨¡ãè®ºææåºææ§æç¥äº¤äºè·¯ç±æ¨¡åï¼å¨å¤ä¸ªæªæ¥æ¶é´å°ºåº¦ä¸å»ºæ¨¡å¨æä¸å ä½ä¿¡æ¯çäº¤äºï¼å¹¶éè¿ç¨³å®ãå²çªåè¡°åä¸ä¸ªåæ¯çæç´§åçè§åä»¤çãå°è¯¥æ¨¡åéæå°æ½å¨æ¨çæ¡æ¶ä¸­ï¼å¨ä¸¤ä¸ªèªå¨é©¾é©¶åºåä¸éç¨å¯¹èªå©æ³å¼å±è¯ä¼°ï¼ä¸ºæ¹è¿ä¸çç¶æè¡¨å¾ä¸é©¾é©¶è§åä¹é´çä¿¡æ¯ä¼ éæä¾äºæ°æè·¯ã",
+      "llm_tldr": "ç°æèªå¨é©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åéå¸¸ä¾é éå¼æ³¨æåèåæ½å¨ä¸çç¶æä¸èªè½¦è¿å¨ä¿¡æ¯ï¼ç¼ºä¹å¯¹è§åäº¤äºçæ¾å¼å»ºæ¨¡ãè®ºææåºææ§æç¥äº¤äºè·¯ç±æ¨¡åï¼å¨å¤ä¸ªæªæ¥æ¶é´å°ºåº¦ä¸å»ºæ¨¡å¨æä¸å ä½ä¿¡æ¯çäº¤äºï¼å¹¶éè¿ç¨³å®ãå²çªåè¡°åä¸ä¸ªåæ¯çæç´§åçè§åä»¤çãå°è¯¥æ¨¡åéæå°æ½å¨æ¨çæ¡æ¶ä¸­ï¼å¨ä¸¤ä¸ªèªå¨é©¾é©¶åºåä¸éç¨å¯¹èªå©æ³å¼å±è¯ä¼°ï¼ä¸ºæ¹è¿ä¸çç¶æè¡¨å¾ä¸é©¾é©¶è§åä¹é´çä¿¡æ¯ä¼ éæä¾äºæ°æè·¯ã",
+      "llm_title_zh": "é¢åè§è§è¯­è¨å¨ä½æ¨¡åèªå¨é©¾é©¶çææ§æç¥äº¤äºè·¯ç±",
+      "llm_motivation_cn": "ç°æé©¾é©¶æ¨¡åéå¼èåä¸çç¶æä¸èªè½¦è¿å¨ï¼é¾ä»¥è¡¨è¾¾ç´æ¥å½±åè½¨è¿¹è§åçäº¤äºã",
+      "llm_method_cn": "ä»¥èªè½¦è¿å¨ä¸ºæ¡ä»¶å»ºæ¨¡å¤æ¶é´å°ºåº¦å¨æå ä½äº¤äºï¼éè¿ç¨³å®ãå²çªåè¡°ååæ¯è¿è¡è½¯è·¯ç±ã",
+      "llm_result_cn": "å¨ä¸¤ä¸ªèªå¨é©¾é©¶åºåä¸å¼å±å¯¹èªå©æ³è¯ä¼°ï¼å¯¹æ¯æ¾å¼äº¤äºå»ºæ¨¡ä¸ä½¿ç¨æ½å¨ä¸çç¶æçæ¹æ¡ã",
+      "llm_conclusion_cn": "æ¾å¼æå»ºé¢åè§åçäº¤äºä»¤çï¼ä¸ºå¢å¼ºè§è§è¯­è¨å¨ä½æ¨¡åçé©¾é©¶å³ç­è½åæä¾äºéå¯¹æ§æ¶æã",
+      "llm_tags": [
+        "query:ad-vla-vlm"
+      ],
+      "matched_query_tag": "query:ad-vla-vlm",
+      "matched_query_text": "vision-language-action VLA model end-to-end autonomous driving",
+      "matched_requirement_id": "req-7",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "quick_skim": [
+    {
+      "id": "2612.40879v1",
+      "source": "arxiv",
+      "title": "Applications of world models in autonomous driving",
+      "abstract": "World models for autonomous driving predict how traffic scenes evolve and are increasingly used for data generation, representation learning, simulation and planning. The requirements for these applications vary considerably. A simulated driving sequence may provide useful training data yet offer little insight into how surrounding traffic would respond to an alternative manoeuvre. In this Review, we examine driving world models in terms of their future-state representations, rollout mechanisms and roles in the driving system. The choice between sensor observations, structured scene states and latent states affects which prediction errors are observable and how readily they can be assessed. How these errors accumulate depends in part on the rollout mechanism, whereas their consequences depend on the intended application. We examine the evidence for action-conditioned prediction and recursive rollout, two capabilities that require separate evaluation. Existing benchmarks reveal discrepancies between visual fidelity, trajectory adherence and closed-loop performance. To assess how long predictions remain useful for a particular task, we propose reporting the credible rollout horizon. We also consider how computational constraints and prediction reliability affect the use of world models in real-time driving systems.",
+      "authors": [
+        "Zhengxian Chen",
+        "Pengyi Xiao",
+        "Boqi Li",
+        "Jiwei Yang",
+        "Lechen Hu",
+        "Wenfeng Guo",
+        "Jiapeng Li",
+        "Qizhang Wu",
+        "Yikai Zhang",
+        "Yanbiao Ma",
+        "Xiaoshuai Hao",
+        "Xiaoxi Hu",
+        "Chaosheng Huang"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO"
+      ],
+      "published": "2026-12-24T12:18:03+00:00",
+      "link": "https://arxiv.org/pdf/2612.40879v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 10.0,
+      "llm_evidence_en": "Driving world models reviewed through future-state representations, rollout errors, simulation and counterfactual planning",
+      "llm_evidence_cn": "ç»¼è¿°èªå¨é©¾é©¶ä¸çæ¨¡åçæªæ¥ç¶æè¡¨å¾ãæ»å¨è¯¯å·®ãä»¿çä¸åäºå®è§å",
+      "llm_evidence": "ç»¼è¿°èªå¨é©¾é©¶ä¸çæ¨¡åçæªæ¥ç¶æè¡¨å¾ãæ»å¨è¯¯å·®ãä»¿çä¸åäºå®è§å",
+      "canonical_evidence": "ç»¼è¿°èªå¨é©¾é©¶ä¸çæ¨¡åçæªæ¥ç¶æè¡¨å¾ãæ»å¨è¯¯å·®ãä»¿çä¸åäºå®è§å",
+      "llm_tldr_en": "This review compares autonomous driving world models by future-state representation, rollout mechanism and system role, explaining why data generation, simulation and counterfactual planning require different capabilities.",
+      "llm_tldr_cn": "èªå¨é©¾é©¶ä¸çæ¨¡åå¯ç¨äºæ°æ®çæãè¡¨å¾å­¦ä¹ ãä»¿çåè§åï¼ä½çæé¼çé©¾é©¶åºåå¹¶ä¸æå³çè½å¤åç¡®é¢æµäº¤éåä¸å¯¹å¤éé©¾é©¶å¨ä½çååºãæ¬æä»æªæ¥ç¶æè¡¨å¾ãæ»å¨é¢æµæºå¶åç³»ç»åè½ä¸ä¸ªç»´åº¦ç³»ç»æ¢³çé©¾é©¶ä¸çæ¨¡åï¼æ¯è¾ä¼ æå¨è§æµãç»æååºæ¯ç¶æä¸æ½å¨ç¶æçç¹ç¹ãç»¼è¿°æåºï¼è¡¨å¾éæ©å³å®é¢æµè¯¯å·®çå¯è§æµæ§ï¼æ»å¨æºå¶å½±åè¯¯å·®ç´¯ç§¯ï¼ä¸ºé¢åé­ç¯ä»¿çåè§åéæ©ä¸çæ¨¡ååè¯ä¼°æ åæä¾ä¾æ®ã",
+      "llm_tldr": "èªå¨é©¾é©¶ä¸çæ¨¡åå¯ç¨äºæ°æ®çæãè¡¨å¾å­¦ä¹ ãä»¿çåè§åï¼ä½çæé¼çé©¾é©¶åºåå¹¶ä¸æå³çè½å¤åç¡®é¢æµäº¤éåä¸å¯¹å¤éé©¾é©¶å¨ä½çååºãæ¬æä»æªæ¥ç¶æè¡¨å¾ãæ»å¨é¢æµæºå¶åç³»ç»åè½ä¸ä¸ªç»´åº¦ç³»ç»æ¢³çé©¾é©¶ä¸çæ¨¡åï¼æ¯è¾ä¼ æå¨è§æµãç»æååºæ¯ç¶æä¸æ½å¨ç¶æçç¹ç¹ãç»¼è¿°æåºï¼è¡¨å¾éæ©å³å®é¢æµè¯¯å·®çå¯è§æµæ§ï¼æ»å¨æºå¶å½±åè¯¯å·®ç´¯ç§¯ï¼ä¸ºé¢åé­ç¯ä»¿çåè§åéæ©ä¸çæ¨¡ååè¯ä¼°æ åæä¾ä¾æ®ã",
+      "llm_title_zh": "ä¸çæ¨¡åå¨èªå¨é©¾é©¶ä¸­çåºç¨",
+      "llm_motivation_cn": "èªå¨é©¾é©¶æ°æ®çæãäº¤äºä»¿çåè§åå¯¹ä¸çæ¨¡åçè¦æ±ä¸åå­çæåºåçé¼çç¨åº¦é¾ä»¥å¤æ­éç¨æ§ã",
+      "llm_method_cn": "æªæ¥ç¶æè¡¨å¾ãæ»å¨é¢æµæºå¶åç³»ç»è§è²åç±»ï¼æ¯è¾ä¸åèªå¨é©¾é©¶ä¸çæ¨¡åçè½åä¸å±éã",
+      "llm_result_cn": "ç»¼è¿°æåºç¶æè¡¨å¾å½±åé¢æµè¯¯å·®çå¯è§æµæ§ï¼æ»å¨æºå¶å½±åè¯¯å·®ç´¯ç§¯ï¼çæè´¨éä¸è½æ¿ä»£äº¤äºé¢æµè½åã",
+      "llm_conclusion_cn": "é©¾é©¶ä¸çæ¨¡ååºæ ¹æ®åºç¨éæ©è¡¨å¾åè¯ä¼°æ åï¼é­ç¯è§åéè¦èå¯åäºå®äº¤éååºã",
+      "llm_tags": [
+        "query:ad-worldmodel-rl"
+      ],
+      "matched_query_tag": "query:ad-worldmodel-rl",
+      "matched_query_text": "autonomous driving world model 4D occupancy forecasting neural simulator for closed-loop end-to-end planning",
+      "matched_requirement_id": "req-15",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "8plus"
+    },
+    {
+      "id": "2612.36783v1",
+      "source": "arxiv",
+      "title": "World Representation Policy: Predictive World Modeling for Scalable Robot Learning Beyond Visual Reconstruction",
+      "abstract": "Scaling robot learning requires models that can extract transferable knowledge from diverse sources of interaction experience. Yet, existing predictive world models largely rely on reconstruction-oriented visual representations, potentially allocating modeling capacity to appearance details rather than dynamics relevant to control. We argue that the key to scalable robot learning lies not in reconstructing the visual future, but in learning what aspects of the future matter for action. To this end, we introduce World Representation Policy (WRP), a unified world-action model that learns future dynamics directly in semantic, spatiotemporal, and geometric representation spaces. By shifting future prediction from visual reconstruction to action-relevant representation learning, WRP enables scalable pretraining across heterogeneous interaction data. Notably, pretraining WRP exclusively on 10,000 hours of egocentric videos achieves downstream policy performance comparable to pretraining on 1,000 hours of real-world robot trajectories, while joint pretraining on both sources yields further improvements. Extensive evaluations demonstrate that WRP achieves competitive performance on LIBERO-Plus and RoboTwin 2.0, alongside superior generalization across diverse real-world manipulation tasks. The dataset, model weights, and code will be released.",
+      "authors": [
+        "Nan Sun",
+        "Runze Suo",
+        "Yongkun Yang",
+        "Lishan Yang",
+        "Wenxuan Song",
+        "Qinlei Xie",
+        "Ryan Ruihan Gao",
+        "Yujia Zeng",
+        "Qiwei Li",
+        "Jiaxi Song",
+        "Kangchen Lv",
+        "Jun Guo",
+        "Long Qian",
+        "Wen Ye",
+        "Mengzhen Liu",
+        "Zhengshen Zhang",
+        "Xiaoshen Han",
+        "Jiahang Cao",
+        "Hengkai Tan",
+        "Qize Yu",
+        "Hang Lai",
+        "Heyun Wang",
+        "Jihong Zhu",
+        "Xuanhan Wang",
+        "Xinghang Li",
+        "Tao Kong",
+        "Jingkuan Song",
+        "David Hsu",
+        "Huaping Liu"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO"
+      ],
+      "published": "2026-12-22T11:01:59+00:00",
+      "link": "https://arxiv.org/pdf/2612.36783v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "Unified world-action modeling with future semantic, spatiotemporal and geometric representations",
+      "llm_evidence_cn": "åºäºæªæ¥è¯­ä¹ãæ¶ç©ºåå ä½è¡¨å¾çç»ä¸ä¸çå¨ä½å»ºæ¨¡",
+      "llm_evidence": "åºäºæªæ¥è¯­ä¹ãæ¶ç©ºåå ä½è¡¨å¾çç»ä¸ä¸çå¨ä½å»ºæ¨¡",
+      "canonical_evidence": "åºäºæªæ¥è¯­ä¹ãæ¶ç©ºåå ä½è¡¨å¾çç»ä¸ä¸çå¨ä½å»ºæ¨¡",
+      "llm_tldr_en": "World Representation Policy learns future dynamics in semantic, spatiotemporal and geometric feature spaces instead of reconstructing pixels, offering a transferable world-action architecture for control-oriented prediction.",
+      "llm_tldr_cn": "éå¯¹ä»¥è§è§éå»ºä¸ºæ ¸å¿çä¸çæ¨¡åå¯è½å°å¤§éå»ºæ¨¡è½åç¨äºå¤è§ç»èãå¿½ç¥æ§å¶å¨åå­¦çé®é¢ï¼è®ºææåºä¸çè¡¨å¾ç­ç¥ãè¯¥æ¹æ³æå»ºç»ä¸çä¸çå¨ä½æ¨¡åï¼ç´æ¥å¨è¯­ä¹ãæ¶ç©ºåå ä½è¡¨å¾ç©ºé´ä¸­å­¦ä¹ æªæ¥å¨æï¼å°è¯ä»å¤æ ·åäº¤äºç»éªä¸­æåå¯è¿ç§»ç¥è¯ãè´¡ç®å¨äºå°æªæ¥é¢æµçéç¹ç±è§è§è¿åè½¬åå¨ä½ä¿¡æ¯ï¼ä¸ºèªå¨é©¾é©¶ä¸çæ¨¡åä¸è§åèåå­¦ä¹ æä¾äºæ¿ä»£åç´ éå»ºçææ¯æè·¯ã",
+      "llm_tldr": "éå¯¹ä»¥è§è§éå»ºä¸ºæ ¸å¿çä¸çæ¨¡åå¯è½å°å¤§éå»ºæ¨¡è½åç¨äºå¤è§ç»èãå¿½ç¥æ§å¶å¨åå­¦çé®é¢ï¼è®ºææåºä¸çè¡¨å¾ç­ç¥ãè¯¥æ¹æ³æå»ºç»ä¸çä¸çå¨ä½æ¨¡åï¼ç´æ¥å¨è¯­ä¹ãæ¶ç©ºåå ä½è¡¨å¾ç©ºé´ä¸­å­¦ä¹ æªæ¥å¨æï¼å°è¯ä»å¤æ ·åäº¤äºç»éªä¸­æåå¯è¿ç§»ç¥è¯ãè´¡ç®å¨äºå°æªæ¥é¢æµçéç¹ç±è§è§è¿åè½¬åå¨ä½ä¿¡æ¯ï¼ä¸ºèªå¨é©¾é©¶ä¸çæ¨¡åä¸è§åèåå­¦ä¹ æä¾äºæ¿ä»£åç´ éå»ºçææ¯æè·¯ã",
+      "llm_title_zh": "ä¸çè¡¨å¾ç­ç¥ï¼è¶è§è§éå»ºãé¢åå¯æ©å±æºå¨äººå­¦ä¹ çé¢æµå¼ä¸çå»ºæ¨¡",
+      "llm_motivation_cn": "éå»ºå¯¼åçä¸çæ¨¡åå¯è½è¿åº¦è§è§å¤è§ç»èï¼åå¼±å¯¹æ§å¶å¨æä¿¡æ¯çå­¦ä¹ è½åã",
+      "llm_method_cn": "æå»ºç»ä¸ä¸çå¨ä½æ¨¡åï¼å¨è¯­ä¹ãæ¶ç©ºåå ä½è¡¨å¾ç©ºé´ç´æ¥é¢æµæªæ¥å¨æèééå»ºè§è§åç´ ã",
+      "llm_result_cn": "è®ºææåºäºé¢åå¨ä½ä¿¡æ¯çæªæ¥è¡¨å¾é¢æµæ¡æ¶ï¼æç»æè¦æªæ«é²å®éªç»æææ§è½å¢çã",
+      "llm_conclusion_cn": "è¡¨å¾ç©ºé´ä¸­çæªæ¥é¢æµä¸ºæå»ºæ§å¶å¯¼åçä¸çæ¨¡åæä¾äºå¯è¿ç§»æ¹æ¡ï¼å¯å¯åé©¾é©¶é¢æµä¸è§åèåã",
+      "llm_tags": [
+        "query:ad-worldmodel-rl:composite"
+      ],
+      "matched_query_tag": "query:ad-worldmodel-rl:composite",
+      "matched_query_text": "Papers central to 自动驾驶世界模型（4D 占据/视频生成与闭环仿真）及端到端后训练（强化学习、GRPO/DPO 偏好对齐、知识蒸馏）, especially work that connects or combines: autonomous driving world model video generation 4D occupancy closed-loop simulation; post-training reinforcement learning GRPO DPO preference alignment end-to-end autonomous driving; 4D occupancy forecasting world model end-to-end autonomous driving planning; autonomous driving world model 4D occupancy forecasting neural simulator for closed-loop end-to-end planning; reinforcement learning post-training GRPO DPO distillation imitation learning overcoming causal confusion in end-to-end driving.",
+      "matched_requirement_id": "req-composite-ad-worldmodel-rl",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.36088v1",
+      "source": "arxiv",
+      "title": "CausalCache: Aligning Computation with Action in Diffusion Policies",
+      "abstract": "Accelerating diffusion robot policies requires identifying computation that can be reused without compromising control. Feature similarity offers a convenient signal, but overlooks how approximation errors are transformed before they reach the robot: the remaining denoising network can absorb or amplify a local perturbation, while robot kinematics can turn similar joint-command errors into different end-effector displacements and rotations. We therefore view cache allocation as preserving task-space fidelity rather than matching intermediate features. We introduce CausalCache, a training-free framework that compiles cache policies from these propagated task-space consequences. Single-block interventions recompute the full network suffix, and an end-effector pose (EE-Pose) objective measures the resulting position and orientation errors. A fixed-budget compiler minimizes the tail risk of intervention costs, while conditional pair refinement evaluates interacting changes in the context of the compiled policy. Calibration requires neither policy retraining nor task-success labels; deployment executes a frozen step-layer matrix with no online selection overhead. On RoboTwin2, CausalCache retains near-full task success with 76.7% block reuse, delivering 3.94x action-denoising and 2.83x complete-policy inference speedups. Eight calibration episodes perform comparably to forty, while SmolVLA experiments on a physical SO-101 demonstrate the advantage of task-space scoring across three manipulation tasks. These results establish propagated action consequences as a practical basis for allocating computation in diffusion robot policies.",
+      "authors": [
+        "Qiang Zhou",
+        "Han-Yi Lin",
+        "Jianing Deng",
+        "Pan Wang",
+        "Yunmei Liu",
+        "Tianjin Huang",
+        "Qi Zhu",
+        "Jingtong Hu"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "cs.AI",
+        "cs.CV",
+        "cs.LG"
+      ],
+      "published": "2026-12-22T01:20:16+00:00",
+      "link": "https://arxiv.org/pdf/2612.36088v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "Training-free diffusion policy acceleration based on propagated action-space errors rather than feature similarity",
+      "llm_evidence_cn": "ä¾æ®ä¼ æ­åçå¨ä½ç©ºé´è¯¯å·®èéç¹å¾ç¸ä¼¼åº¦å®ç°è®­ç»æ©æ£ç­ç¥å é",
+      "llm_evidence": "ä¾æ®ä¼ æ­åçå¨ä½ç©ºé´è¯¯å·®èéç¹å¾ç¸ä¼¼åº¦å®ç°è®­ç»æ©æ£ç­ç¥å é",
+      "canonical_evidence": "ä¾æ®ä¼ æ­åçå¨ä½ç©ºé´è¯¯å·®èéç¹å¾ç¸ä¼¼åº¦å®ç°è®­ç»æ©æ£ç­ç¥å é",
+      "llm_tldr_en": "CausalCache accelerates robotic diffusion policies by assessing how cached computation affects final task-space actions, accounting for denoising error propagation and robot kinematics without additional training.",
+      "llm_tldr_cn": "æ©æ£æºå¨äººç­ç¥éè¦å¨æé«æ¨çéåº¦çåæ¶ä¿è¯æ§å¶ç²¾åº¦ï¼ä½ä¸­é´ç¹å¾ç¸ä¼¼æ§æ æ³åç¡®åæ ç¼å­è¯¯å·®ç»è¿åç»­å»åªç½ç»åæºå¨äººè¿å¨å­¦åæ¢åçå½±åãè®ºææåºè®­ç»æ¡æ¶CausalCacheï¼éè¿å¹²é¢åä¸ªç½ç»æ¨¡åå¹¶éæ°è®¡ç®åç»­ç½ç»ï¼è¯ä¼°è¿ä¼¼è¯¯å·®å¯¹æ«ç«¯æ§è¡å¨ä½ç½®åæè½¬çå½±åï¼æ®æ­¤å¶å®ç¼å­ç­ç¥ãè¯¥æ¹æ³å°è®¡ç®å¤ç¨ç®æ è½¬åä¿æä»»å¡ç©ºé´å¨ä½ç²¾åº¦ï¼ä¸ºå®æ¶æ©æ£é©¾é©¶è§åå¨å éæä¾æ½å¨æè·¯ï¼ä½å°æ é©¾é©¶åºæ¯éªè¯ã",
+      "llm_tldr": "æ©æ£æºå¨äººç­ç¥éè¦å¨æé«æ¨çéåº¦çåæ¶ä¿è¯æ§å¶ç²¾åº¦ï¼ä½ä¸­é´ç¹å¾ç¸ä¼¼æ§æ æ³åç¡®åæ ç¼å­è¯¯å·®ç»è¿åç»­å»åªç½ç»åæºå¨äººè¿å¨å­¦åæ¢åçå½±åãè®ºææåºè®­ç»æ¡æ¶CausalCacheï¼éè¿å¹²é¢åä¸ªç½ç»æ¨¡åå¹¶éæ°è®¡ç®åç»­ç½ç»ï¼è¯ä¼°è¿ä¼¼è¯¯å·®å¯¹æ«ç«¯æ§è¡å¨ä½ç½®åæè½¬çå½±åï¼æ®æ­¤å¶å®ç¼å­ç­ç¥ãè¯¥æ¹æ³å°è®¡ç®å¤ç¨ç®æ è½¬åä¿æä»»å¡ç©ºé´å¨ä½ç²¾åº¦ï¼ä¸ºå®æ¶æ©æ£é©¾é©¶è§åå¨å éæä¾æ½å¨æè·¯ï¼ä½å°æ é©¾é©¶åºæ¯éªè¯ã",
+      "llm_title_zh": "CausalCacheï¼è®©æ©æ£ç­ç¥çè®¡ç®ä¸å¨ä½å¯¹é½",
+      "llm_motivation_cn": "æ©æ£ç­ç¥ä¸­çç¹å¾ç¸ä¼¼æ§é¾ä»¥åæ è¯¯å·®ç»è¿åç»­å»åªç½ç»åè¿å¨å­¦åæ¢åå¯¹æ§å¶å¨ä½çå½±åã",
+      "llm_method_cn": "å¹²é¢åä¸ªç½ç»æ¨¡åå¹¶éæ°è®¡ç®åç»­ç½ç»ï¼æ ¹æ®è¯¯å·®ä¼ æ­å¯¹æ«ç«¯æ§è¡å¨å¨ä½çå½±åå¶å®ç¼å­ç­ç¥ã",
+      "llm_result_cn": "æåºæ ééæ°è®­ç»ãä»¥ä»»å¡ç©ºé´å¨ä½ä¿çåº¦ä¸ºç®æ çç¼å­åæ¹æ³ï¼æè¦æªç»åºå éæ¯æç²¾åº¦ææ ã",
+      "llm_conclusion_cn": "ä¾æ®æç»å¨ä½è¯¯å·®åè®¡ç®èµæºå¯å¯åå®æ¶æ©æ£è§åå éï¼ä½ä»ééå¯¹è½¦è¾è½¨è¿¹åå¨åå­¦éæ°éªè¯ã",
+      "llm_tags": [
+        "query:e2e-ad-core"
+      ],
+      "matched_query_tag": "query:e2e-ad-core",
+      "matched_query_text": "diffusion policy trajectory planning end-to-end autonomous driving",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.42813v1",
+      "source": "arxiv",
+      "title": "Scenario-Driven Post-Training of End-to-End Autonomous Driving Models via Dual-Source Trajectory Distillation",
+      "abstract": "Adapting to complex traffic interactions remains challenging for vision-based end-to-end autonomous driving models. Although corrective post-training can improve planning in targeted scenarios, it may compromise previously learned behaviors. Moreover, simply increasing the volume of training data does not necessarily improve adaptation, while repeatedly computing unchanged planning representations incurs unnecessary computational overhead. To address these challenges, this paper proposes a scenario-driven post-training framework that integrates interactive scenario construction, dual-source trajectory distillation, and planning input reuse. The ADISS-20 suite comprises 20 routes systematically designed to capture diverse traffic interactions, varying levels of complexity, and different road geometries. Corrections from a privileged teacher are integrated with predictions from the initial model to balance behavioral adaptation and preservation, while frozen planning representations are cached and reused across optimization iterations to reduce redundant computation. The proposed framework is instantiated on UniAD and evaluated on Bench2Drive v0.0.4 with the teacher disabled. Using 11,055 corrective samples collected from only 15 active routes, the ADISS-20 correction-only model achieves a mean Driving Score of 44.19 across all 220 routes, exceeding the published UniAD reference of 38.69 by 5.50 points. Among five locally evaluated models on 44 development routes, it achieves the highest Driving Score of 47.19, outperforming the 46.31 baseline and historical 64-route adaptations scoring 40.15 and 37.22. These results, reinforced by progress-penalty decomposition and matched-budget retention analyses, suggest that carefully designed interactive scenarios can enable effective closed-loop adaptation with substantially reduced requirements for corrective data collection.",
+      "authors": [
+        "Wei Liu",
+        "Fengxiang Guo",
+        "Yonggang Liu",
+        "Fuxing Wei",
+        "Zheng Chen",
+        "Bowen Chen"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "cs.CV"
+      ],
+      "published": "2026-12-26T13:55:08+00:00",
+      "link": "https://arxiv.org/pdf/2612.42813v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 10.0,
+      "llm_evidence_en": "Scenario-driven end-to-end driving post-training with dual-source trajectory distillation",
+      "llm_evidence_cn": "é¢åç«¯å°ç«¯é©¾é©¶çåºæ¯é©±å¨åè®­ç»ä¸åæºè½¨è¿¹è¸é¦",
+      "llm_evidence": "é¢åç«¯å°ç«¯é©¾é©¶çåºæ¯é©±å¨åè®­ç»ä¸åæºè½¨è¿¹è¸é¦",
+      "canonical_evidence": "é¢åç«¯å°ç«¯é©¾é©¶çåºæ¯é©±å¨åè®­ç»ä¸åæºè½¨è¿¹è¸é¦",
+      "llm_tldr_en": "A scenario-driven post-training framework combines interactive traffic scenarios, dual-source trajectory distillation and planning-input reuse to adapt end-to-end driving models while preserving learned behaviors.",
+      "llm_tldr_cn": "éå¯¹è§è§ç«¯å°ç«¯èªå¨é©¾é©¶æ¨¡åé¾ä»¥éåºå¤æäº¤éäº¤äºï¼ä¸çº éåè®­ç»å¯è½æå®³å·²æé©¾é©¶è¡ä¸ºçé®é¢ï¼è®ºææåºåºæ¯é©±å¨çåè®­ç»æ¡æ¶ãè¯¥æ¡æ¶æ´åäº¤äºåºæ¯æå»ºãåæºè½¨è¿¹è¸é¦ä¸è§åå¤ç¨ï¼å¨éå¯¹æ§è¡ä¸ºè°æ´çåæ¶åå°éå¤è®¡ç®ãè¿æå»ºäºäºåæ¡ç³»ç»è®¾è®¡è·¯çº¿çåºæ¯å¥ä»¶ï¼ä¸ºå¤æäº¤äºéåºæ§è¯ä¼°æä¾åºç¡ãè¯¥ç ç©¶ç´æ¥åè®­ç»ä¸­çè½åä¿æä¸è®¡ç®æçï¼ä½æè¦æªç»åºæ§è½å¢çã",
+      "llm_tldr": "éå¯¹è§è§ç«¯å°ç«¯èªå¨é©¾é©¶æ¨¡åé¾ä»¥éåºå¤æäº¤éäº¤äºï¼ä¸çº éåè®­ç»å¯è½æå®³å·²æé©¾é©¶è¡ä¸ºçé®é¢ï¼è®ºææåºåºæ¯é©±å¨çåè®­ç»æ¡æ¶ãè¯¥æ¡æ¶æ´åäº¤äºåºæ¯æå»ºãåæºè½¨è¿¹è¸é¦ä¸è§åå¤ç¨ï¼å¨éå¯¹æ§è¡ä¸ºè°æ´çåæ¶åå°éå¤è®¡ç®ãè¿æå»ºäºäºåæ¡ç³»ç»è®¾è®¡è·¯çº¿çåºæ¯å¥ä»¶ï¼ä¸ºå¤æäº¤äºéåºæ§è¯ä¼°æä¾åºç¡ãè¯¥ç ç©¶ç´æ¥åè®­ç»ä¸­çè½åä¿æä¸è®¡ç®æçï¼ä½æè¦æªç»åºæ§è½å¢çã",
+      "llm_title_zh": "åºäºåæºè½¨è¿¹è¸é¦çç«¯å°ç«¯èªå¨é©¾é©¶æ¨¡ååºæ¯é©±å¨åè®­ç»",
+      "llm_motivation_cn": "ç«¯å°ç«¯é©¾é©¶æ¨¡åé¢å¯¹å¤æäº¤äºæ¶éåºä¸è¶³ï¼çº éè®­ç»è¿å¯è½æå®³æ¢æè¡ä¸ºå¹¶äº§çéå¤è®¡ç®å¼éã",
+      "llm_method_cn": "ç»åäº¤äºå¼åºæ¯æå»ºãåæºè½¨è¿¹è¸é¦åè§åå¤ç¨ï¼å®æ½é¢åç¹å®é©¾é©¶åºæ¯çåè®­ç»ã",
+      "llm_result_cn": "æåºå®æ´åè®­ç»æ¡æ¶å¹¶æå»ºäºåæ¡è·¯çº¿çåºæ¯å¥ä»¶ï¼æè¦ææªæ«é²è§åæç»©ä¸æçå¢çã",
+      "llm_conclusion_cn": "åæºè½¨è¿¹è¸é¦ä¸ºé¡¾å¤æåºæ¯éåºãå·²æè½åä¿æåç«¯å°ç«¯é©¾é©¶åè®­ç»æçæä¾äºç´æ¥æ¹æ¡ã",
+      "llm_tags": [
+        "query:ad-worldmodel-rl"
+      ],
+      "matched_query_tag": "query:ad-worldmodel-rl",
+      "matched_query_text": "reinforcement learning post-training GRPO DPO distillation imitation learning overcoming causal confusion in end-to-end driving",
+      "matched_requirement_id": "req-16",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "8plus"
+    },
+    {
+      "id": "2612.37560v1",
+      "source": "arxiv",
+      "title": "CooperTrace: Cooperative Multi-Modal End-to-End Motion Prediction via V2X Communication",
+      "abstract": "Modern autonomous driving stacks transition from modular pipelines to end-to-end learning frameworks. Equipped with diverse sensing modalities, autonomous vehicles are increasingly robust to sensor degradation and long-tail events. In the meantime, leveraging Vehicle-to-everything (V2X) communication, recent cooperative autonomy research also expands from perception to downstream tasks, demonstrating the benefits of situational awareness beyond individual sensing range. However, it is unclear how multi-modal sensing would interact with the end-to-end learning paradigm in the V2X setting. In this paper, we present CooperTrace, a cooperative, multi-modal, and end-to-end motion prediction framework to explore the feasibility and efficacy of this three-fold combination. CooperTrace fuses LiDAR and camera at every agent, attends to the features of connected agents, and trains the forecaster on explicit tracker-generated cooperative histories. Under a unified protocol that counts the agents each method misses, we find that recent query-centric cooperative systems lose accuracy by discarding explicit coordinates and training without realistic tracker noise. Extensive evaluations on both simulated and real-world cooperative datasets show that CooperTrace achieves up to 67% lower minADE@5s and 173% higher MOTA than the state-of-the-art methods. We further evaluate its cooperative gains under emulated sensor degradation, applied to simulated and real-world sensor data, partner delays, and compressed communication. CooperTrace's multi-modal multi-agent fusion maintains stable performance across these settings and degrades gracefully when one modality becomes unavailable, and its features can be compressed from 18 MB to 13.5 KB per partner per frame at a cost of only 1.5 points of detection mAP_BEV. The project page is at https://cisl.ucr.edu/CooperTrace.",
+      "authors": [
+        "Bo Wu",
+        "Dylan Wong",
+        "Jerry Li",
+        "Jiachen Li",
+        "Hang Qiu"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "cs.CV"
+      ],
+      "published": "2026-12-22T17:39:02+00:00",
+      "link": "https://arxiv.org/pdf/2612.37560v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "End-to-end autonomous driving perception-to-motion prediction with cooperative multimodal V2X sensing",
+      "llm_evidence_cn": "ç»åå¤æ¨¡æè½¦èç½ååæç¥çç«¯å°ç«¯èªå¨é©¾é©¶è¿å¨é¢æµ",
+      "llm_evidence": "ç»åå¤æ¨¡æè½¦èç½ååæç¥çç«¯å°ç«¯èªå¨é©¾é©¶è¿å¨é¢æµ",
+      "canonical_evidence": "ç»åå¤æ¨¡æè½¦èç½ååæç¥çç«¯å°ç«¯èªå¨é©¾é©¶è¿å¨é¢æµ",
+      "llm_tldr_en": "CooperTrace integrates multimodal sensing and V2X communication into end-to-end motion prediction for autonomous driving, supporting perception-prediction integration without demonstrating unified ego planning.",
+      "llm_tldr_cn": "éå¯¹è½¦èç½ååèªå¨é©¾é©¶ä¸­å¤æ¨¡æä¼ æä¿¡æ¯å¦ä½ä¸ç«¯å°ç«¯å­¦ä¹ ååä½ç¨å°ä¸æç¡®çé®é¢ï¼è®ºææåºååå¤æ¨¡æç«¯å°ç«¯è¿å¨é¢æµæ¡æ¶CooperTraceãè¯¥æ¹æ³å©ç¨è½¦èç½éä¿¡æå±åè½¦æç¥èå´ï¼å°ååç¯å¢ä¿¡æ¯å¼ä¸æ¸¸äº¤éåä¸è¿å¨é¢æµï¼æ¢ç´¢å¤æ¨¡ææç¥ä¸é¢æµä»»å¡çèåå­¦ä¹ ãç ç©¶å¯ä¸ºç»ä¸èªå¨é©¾é©¶æ¶æä¸­çæç¥é¢æµæ¨¡åæä¾åèï¼ä½ç°ææè¦æ²¡æå±ç¤ºèªè½¦è½¨è¿¹è§ååå®æ´é­ç¯é©¾é©¶è½åã",
+      "llm_tldr": "éå¯¹è½¦èç½ååèªå¨é©¾é©¶ä¸­å¤æ¨¡æä¼ æä¿¡æ¯å¦ä½ä¸ç«¯å°ç«¯å­¦ä¹ ååä½ç¨å°ä¸æç¡®çé®é¢ï¼è®ºææåºååå¤æ¨¡æç«¯å°ç«¯è¿å¨é¢æµæ¡æ¶CooperTraceãè¯¥æ¹æ³å©ç¨è½¦èç½éä¿¡æå±åè½¦æç¥èå´ï¼å°ååç¯å¢ä¿¡æ¯å¼ä¸æ¸¸äº¤éåä¸è¿å¨é¢æµï¼æ¢ç´¢å¤æ¨¡ææç¥ä¸é¢æµä»»å¡çèåå­¦ä¹ ãç ç©¶å¯ä¸ºç»ä¸èªå¨é©¾é©¶æ¶æä¸­çæç¥é¢æµæ¨¡åæä¾åèï¼ä½ç°ææè¦æ²¡æå±ç¤ºèªè½¦è½¨è¿¹è§ååå®æ´é­ç¯é©¾é©¶è½åã",
+      "llm_title_zh": "CooperTraceï¼éè¿è½¦èç½éä¿¡å®ç°ååå¤æ¨¡æç«¯å°ç«¯è¿å¨é¢æµ",
+      "llm_motivation_cn": "å¤æ¨¡ææç¥ä¸ç«¯å°ç«¯å­¦ä¹ å¨è½¦èç½åååºæ¯ä¸­å¦ä½äº¤äºï¼ä»¥åè½å¦æ¹åä¸æ¸¸é¢æµï¼ä»ç¼ºä¹ç ç©¶ã",
+      "llm_method_cn": "æå»ºèåå¤æ¨¡ææç¥ä¸è½¦èç½éä¿¡çååç«¯å°ç«¯è¿å¨é¢æµæ¡æ¶ï¼å©ç¨åè½¦æç¥èå´ä¹å¤çç¯å¢ä¿¡æ¯ã",
+      "llm_result_cn": "è®ºææåºäºååæç¥ä¸è¿å¨é¢æµç¸ç»åçç«¯å°ç«¯æ¡æ¶ï¼æè¦æªæ¥åé¢æµç²¾åº¦æèªè½¦è§åè¯æµç»æã",
+      "llm_conclusion_cn": "ååå¤æ¨¡æè¿å¨é¢æµå¯æ¯æç»ä¸é©¾é©¶æ¶æçæç¥é¢æµç¯èï¼ä½å°æªè¦çå®æ´çèªè½¦å³ç­ä¸è§åã",
+      "llm_tags": [
+        "query:e2e-ad-core"
+      ],
+      "matched_query_tag": "query:e2e-ad-core",
+      "matched_query_text": "end-to-end autonomous driving unified perception prediction planning architecture",
+      "matched_requirement_id": "req-1",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.36206v1",
+      "source": "arxiv",
+      "title": "PlanSpan: Learning Adaptive Execution Horizons for Vision-Language-Action Models",
+      "abstract": "Vision-language-action (VLA) models have demonstrated strong performance in robotic manipulation, yet the conditions under which a given execution horizon maximises task success are an open research question. The execution horizon sets how many actions the robot takes before incorporating a new observation, resulting in a trade-off between timely corrections at short horizons and coordinated motion with less frequent inference at long horizons. State-of-the-art methods for adapting VLA execution horizons often use visual or motion cue heuristics derived from demonstrations to predict a horizon or trigger replanning during execution. We introduce PlanSpan, a horizon policy trained with reinforcement learning to select how many actions to execute from each sequence proposed by a frozen VLA. We formulate horizon selection as a Semi-Markov decision process in which each decision spans the execution of a selected action prefix. We train a lightweight horizon policy conditioned on the proposed action sequence, visual features and proprioceptive information to select an optimal execution horizon, using a single undiscounted terminal reward. We introduce the Horizon Wager, an analytically solvable task, and prove that a policy optimised for success alone outperforms the best fixed baseline while making fewer queries. Across two VLA backbones on 50 MetaWorld tasks, PlanSpan achieves a 7.9-10.5% higher success rate with 71.4-74.1% fewer VLA calls per episode than the most successful baseline for each backbone. Project page: https://alek5k.github.io/plan_span/",
+      "authors": [
+        "Aleksandar Krnjaic",
+        "Guodong Long",
+        "Dinh Dang Khoa Le",
+        "Dikai Liu"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "cs.LG"
+      ],
+      "published": "2026-12-22T03:29:47+00:00",
+      "link": "https://arxiv.org/pdf/2612.36206v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "Reinforcement-learned adaptive action execution horizons for VLA policies",
+      "llm_evidence_cn": "å©ç¨å¼ºåå­¦ä¹ ä¸ºè§è§è¯­è¨å¨ä½ç­ç¥èªéåºéæ©å¨ä½æ§è¡æ¶å",
+      "llm_evidence": "å©ç¨å¼ºåå­¦ä¹ ä¸ºè§è§è¯­è¨å¨ä½ç­ç¥èªéåºéæ©å¨ä½æ§è¡æ¶å",
+      "canonical_evidence": "å©ç¨å¼ºåå­¦ä¹ ä¸ºè§è§è¯­è¨å¨ä½ç­ç¥èªéåºéæ©å¨ä½æ§è¡æ¶å",
+      "llm_tldr_en": "PlanSpan learns an execution-horizon policy for robotic VLA models using reinforcement learning, balancing rapid feedback corrections against coordinated action sequences and inference efficiency.",
+      "llm_tldr_cn": "è§è§è¯­è¨å¨ä½æ¨¡åå¨æºå¨äººæä½ä¸­éè¦æè¡¡å¨ä½æ§è¡æ¶åï¼ç­æ¶åä¾¿äºåæ¶çº éï¼é¿æ¶ååæå©äºå¨ä½åè°å¹¶åå°æ¨çæ¬¡æ°ãç°ææ¹æ³éå¸¸ä¾èµç¤ºèä¸­çè§è§æè¿å¨å¯åå¼çº¿ç´¢å³å®ä½æ¶éæ°è§åãæ¬ææåºPlanSpanï¼éè¿å¼ºåå­¦ä¹ è®­ç»æ¶åéæ©ç­ç¥ï¼å¨æå³å®ä¸ä¸æ¬¡è§æµåæ§è¡çå¨ä½æ°éãè¯¥æºå¶å¯ä¸ºé©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åçé­ç¯æ§è¡ä¸æ¨çé¢çè°èæä¾åèï¼ä½æè¦æªç»åºé©¾é©¶éªè¯æå®éå®éªç»æã",
+      "llm_tldr": "è§è§è¯­è¨å¨ä½æ¨¡åå¨æºå¨äººæä½ä¸­éè¦æè¡¡å¨ä½æ§è¡æ¶åï¼ç­æ¶åä¾¿äºåæ¶çº éï¼é¿æ¶ååæå©äºå¨ä½åè°å¹¶åå°æ¨çæ¬¡æ°ãç°ææ¹æ³éå¸¸ä¾èµç¤ºèä¸­çè§è§æè¿å¨å¯åå¼çº¿ç´¢å³å®ä½æ¶éæ°è§åãæ¬ææåºPlanSpanï¼éè¿å¼ºåå­¦ä¹ è®­ç»æ¶åéæ©ç­ç¥ï¼å¨æå³å®ä¸ä¸æ¬¡è§æµåæ§è¡çå¨ä½æ°éãè¯¥æºå¶å¯ä¸ºé©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åçé­ç¯æ§è¡ä¸æ¨çé¢çè°èæä¾åèï¼ä½æè¦æªç»åºé©¾é©¶éªè¯æå®éå®éªç»æã",
+      "llm_title_zh": "PlanSpanï¼ä¸ºè§è§è¯­è¨å¨ä½æ¨¡åå­¦ä¹ èªéåºæ§è¡æ¶å",
+      "llm_motivation_cn": "åºå®å¨ä½æ§è¡æ¶åé¾ä»¥åæ¶æ»¡è¶³è§è§è¯­è¨å¨ä½æ¨¡åå¿«éåé¦ãå¨ä½åè°åä½æ¨çå¼éçéæ±ã",
+      "llm_method_cn": "å©ç¨å¼ºåå­¦ä¹ è®­ç»èªéåºæ¶åç­ç¥ï¼å³å®æ¨¡åå¨è·åä¸ä¸æ¬¡ç¯å¢è§æµååºæ§è¡å¤å°ä¸ªå¨ä½ã",
+      "llm_result_cn": "è¯¥æ¹æ³å°æ§è¡æ¶åéæ©è½¬åä¸ºå¯å­¦ä¹ å³ç­ï¼æç»æè¦æªæ«é²ä»»å¡æåçææ¨çæçå¢çã",
+      "llm_conclusion_cn": "èªéåºå¨ä½æ¶åå¯ä¸ºé©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åçé­ç¯è°åº¦æä¾åèï¼ä½ä¸ç­åäºå¿«åç³»ç»æ¶æã",
+      "llm_tags": [
+        "query:ad-vla-vlm"
+      ],
+      "matched_query_tag": "query:ad-vla-vlm",
+      "matched_query_text": "vision-language-action VLA model end-to-end autonomous driving",
+      "matched_requirement_id": "req-7",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.43249v1",
+      "source": "arxiv",
+      "title": "DAP-R2: Autoregressive Driving Policies via Reinforcement Learning and Test-Time Reflection",
+      "abstract": "Autoregressive modeling has emerged as a scalable paradigm for autonomous driving planning; however, supervised token prediction alone induces a misalignment between open-loop imitation and closed-loop objectives. Revisiting autoregression from a policy learning perspective, we propose DAP-R2, an autoregressive driving policy aligned with safety-critical closed-loop objectives via reinforcement learning and test-time reflection. DAP-R2 uses future BEV prediction for training-time dense supervision, while deploying an action-only rollout for high-throughput planning. We design a metric-aligned, critic-free reinforcement learning scheme for efficient policy optimization, along with a lightweight token-level risk reflection for action self-correction. DAP-R2 achieves a strong closed-loop performance of PDMS 94.0 on NAVSIM v1 and EPDMS 91.1 on NAVSIM v2, showing that discrete-token autoregression is not merely a scalable predictor but a natural policy substrate for reinforcement learning and reflection.",
+      "authors": [
+        "Bin Zhang",
+        "Ruixun Liu",
+        "Bowen Ye",
+        "Hang Zhao"
+      ],
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "cs.RO"
+      ],
+      "published": "2026-12-27T05:11:06+00:00",
+      "link": "https://arxiv.org/pdf/2612.43249v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 10.0,
+      "llm_evidence_en": "Autoregressive driving planner aligned with safety-critical closed-loop objectives through reinforcement learning",
+      "llm_evidence_cn": "éè¿å¼ºåå­¦ä¹ å¯¹é½é­ç¯ç®æ çèªåå½é©¾é©¶è§åå¨",
+      "llm_evidence": "éè¿å¼ºåå­¦ä¹ å¯¹é½é­ç¯ç®æ çèªåå½é©¾é©¶è§åå¨",
+      "canonical_evidence": "éè¿å¼ºåå­¦ä¹ å¯¹é½é­ç¯ç®æ çèªåå½é©¾é©¶è§åå¨",
+      "llm_tldr_en": "DAP-R2 aligns autoregressive driving policies with closed-loop safety objectives using critic-free reinforcement learning, future BEV supervision, action-only inference and token-level risk reflection.",
+      "llm_tldr_cn": "èªåå½é©¾é©¶è§åä¾èµçç£å¼è¯é¢æµæ¶ï¼å®¹æé æå¼ç¯æ¨¡ä»¿ç®æ ä¸é­ç¯ç®æ ä¸ä¸è´ãæ¬ææåºDAP-R2ï¼å¨è®­ç»é¶æ®µå¼æªæ¥é¸ç°å¾é¢æµä½ä¸ºå¯éçç£ï¼é¨ç½²é¶æ®µåèªåå½çæå¨ä½ä»¥æé«è§åååéãæ¹æ³è¿ä¸æ­¥ç»åä¸è¯æµææ å¯¹é½çæ è¯è®ºå®¶å¼ºåå­¦ä¹ åæµè¯æ¶è¯çº§é£é©åæï¼å®ç°é¢åé­ç¯ç®æ çç­ç¥ä¼åãè¯¥ç ç©¶ç´æ¥è¿æ¥èªåå½è§åãå¼ºåå­¦ä¹ åè®­ç»ä¸å³ç­ï¼æè¦æªæ«é²æ§è½å¢çã",
+      "llm_tldr": "èªåå½é©¾é©¶è§åä¾èµçç£å¼è¯é¢æµæ¶ï¼å®¹æé æå¼ç¯æ¨¡ä»¿ç®æ ä¸é­ç¯ç®æ ä¸ä¸è´ãæ¬ææåºDAP-R2ï¼å¨è®­ç»é¶æ®µå¼æªæ¥é¸ç°å¾é¢æµä½ä¸ºå¯éçç£ï¼é¨ç½²é¶æ®µåèªåå½çæå¨ä½ä»¥æé«è§åååéãæ¹æ³è¿ä¸æ­¥ç»åä¸è¯æµææ å¯¹é½çæ è¯è®ºå®¶å¼ºåå­¦ä¹ åæµè¯æ¶è¯çº§é£é©åæï¼å®ç°é¢åé­ç¯ç®æ çç­ç¥ä¼åãè¯¥ç ç©¶ç´æ¥è¿æ¥èªåå½è§åãå¼ºåå­¦ä¹ åè®­ç»ä¸å³ç­ï¼æè¦æªæ«é²æ§è½å¢çã",
+      "llm_title_zh": "DAP-R2ï¼éè¿å¼ºåå­¦ä¹ ä¸æµè¯æ¶åææå»ºèªåå½é©¾é©¶ç­ç¥",
+      "llm_motivation_cn": "çç£å¼å¨ä½è¯é¢æµé¾ä»¥ä¿è¯å¼ç¯æ¨¡ä»¿å­¦ä¹ ç®æ ä¸é­ç¯é©¾é©¶ç®æ ä¿æä¸è´ã",
+      "llm_method_cn": "èåæªæ¥é¸ç°å¾çç£ãçº¯å¨ä½èªåå½æ¨æ¼ãææ å¯¹é½çæ è¯è®ºå®¶å¼ºåå­¦ä¹ åè¯çº§é£é©åæã",
+      "llm_result_cn": "è¯¥è®¾è®¡å¨è®­ç»æ¶æä¾å¯éçç£ï¼å¨é¨ç½²æ¶çæå¨ä½ä»¥æ¯æé«ååè§åï¼æè¦æªååºéåææ ã",
+      "llm_conclusion_cn": "å°èªåå½è§åè§ä¸ºç­ç¥å­¦ä¹ é®é¢ï¼ä¸ºé­ç¯ç®æ å¯¹é½åé©¾é©¶ç­ç¥åè®­ç»æä¾ç´æ¥æ¹æ¡ã",
+      "llm_tags": [
+        "query:e2e-ad-core"
+      ],
+      "matched_query_tag": "query:e2e-ad-core",
+      "matched_query_text": "multi-modal trajectory planning diffusion policy autoregressive planner for closed-loop end-to-end driving",
+      "matched_requirement_id": "req-6",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "8plus"
+    },
+    {
+      "id": "2612.38437v1",
+      "source": "arxiv",
+      "title": "NUDGE: Efficient Structured Action Correction for Vision-Language-Action Models under Latency",
+      "abstract": "Vision-language-action models bring about inference delays that can leave commands based on earlier observations, which leads to a temporal mismatch with the current robot state. We present NUDGE, an efficient per-step action corrector that adjusts delayed VLA commands using current robot state, visual feedback, and recent action history, without any language or VLA hidden features. Rather than predicting an arbitrary action offset, it learns a bounded transform around the VLA's nominal action. We also regularize deviation from the nominal action to prevent action correction from competing with the nominal action. NUDGE constructs correction pairs from recorded demonstrations, aligning stale actions from offline inference of the frozen VLA with later recorded observations and expert actions. Across 40 LIBERO tasks, NUDGE achieves success comparable to the evaluated A2C2 corrector at the two largest trained delays, with 38.5 times fewer parameters and 12.9% lower action jerk in simulation. NUDGE+, which uses the same architecture but trains on delayed rollouts, raises success at unseen delays on LIBERO Spatial. On one physical ALOHA2 insertion task with SmolVLA and 30 trials per condition, NUDGE achieves 80.0% success at natural inference latency and 70.0% under approximately one-second delays, versus 70.0% and 53.3% for naive asynchronous execution. These results support compact, structured correction as an efficient alternative to larger per-step correctors. For more details, please refer to our project page: https://hongyoungjin.github.io/nudge_website/",
+      "authors": [
+        "Youngjin Hong",
+        "Tian Xie",
+        "Mingen Li",
+        "Hantao Ye",
+        "Ross Worobel",
+        "Houjian Yu",
+        "Yang Zhao",
+        "Changhyun Choi"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO"
+      ],
+      "published": "2026-12-23T06:49:05+00:00",
+      "link": "https://arxiv.org/pdf/2612.38437v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "Fast feedback action correction complements delayed VLA inference with a lightweight reactive layer",
+      "llm_evidence_cn": "éè¿è½»éçº§å¿«éåé¦å¨ä½ä¿®æ­£è¡¥å¿è§è§è¯­è¨å¨ä½æ¨¡åçæ¨çå»¶è¿",
+      "llm_evidence": "éè¿è½»éçº§å¿«éåé¦å¨ä½ä¿®æ­£è¡¥å¿è§è§è¯­è¨å¨ä½æ¨¡åçæ¨çå»¶è¿",
+      "canonical_evidence": "éè¿è½»éçº§å¿«éåé¦å¨ä½ä¿®æ­£è¡¥å¿è§è§è¯­è¨å¨ä½æ¨¡åçæ¨çå»¶è¿",
+      "llm_tldr_en": "NUDGE corrects stale VLA actions using current robot state, visual feedback and action history, learning bounded transformations that preserve the nominal policy while compensating for inference latency.",
+      "llm_tldr_cn": "éå¯¹è§è§è¯­è¨å¨ä½æ¨¡åæ¨çå»¶è¿å¯¼è´æ§å¶æä»¤ä¸æºå¨äººå½åç¶æä¸å¹çé®é¢ï¼è®ºææåºéæ­¥å¨ä½ä¿®æ­£å¨NUDGEãè¯¥æ¹æ³å©ç¨å½åæºå¨äººç¶æãè§è§åé¦åè¿æå¨ä½åå²ï¼å¯¹åå§å¨ä½è¿è¡æçåæ¢ï¼æ éè®¿é®è¯­è¨æå¤§æ¨¡åç¹å¾ãç ç©¶éè¿ç¤ºèè®°å½ä¸ç¦»çº¿æ¨çæå»ºå¨ä½ä¿®æ­£æ ·æ¬ï¼å¹¶çº¦æä¿®æ­£åº¦ä»¥ä¿çåç­ç¥æå¾ãè¿ç§éé«å±å³ç­ä¸å¿«éåé¦ä¿®æ­£ç¸ç»åçæºå¶ï¼å¯ä¸ºèªå¨é©¾é©¶å¿«åç³»ç»çå®æ¶æ§å¶è®¾è®¡æä¾åèã",
+      "llm_tldr": "éå¯¹è§è§è¯­è¨å¨ä½æ¨¡åæ¨çå»¶è¿å¯¼è´æ§å¶æä»¤ä¸æºå¨äººå½åç¶æä¸å¹çé®é¢ï¼è®ºææåºéæ­¥å¨ä½ä¿®æ­£å¨NUDGEãè¯¥æ¹æ³å©ç¨å½åæºå¨äººç¶æãè§è§åé¦åè¿æå¨ä½åå²ï¼å¯¹åå§å¨ä½è¿è¡æçåæ¢ï¼æ éè®¿é®è¯­è¨æå¤§æ¨¡åç¹å¾ãç ç©¶éè¿ç¤ºèè®°å½ä¸ç¦»çº¿æ¨çæå»ºå¨ä½ä¿®æ­£æ ·æ¬ï¼å¹¶çº¦æä¿®æ­£åº¦ä»¥ä¿çåç­ç¥æå¾ãè¿ç§éé«å±å³ç­ä¸å¿«éåé¦ä¿®æ­£ç¸ç»åçæºå¶ï¼å¯ä¸ºèªå¨é©¾é©¶å¿«åç³»ç»çå®æ¶æ§å¶è®¾è®¡æä¾åèã",
+      "llm_title_zh": "NUDGEï¼é¢åæ¨çå»¶è¿çè§è§è¯­è¨å¨ä½æ¨¡åé«æç»æåå¨ä½ä¿®æ­£",
+      "llm_motivation_cn": "è§è§è¯­è¨å¨ä½æ¨¡åçæ¨çèæ¶ä¼å¯¼è´æ§å¶æä»¤ä¾èµè¿æ¶è§æµï¼ä¸æºå¨äººå®æ¶ç¶æäº§çåå·®ã",
+      "llm_method_cn": "ç»åå®æ¶ç¶æãè§è§åé¦åå¨ä½åå²å­¦ä¹ æçå¨ä½åæ¢ï¼å¹¶éè¿æ­£ååéå¶å¯¹åå§ç­ç¥çåç¦»ã",
+      "llm_result_cn": "ä¿®æ­£å¨æ éè¯­è¨ä¿¡æ¯æå¤§æ¨¡åéèç¹å¾å³å¯éæ­¥è°æ´å»¶è¿å¨ä½ï¼æè¦æªæä¾æ§è½å¢çã",
+      "llm_conclusion_cn": "ç¬ç«å¿«éä¿®æ­£å±å¯ä¸ºé©¾é©¶å¿«åç³»ç»æä¾å¯è¿ç§»æºå¶ï¼ä½å°æªå¨èªå¨é©¾é©¶ä»»å¡ä¸­å¾å°éªè¯ã",
+      "llm_tags": [
+        "query:ad-vla-vlm"
+      ],
+      "matched_query_tag": "query:ad-vla-vlm",
+      "matched_query_text": "vision-language-action VLA model and fast-slow dual-system architecture for end-to-end autonomous driving",
+      "matched_requirement_id": "req-10",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.37227v1",
+      "source": "arxiv",
+      "title": "Learning to Generalize across Visual Domains for Vision-Language-Action Models",
+      "abstract": "While Vision-Language-Action (VLA) models excel at mapping multimodal inputs to complex robotic actions within their training distributions, their success drops sharply under novel visual shifts (e.g., altered lighting or shifted camera poses), where fine-tuning requires costly target-domain data or gradient updates that hinder rapid deployment. To address this, we present COMET, a COndition-aware METa-learning framework that adapts VLA models to out-of-distribution visual domains. Specifically, we optimize a hypernetwork end-to-end across diverse visual domains using the action objective of the base VLA model. By encoding semantic and geometric representations, the hypernetwork directly outputs condition-specific LoRA weights. This single forward pass instantly adapts the frozen model to unseen environments, bypassing test-time fine-tuning or gradient updates. The framework remains model-agnostic, supporting VLA models with a differentiable action objective. To evaluate adaptation under various visual domains, we introduce the Ladder benchmark, a severity-graded evaluation protocol built upon LIBERO and RoboTwin, each grading several visual perturbation axes at three severity levels with compound conditions combining up to four simultaneous shifts. Extensive evaluations across simulations and real-world deployments demonstrate that COMET achieves robust out-of-domain adaptation across visual perturbation axes without compromising in-domain performance. The project page is at here.",
+      "authors": [
+        "Haoyu Zhang",
+        "Yiyang Chen",
+        "Yuwei Wu",
+        "Mingyang Gao",
+        "Guoxi Zhang",
+        "Xilin Wang",
+        "Zhi Gao",
+        "Jin Chen",
+        "Yunde Jia",
+        "Lifeng Fan"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO"
+      ],
+      "published": "2026-12-22T14:58:37+00:00",
+      "link": "https://arxiv.org/pdf/2612.37227v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "Condition-aware adaptation of VLA policies to unseen lighting and camera shifts, transferable to driving generalization",
+      "llm_evidence_cn": "é¢åæªç¥ä¸ç¸æºä½å§¿ååçè§è§è¯­è¨å¨ä½ç­ç¥èªéåºï¼å¯è¿ç§»è³é©¾é©¶æ³åç ç©¶",
+      "llm_evidence": "é¢åæªç¥ä¸ç¸æºä½å§¿ååçè§è§è¯­è¨å¨ä½ç­ç¥èªéåºï¼å¯è¿ç§»è³é©¾é©¶æ³åç ç©¶",
+      "canonical_evidence": "é¢åæªç¥ä¸ç¸æºä½å§¿ååçè§è§è¯­è¨å¨ä½ç­ç¥èªéåºï¼å¯è¿ç§»è³é©¾é©¶æ³åç ç©¶",
+      "llm_tldr_en": "COMET trains a hypernetwork to generate condition-specific LoRA weights from semantic and geometric features, enabling robotic VLA models to adapt to unseen visual domains without target-domain gradient updates.",
+      "llm_tldr_cn": "è§è§è¯­è¨å¨ä½æ¨¡åå¨è®­ç»åå¸è¡¨ç°è¯å¥½ï¼ä½é¢å¯¹ååãç¸æºä½å§¿åç§»ç­æªç¥è§è§æ¡ä»¶æ¶ï¼ä»»å¡æåçå¯è½æ¾èä¸éãè®ºææåºæ¡ä»¶æç¥å­¦ä¹ æ¡æ¶COMETï¼å©ç¨åºç¡æ¨¡åçå¨ä½ç®æ å¨å¤ä¸ªè§è§åä¸ç«¯å°ç«¯è®­ç»ç½ç»ï¼å¹¶æ ¹æ®è¯­ä¹åå ä½è¡¨å¾ç´æ¥çææ¡ä»¶ä¸å±çä½ç§©éæéãè¯¥è®¾è®¡æ¯æéè¿ååè®¡ç®å®æè§è§åéï¼åå°ç®æ åæ¢¯åº¦æ´æ°éæ±ï¼ä¸ºæåé©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åå¨æªç¥ç¯å¢ä¸­çæ³åè½åæä¾åèã",
+      "llm_tldr": "è§è§è¯­è¨å¨ä½æ¨¡åå¨è®­ç»åå¸è¡¨ç°è¯å¥½ï¼ä½é¢å¯¹ååãç¸æºä½å§¿åç§»ç­æªç¥è§è§æ¡ä»¶æ¶ï¼ä»»å¡æåçå¯è½æ¾èä¸éãè®ºææåºæ¡ä»¶æç¥å­¦ä¹ æ¡æ¶COMETï¼å©ç¨åºç¡æ¨¡åçå¨ä½ç®æ å¨å¤ä¸ªè§è§åä¸ç«¯å°ç«¯è®­ç»ç½ç»ï¼å¹¶æ ¹æ®è¯­ä¹åå ä½è¡¨å¾ç´æ¥çææ¡ä»¶ä¸å±çä½ç§©éæéãè¯¥è®¾è®¡æ¯æéè¿ååè®¡ç®å®æè§è§åéï¼åå°ç®æ åæ¢¯åº¦æ´æ°éæ±ï¼ä¸ºæåé©¾é©¶è§è§è¯­è¨å¨ä½æ¨¡åå¨æªç¥ç¯å¢ä¸­çæ³åè½åæä¾åèã",
+      "llm_title_zh": "å­¦ä¹ è§è§è¯­è¨å¨ä½æ¨¡åçè·¨è§è§åæ³åè½å",
+      "llm_motivation_cn": "è§è§è¯­è¨å¨ä½æ¨¡åå¯¹æªç¥åç¸æºä½å§¿ååææï¼èç®æ åå¾®è°ææ¬è¾é«ã",
+      "llm_method_cn": "éè¿å¨ä½ç®æ è®­ç»æ¡ä»¶æç¥ç½ç»ï¼æ ¹æ®è¯­ä¹åå ä½ç¹å¾çæéåºå½åè§è§åçä½ç§©æéã",
+      "llm_result_cn": "æ¨¡åå¯éè¿ååè®¡ç®çææ¡ä»¶ä¸å±éåæ°ï¼æè¦æªç»åºè·¨åæåççæååº¦ã",
+      "llm_conclusion_cn": "æ¡ä»¶æç¥å­¦ä¹ ä¸ºè§è§è¯­è¨å¨ä½æ¨¡ååºå¯¹æªç¥è§è§ç¯å¢æä¾äºå¯è¿ç§»çæ³åæºå¶ã",
+      "llm_tags": [
+        "query:ad-vla-vlm:composite"
+      ],
+      "matched_query_tag": "query:ad-vla-vlm:composite",
+      "matched_query_text": "Papers central to 自动驾驶视觉-语言-动作模型（VLA）、多模态大模型（VLM）推理决策、快慢双系统架构与长尾场景泛化, especially work that connects or combines: vision-language-action VLA model end-to-end autonomous driving; vision-language model reasoning motion planning autonomous driving; fast slow dual-system vision-language end-to-end autonomous driving; vision-language-action VLA model and fast-slow dual-system architecture for end-to-end autonomous driving; multimodal large language model chain-of-thought reasoning explainable long-tail autonomous driving planning.",
+      "matched_requirement_id": "req-composite-ad-vla-vlm",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.36469v1",
+      "source": "arxiv",
+      "title": "DARS: Risk-Calibrated Trajectory Switching for Frozen Scorers in End-to-End Autonomous Driving",
+      "abstract": "Generation-and-scoring planners execute the best-scored of thousands of candidate trajectories, and their scorers are rarely retrained once released, because retraining needs labels for every candidate. On the NAVSIM benchmark, however, the trajectories chosen by two leading released scorers fall 10.5 points below the best candidate in their own pool on a 100-point driving score. This paper proposes dual-scorer abstaining risk-calibrated switching (DARS), which raises the score of the trajectory that a released planner executes. The key insight is that a released planner can be improved without retraining, by deciding in each scene only whether to replace its chosen trajectory with a better-scoring alternative that is no less safe. DARS draws at most six alternatives from the top-ranked candidates of different released scorers. From labels in which surrounding vehicles react to the ego vehicle, it learns by ridge regression how each alternative changes the score and every safety term. It switches only when the predicted gain exceeds a calibrated threshold after every predicted safety loss is penalized, and otherwise keeps the released trajectory. On unseen logs, DARS raises the driving score of two frozen scorers by 1.10 and 1.13 points, 2.4 to 3.4 times the gain of ensembling the same scorers, with every safety term essentially unchanged. Applied unchanged to a released two-stage scorer, it adds 0.72 points and cuts its collision and time-to-collision losses by 28% and 35%. With both scorers, the complete pipeline runs at 87 ms per scene on a consumer GPU.",
+      "authors": [
+        "Xinyu Wang",
+        "Bingli Zhang",
+        "Can Xu",
+        "Xiaomin Zhao",
+        "Yafei Wang",
+        "Chongfeng Wei"
+      ],
+      "primary_category": "cs.RO",
+      "categories": [
+        "cs.RO"
+      ],
+      "published": "2026-12-22T07:42:53+00:00",
+      "link": "https://arxiv.org/pdf/2612.36469v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 9.0,
+      "llm_evidence_en": "NAVSIM evaluation of risk-calibrated trajectory selection in end-to-end driving planners",
+      "llm_evidence_cn": "å¨NAVSIMä¸è¯ä¼°ç«¯å°ç«¯é©¾é©¶è§åå¨çé£é©æ ¡åè½¨è¿¹éæ©",
+      "llm_evidence": "å¨NAVSIMä¸è¯ä¼°ç«¯å°ç«¯é©¾é©¶è§åå¨çé£é©æ ¡åè½¨è¿¹éæ©",
+      "canonical_evidence": "å¨NAVSIMä¸è¯ä¼°ç«¯å°ç«¯é©¾é©¶è§åå¨çé£é©æ ¡åè½¨è¿¹éæ©",
+      "llm_tldr_en": "DARS improves trajectory selection for frozen end-to-end driving scorers on NAVSIM through risk-calibrated switching, addressing a 10.5-point gap between selected and best available candidates.",
+      "llm_tldr_cn": "çæä¸è¯åå¼é©¾é©¶è§åå¨éè¦ä»å¤§éåéè½¨è¿¹ä¸­éæ©æ§è¡æ¹æ¡ï¼ä½éæ°è®­ç»è¯åå¨éå¸¸éè¦æè´µçéè½¨è¿¹æ æ³¨ãæ¬ææåºDARSï¼éè¿åè¯åå¨ãæç»åæ¢æºå¶ä¸é£é©æ ¡åï¼å¨ä¸éæ°è®­ç»è¯åå¨çå³å®æ¯å¦æ¿æ¢åæè½¨è¿¹ãNAVSIMè¯æµåç°ï¼ä¸¤ç§å·²åå¸è¯åå¨æéè½¨è¿¹ä¸åéæ± æä¼è½¨è¿¹ä¹é´å­å¨10.5åçå·®è·ãè¯¥æ¹æ³éè¿ä¿å®åæ¢æ¹åæ§è¡è½¨è¿¹è¯åï¼ä¸ºç°æç«¯å°ç«¯è§åå¨æä¾ä½ææ¬ä¼åéå¾ã",
+      "llm_tldr": "çæä¸è¯åå¼é©¾é©¶è§åå¨éè¦ä»å¤§éåéè½¨è¿¹ä¸­éæ©æ§è¡æ¹æ¡ï¼ä½éæ°è®­ç»è¯åå¨éå¸¸éè¦æè´µçéè½¨è¿¹æ æ³¨ãæ¬ææåºDARSï¼éè¿åè¯åå¨ãæç»åæ¢æºå¶ä¸é£é©æ ¡åï¼å¨ä¸éæ°è®­ç»è¯åå¨çå³å®æ¯å¦æ¿æ¢åæè½¨è¿¹ãNAVSIMè¯æµåç°ï¼ä¸¤ç§å·²åå¸è¯åå¨æéè½¨è¿¹ä¸åéæ± æä¼è½¨è¿¹ä¹é´å­å¨10.5åçå·®è·ãè¯¥æ¹æ³éè¿ä¿å®åæ¢æ¹åæ§è¡è½¨è¿¹è¯åï¼ä¸ºç°æç«¯å°ç«¯è§åå¨æä¾ä½ææ¬ä¼åéå¾ã",
+      "llm_title_zh": "DARSï¼é¢åç«¯å°ç«¯èªå¨é©¾é©¶å»ç»è¯åå¨çé£é©æ ¡åè½¨è¿¹åæ¢",
+      "llm_motivation_cn": "ç°æé©¾é©¶è§åè¯åå¨æ æ³å©ç¨åéè½¨è¿¹æ± ä¸­çä¼è´¨æ¹æ¡ï¼èéæ°æ æ³¨åè®­ç»ææ¬è¾é«ã",
+      "llm_method_cn": "éç¨åè¯åå¨ä¸é£é©æ ¡åæºå¶ï¼éåºæ¯å¤æ­æ¯å¦å°åè½¨è¿¹åæ¢ä¸ºè¯åæ´é«ä¸æ§ä¸éä½çåéã",
+      "llm_result_cn": "ä¸¤ç§è¯åå¨å¨ç¾åå¶è¯æµä¸­è·åéæä¼è½¨è¿¹ç¸å·®10.5åï¼æææ¹æ³æ ééè®­å³å¯æåæ§è¡è¯åã",
+      "llm_conclusion_cn": "é£é©æ ¡åçè½¨è¿¹åæ¢è½å¤æ¹åæ¢æè§åå¨çåéå©ç¨æçï¼éä½ç«¯å°ç«¯é©¾é©¶ç³»ç»ä¼åææ¬ã",
+      "llm_tags": [
+        "query:e2e-ad-core"
+      ],
+      "matched_query_tag": "query:e2e-ad-core",
+      "matched_query_text": "closed-loop end-to-end autonomous driving evaluation Bench2Drive NAVSIM CARLA",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "8plus"
+    },
+    {
+      "id": "2612.40732v1",
+      "source": "arxiv",
+      "title": "LS-JEPA: Learning Long Short-Term Dynamics for Fast Latent Planning",
+      "abstract": "Joint-Embedding Predictive Architecture (JEPA) offers a promising route to model-based control by predicting future latent dynamics. Current approaches mainly adopt one-step prediction objectives, which fail to capture the long-term latent transitions for action recovery. In this work, we introduce LS-JEPA, an end-to-end latent world model that jointly learns forward and inverse dynamics across Long Short-term temporal scales. Specifically, LS-JEPA combines one-step prediction with fixed-horizon autoregressive rollout, while an endpoint-conditioned action decoder reconstructs both individual actions and multi-step action sequences from latent displacements. These complementary objectives encourage predictive, action-relevant representations and directly connect latent transitions to control. Furthermore, the learned one-step and multi-step inverse mappings can be naturally used for fast latent planning during the inference time. We propose a Test-Time Replanning (TTR) strategy in which a goal-directed action sequence is decoded and then a one-step correction from a fresh observation is applied to refine the action. Extensive experiments are conducted to validate our proposed approach. The results show that LS-JEPA achieves the state-of-the-art results with 96.00%, 100.00%, 99.67%, and 100.00% on Push-T, OGBench-Cube, Reacher, and Two-Room, respectively, yielding a macro-average of 98.92% with only 11ms of planning time per decision. These results suggest that jointly learning Long Short-Term forward and inverse dynamics with our proposed TTR strategy enjoys both the accuracy and efficiency for latent planning.",
+      "authors": [
+        "Sihai Liu",
+        "Jiangliu Wang"
+      ],
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ],
+      "published": "2026-12-24T10:29:30+00:00",
+      "link": "https://arxiv.org/pdf/2612.40732v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "End-to-end latent world model with multiscale dynamics and action recovery for planning",
+      "llm_evidence_cn": "ç»åå¤æ¶é´å°ºåº¦å¨åå­¦ä¸å¨ä½æ¢å¤çç«¯å°ç«¯æ½å¨ä¸çæ¨¡åè§å",
+      "llm_evidence": "ç»åå¤æ¶é´å°ºåº¦å¨åå­¦ä¸å¨ä½æ¢å¤çç«¯å°ç«¯æ½å¨ä¸çæ¨¡åè§å",
+      "canonical_evidence": "ç»åå¤æ¶é´å°ºåº¦å¨åå­¦ä¸å¨ä½æ¢å¤çç«¯å°ç«¯æ½å¨ä¸çæ¨¡åè§å",
+      "llm_tldr_en": "LS-JEPA learns short- and long-term forward and inverse dynamics through one-step prediction, autoregressive rollouts and endpoint-conditioned action decoding for fast latent-space planning.",
+      "llm_tldr_cn": "ç°æèååµé¢æµæ¶æä¸»è¦éç¨åæ­¥é¢æµç®æ ï¼é¾ä»¥æè·å¨ä½æ¢å¤æéçé¿ææ½å¨ç¶æè½¬ç§»ãæ¬ææåºLS-JEPAï¼å¨ç«¯å°ç«¯æ½å¨ä¸çæ¨¡åä¸­èåå­¦ä¹ é¿ç­æ¶é´å°ºåº¦çæ­£åä¸éåå¨åå­¦ï¼å°åæ­¥é¢æµååºå®æ¶åèªåå½æ¨æ¼ç»åèµ·æ¥ãä»¥ç»ç¹ä¸ºæ¡ä»¶çå¨ä½è§£ç å¨ä»æ½å¨ç¶æä½ç§»ä¸­æ¢å¤åæ­¥åå¤æ­¥å¨ä½åºåãè¯¥æ¹æ³ä¸ºå¿«éæ½å¨ç©ºé´è§åæä¾äºå¯è¿ç§»æºå¶ï¼ä½æè¦æªæ¥åèªå¨é©¾é©¶é­ç¯ä»¿çæåç»´å æ®é¢æµç»æã",
+      "llm_tldr": "ç°æèååµé¢æµæ¶æä¸»è¦éç¨åæ­¥é¢æµç®æ ï¼é¾ä»¥æè·å¨ä½æ¢å¤æéçé¿ææ½å¨ç¶æè½¬ç§»ãæ¬ææåºLS-JEPAï¼å¨ç«¯å°ç«¯æ½å¨ä¸çæ¨¡åä¸­èåå­¦ä¹ é¿ç­æ¶é´å°ºåº¦çæ­£åä¸éåå¨åå­¦ï¼å°åæ­¥é¢æµååºå®æ¶åèªåå½æ¨æ¼ç»åèµ·æ¥ãä»¥ç»ç¹ä¸ºæ¡ä»¶çå¨ä½è§£ç å¨ä»æ½å¨ç¶æä½ç§»ä¸­æ¢å¤åæ­¥åå¤æ­¥å¨ä½åºåãè¯¥æ¹æ³ä¸ºå¿«éæ½å¨ç©ºé´è§åæä¾äºå¯è¿ç§»æºå¶ï¼ä½æè¦æªæ¥åèªå¨é©¾é©¶é­ç¯ä»¿çæåç»´å æ®é¢æµç»æã",
+      "llm_title_zh": "LS-JEPAï¼å­¦ä¹ é¿ç­æå¨åå­¦ä»¥å®ç°å¿«éæ½å¨ç©ºé´è§å",
+      "llm_motivation_cn": "ä¾é åæ­¥æ½å¨ç¶æé¢æµé¾ä»¥å»ºæ¨¡é¿æå¨åå­¦ååï¼éå¶äºæ¨¡åä»ç¶æè½¬ç§»ä¸­æ¢å¤å¨ä½çè½åã",
+      "llm_method_cn": "èåè®­ç»åæ­¥é¢æµãåºå®æ¶åèªåå½æ¨æ¼åç»ç¹æ¡ä»¶å¨ä½è§£ç å¨ï¼å­¦ä¹ å¤å°ºåº¦æ­£åä¸éåå¨åå­¦ã",
+      "llm_result_cn": "æ¨¡åè½å¤ä»æ½å¨ç¶æä½ç§»ä¸­éå»ºåæ­¥åå¤æ­¥å¨ä½åºåï¼æè¦æªæä¾è§åéåº¦æé©¾é©¶è¯æµæ°æ®ã",
+      "llm_conclusion_cn": "é¿ç­æå¨åå­¦èåå­¦ä¹ å¯ä¸ºé©¾é©¶ä¸çæ¨¡åä¸­çæ½å¨ç©ºé´è§åæä¾åèï¼ä»éä¸é¨çé©¾é©¶åºæ¯éªè¯ã",
+      "llm_tags": [
+        "query:ad-worldmodel-rl"
+      ],
+      "matched_query_tag": "query:ad-worldmodel-rl",
+      "matched_query_text": "autonomous driving world model 4D occupancy forecasting neural simulator for closed-loop end-to-end planning",
+      "matched_requirement_id": "req-15",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.37273v1",
+      "source": "arxiv",
+      "title": "LatentTrack: Structured Latent Reasoning for Embodied Visual Tracking",
+      "abstract": "In embodied visual tracking (EVT), robots reason over scenes, target history, and actions to follow a language-specified person amid occlusions and distractors. Textual chain-of-thought (CoT) supports such reasoning at a decoding cost; compact localization or target-selection outputs lack intermediate semantic supervision. We present LatentTrack, a structured latent CoT framework that represents scene analysis, history summary, tracking progress, and action reasoning with four role-specific latents. Given a target description and RGB observations, LatentTrack sequentially predicts and feeds back latents to generate trajectories without intermediate text. To train the model, we propose a two-stage strategy that learns a latent read/write interface before jointly optimizing role-wise semantic alignment and trajectory prediction with CoT supervision. We further introduce LaT-Bench, built from 3DGS reconstructions to evaluate tracking capabilities in real outdoor scenes. With monocular input, LatentTrack achieves SOTA tracking rates (TR) on indoor benchmark EVT-Bench and SOTA success rates (SR) and TR on outdoor benchmark LaT-Bench. Even with a 0.8B backbone, LatentTrack surpasses several 4B--8B baselines in SR and TR on both benchmarks.",
+      "authors": [
+        "Yuan Tang",
+        "Kaiwen Zhang",
+        "Chonglin Sun",
+        "Haibo Yang"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI",
+        "cs.RO"
+      ],
+      "published": "2026-12-22T15:19:16+00:00",
+      "link": "https://arxiv.org/pdf/2612.37273v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "Structured latent chain-of-thought reasoning generates trajectories directly from visual and language inputs",
+      "llm_evidence_cn": "ç»æåæ½å¨æç»´é¾æ ¹æ®è§è§è¯­è¨ç´æ¥çæè¿å¨è½¨è¿¹",
+      "llm_evidence": "ç»æåæ½å¨æç»´é¾æ ¹æ®è§è§è¯­è¨ç´æ¥çæè¿å¨è½¨è¿¹",
+      "canonical_evidence": "ç»æåæ½å¨æç»´é¾æ ¹æ®è§è§è¯­è¨ç´æ¥çæè¿å¨è½¨è¿¹",
+      "llm_tldr_en": "LatentTrack replaces textual reasoning with four structured latent roles for scene analysis, history, tracking progress and actions, generating robot trajectories from visual observations and language descriptions.",
+      "llm_tldr_cn": "èº«è§è§è·è¸ªéè¦æºå¨äººå¨é®æ¡åå¹²æ°ç®æ å­å¨æ¶ç»¼ååæåºæ¯ãåå²ç¶æåå¨ä½éæ©ï¼ææ¬æç»´é¾çè§£ç ææ¬è¾é«ï¼èç´æ¥è¾åºå®ä½ç»æåç¼ºä¹ä¸­é´è¯­ä¹çç£ãLatentTrackæåºç»æåæ½å¨æç»´é¾ï¼åå«ç¼ç åºæ¯åæãåå²æè¦ãè·è¸ªè¿åº¦åå¨ä½æ¨çï¼å¹¶éè¿éæ­¥é¢æµä¸åé¦æ½åéçæè½¨è¿¹ãè¯¥æ¹æ³æ éçæä¸­é´ææ¬ï¼æè¦æªæ«é²å®éªææ ãæ¨çæºå¶å¯è¿ç§»è³ä½å»¶è¿è§è§è¯­è¨é©¾é©¶è§åã",
+      "llm_tldr": "èº«è§è§è·è¸ªéè¦æºå¨äººå¨é®æ¡åå¹²æ°ç®æ å­å¨æ¶ç»¼ååæåºæ¯ãåå²ç¶æåå¨ä½éæ©ï¼ææ¬æç»´é¾çè§£ç ææ¬è¾é«ï¼èç´æ¥è¾åºå®ä½ç»æåç¼ºä¹ä¸­é´è¯­ä¹çç£ãLatentTrackæåºç»æåæ½å¨æç»´é¾ï¼åå«ç¼ç åºæ¯åæãåå²æè¦ãè·è¸ªè¿åº¦åå¨ä½æ¨çï¼å¹¶éè¿éæ­¥é¢æµä¸åé¦æ½åéçæè½¨è¿¹ãè¯¥æ¹æ³æ éçæä¸­é´ææ¬ï¼æè¦æªæ«é²å®éªææ ãæ¨çæºå¶å¯è¿ç§»è³ä½å»¶è¿è§è§è¯­è¨é©¾é©¶è§åã",
+      "llm_title_zh": "LatentTrackï¼é¢åèº«è§è§è·è¸ªçç»æåæ½å¨æ¨ç",
+      "llm_motivation_cn": "ææ¬æç»´é¾å¢å è§è§è·è¸ªçæ¨çå¼éï¼èç´æ¥é¢æµç®æ ä½ç½®åé¾ä»¥æä¾çä¸­é´è¯­ä¹çç£ã",
+      "llm_method_cn": "ä½¿ç¨åç±»è§è²æç¡®çæ½åéç¼ç åºæ¯ãåå²ãè·è¸ªè¿å±åå¨ä½æ¨çï¼éè¿éæ­¥åé¦çæè¿å¨è½¨è¿¹ã",
+      "llm_result_cn": "æ¡æ¶å¯å¨ä¸çæä¸­é´ææ¬çå®æç»æåæ¨çä¸è½¨è¿¹çæï¼æè¦æªæä¾å®éæ§è½å¯¹æ¯ã",
+      "llm_conclusion_cn": "æ½å¨æç»´é¾ä¸ºéä½è§è§è¯­è¨è½¨è¿¹è§åçæ¨çææ¬æä¾äºå¯è¿ç§»æºå¶ï¼ä½å°æªéªè¯é©¾é©¶åºæ¯è¡¨ç°ã",
+      "llm_tags": [
+        "query:ad-vla-vlm"
+      ],
+      "matched_query_tag": "query:ad-vla-vlm",
+      "matched_query_text": "multimodal large language model chain-of-thought reasoning explainable long-tail autonomous driving planning",
+      "matched_requirement_id": "req-11",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.40291v1",
+      "source": "arxiv",
+      "title": "SpecDrive: Selective Distillation from Perception Specialists for End-to-End Driving",
+      "abstract": "Standalone perception models encode object geometry and road structure, yet their representations are not optimized for trajectory planning. Transferring this knowledge to an end-to-end driving system requires identifying planning-relevant information and teaching the planner how to use it. We propose a selective distillation framework that transfers knowledge from pretrained detection and mapping models to a camera-only driving planner through two complementary objectives. Probe-Guided BEV KD trains planning-grounded probes on frozen teacher features to evaluate candidate trajectories, and uses them to selectively transfer only the BEV features and anchor-level responses that govern planning decisions. Refiner KD uses specialist teacher refiners built on the same frozen features to evaluate and correct the student's own candidate trajectories, directly supervising candidate scoring and refinement. With a ResNet-34 backbone, SpecDrive achieves state-of-the-art results across benchmarks, reaching 93.2 PDMS (NAVSIM-v1) and 92.3 EPDMS (NAVSIM-v2) on navtest, 45.7 EPDMS on navhard, and 41.2 HD-Score on HUGSIM.",
+      "authors": [
+        "Yongjae Cho",
+        "Byounggun Park",
+        "Kyungmin Kim",
+        "Chanyoung Lee",
+        "Minwoo Jung",
+        "Jinhee Na",
+        "Hawook Jeong",
+        "Soonmin Hwang"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-24T04:26:51+00:00",
+      "link": "https://arxiv.org/pdf/2612.40291v1",
+      "tags": [
+        "keyword:AD-VLA-VLM",
+        "keyword:AD-WorldModel-RL",
+        "keyword:E2E-AD-Core",
+        "query:AD-VLA-VLM",
+        "query:AD-WorldModel-RL",
+        "query:E2E-AD-Core"
+      ],
+      "llm_score": 9.0,
+      "llm_evidence_en": "Planning-guided knowledge distillation from perception specialists into a camera-only end-to-end driving planner",
+      "llm_evidence_cn": "é¢åçº¯è§è§ç«¯å°ç«¯é©¾é©¶è§åå¨çæç¥ä¸å®¶ç¥è¯éæ©æ§è¸é¦",
+      "llm_evidence": "é¢åçº¯è§è§ç«¯å°ç«¯é©¾é©¶è§åå¨çæç¥ä¸å®¶ç¥è¯éæ©æ§è¸é¦",
+      "canonical_evidence": "é¢åçº¯è§è§ç«¯å°ç«¯é©¾é©¶è§åå¨çæç¥ä¸å®¶ç¥è¯éæ©æ§è¸é¦",
+      "llm_tldr_en": "SpecDrive selectively distills planning-relevant BEV features and trajectory-level responses from pretrained detection and mapping specialists into a camera-only end-to-end driving planner.",
+      "llm_tldr_cn": "ç¬ç«æç¥æ¨¡åè½ç¶è½å¤ç¼ç ç©ä½å ä½ä¸éè·¯ç»æï¼ä½è¡¨å¾å¹¶æªéå¯¹è½¨è¿¹è§åè¿è¡ä¼åï¼ç´æ¥è¿ç§»å¯è½å¼æ ä¿¡æ¯ãè®ºææåºéæ©æ§ç¥è¯è¸é¦æ¡æ¶ï¼éè¿è§åæ¢éå¼å¯¼çé¸ç°å¾ç¹å¾è¸é¦ä¸ç²¾ä¿®å¨è¸é¦ï¼å°æ£æµåå»ºå¾ä¸å®¶çç¥è¯è¿ç§»è³çº¯è§è§è§åå¨ãè¯¥æ¹æ³å©ç¨åéè½¨è¿¹è¯ä¼°ç­éå½±åè§åå³ç­çç¹å¾åéç¹ååºãç°ææè¦æªæ«é²å®éå®éªç»æï¼ä½ä¸ºç«¯å°ç«¯é©¾é©¶ä¸­çæç¥ç¥è¯è¿ç§»æä¾äºéå¯¹æ§æ¹æ¡ã",
+      "llm_tldr": "ç¬ç«æç¥æ¨¡åè½ç¶è½å¤ç¼ç ç©ä½å ä½ä¸éè·¯ç»æï¼ä½è¡¨å¾å¹¶æªéå¯¹è½¨è¿¹è§åè¿è¡ä¼åï¼ç´æ¥è¿ç§»å¯è½å¼æ ä¿¡æ¯ãè®ºææåºéæ©æ§ç¥è¯è¸é¦æ¡æ¶ï¼éè¿è§åæ¢éå¼å¯¼çé¸ç°å¾ç¹å¾è¸é¦ä¸ç²¾ä¿®å¨è¸é¦ï¼å°æ£æµåå»ºå¾ä¸å®¶çç¥è¯è¿ç§»è³çº¯è§è§è§åå¨ãè¯¥æ¹æ³å©ç¨åéè½¨è¿¹è¯ä¼°ç­éå½±åè§åå³ç­çç¹å¾åéç¹ååºãç°ææè¦æªæ«é²å®éå®éªç»æï¼ä½ä¸ºç«¯å°ç«¯é©¾é©¶ä¸­çæç¥ç¥è¯è¿ç§»æä¾äºéå¯¹æ§æ¹æ¡ã",
+      "llm_title_zh": "SpecDriveï¼é¢åç«¯å°ç«¯é©¾é©¶çæç¥ä¸å®¶éæ©æ§ç¥è¯è¸é¦",
+      "llm_motivation_cn": "æç¥ä¸å®¶ææ¡ä¸°å¯çå ä½ä¸éè·¯ç»æç¥è¯ï¼ä½è¡¨å¾æªéå¯¹è§åä¼åï¼éè¦ç­éçæ­£å½±åé©¾é©¶å³ç­çä¿¡æ¯ã",
+      "llm_method_cn": "å¨å»ç»çæå¸ç¹å¾ä¸è®­ç»è§åæ¢éï¼ç»åé¸ç°å¾ç¹å¾è¸é¦ä¸ç²¾ä¿®å¨è¸é¦ï¼åçº¯è§è§è§åå¨è¿ç§»ä¸å®¶ç¥è¯ã",
+      "llm_result_cn": "æ¡æ¶è½å¤éå¯¹è§åå³ç­ç­éé¸ç°å¾ç¹å¾åéç¹ååºï¼ææä¾çæè¦çæ®µå°æªæ¥åæ§è½æåã",
+      "llm_conclusion_cn": "ä»¥è§åéæ±å¼å¯¼æç¥ç¥è¯è¸é¦ï¼ä¸ºå©ç¨é¢è®­ç»æç¥ä¸å®¶æ¹åç«¯å°ç«¯é©¾é©¶è§åæä¾äºç´æ¥ææ¯è·¯å¾ã",
+      "llm_tags": [
+        "query:ad-worldmodel-rl"
+      ],
+      "matched_query_tag": "query:ad-worldmodel-rl",
+      "matched_query_text": "reinforcement learning post-training GRPO DPO distillation imitation learning overcoming causal confusion in end-to-end driving",
+      "matched_requirement_id": "req-16",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "8plus"
+    }
+  ]
+}
