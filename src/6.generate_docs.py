@@ -166,11 +166,14 @@ def _is_hard_llm_failure(exc: Exception) -> bool:
             "403 client error",
             "404 client error",
             "403 forbidden",
+            "budget_guard_tripped",
         )
     )
 
 
 def _should_switch_to_fallback_llm(client: Any, exc: Exception, fallback_spec: Tuple[str, str, str]) -> bool:
+    if "budget_guard_tripped" in str(exc or "").lower():
+        return False
     if _is_hard_llm_failure(exc):
         return True
     current_base = str(getattr(client, "base_url", "") or "").strip().rstrip("/")

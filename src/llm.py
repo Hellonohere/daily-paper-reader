@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import threading
 import time
 from typing import List, Dict, Tuple, Any, Optional
 
@@ -36,6 +37,87 @@ GLOBAL_TOKENS = {
 # 单次实验级别的全局时间统计（秒）
 GLOBAL_TIME_SECONDS: float = 0.0
 
+_GLOBAL_GUARD_LOCK = threading.Lock()
+_GLOBAL_GUARD_STATE = {
+    'calls': 0,
+    'consecutive_failures': 0,
+    'tripped_reason': '',
+}
+
+
+class LLMBudgetGuardError(RuntimeError):
+    """全局成本熔断/硬预算阀触发异常，禁止任何外层继续重试或拆批。"""
+
+
+def _read_positive_int_env(name: str) -> int:
+    raw = str(os.getenv(name) or '').strip()
+    if not raw:
+        return 0
+    try:
+        value = int(raw)
+        return value if value > 0 else 0
+    except Exception:
+        return 0
+
+
+def reset_global_guard():
+    """重置全局熔断与调用计数状态。"""
+    with _GLOBAL_GUARD_LOCK:
+        _GLOBAL_GUARD_STATE['calls'] = 0
+        _GLOBAL_GUARD_STATE['consecutive_failures'] = 0
+        _GLOBAL_GUARD_STATE['tripped_reason'] = ''
+
+
+def _check_and_reserve_llm_budget() -> None:
+    max_calls = _read_positive_int_env('DPR_LLM_MAX_CALLS')
+    max_tokens = _read_positive_int_env('DPR_LLM_MAX_TOTAL_TOKENS')
+    max_failures = _read_positive_int_env('DPR_LLM_MAX_CONSECUTIVE_FAILURES')
+    with _GLOBAL_GUARD_LOCK:
+        if _GLOBAL_GUARD_STATE['tripped_reason']:
+            raise LLMBudgetGuardError(_GLOBAL_GUARD_STATE['tripped_reason'])
+        if max_failures and _GLOBAL_GUARD_STATE['consecutive_failures'] >= max_failures:
+            reason = (
+                f"budget_guard_tripped: 连续失败已达上限 ({_GLOBAL_GUARD_STATE['consecutive_failures']}/{max_failures})，"
+                "已熔断停止后续 LLM 调用以保护额度。"
+            )
+            _GLOBAL_GUARD_STATE['tripped_reason'] = reason
+            raise LLMBudgetGuardError(reason)
+        if max_tokens and int(GLOBAL_TOKENS.get('total') or 0) >= max_tokens:
+            reason = (
+                f"budget_guard_tripped: 本步骤累计 tokens 已达硬上限 ({int(GLOBAL_TOKENS.get('total') or 0)}/{max_tokens})，"
+                "已熔断停止后续 LLM 调用以保护额度。"
+            )
+            _GLOBAL_GUARD_STATE['tripped_reason'] = reason
+            raise LLMBudgetGuardError(reason)
+        if max_calls and _GLOBAL_GUARD_STATE['calls'] >= max_calls:
+            reason = (
+                f"budget_guard_tripped: 本步骤调用次数已达硬上限 ({_GLOBAL_GUARD_STATE['calls']}/{max_calls})，"
+                "已熔断停止后续 LLM 调用以保护额度。"
+            )
+            _GLOBAL_GUARD_STATE['tripped_reason'] = reason
+            raise LLMBudgetGuardError(reason)
+        _GLOBAL_GUARD_STATE['calls'] += 1
+
+
+def _record_llm_call_success() -> None:
+    with _GLOBAL_GUARD_LOCK:
+        _GLOBAL_GUARD_STATE['consecutive_failures'] = 0
+
+
+def _record_llm_call_failure() -> str:
+    max_failures = _read_positive_int_env('DPR_LLM_MAX_CONSECUTIVE_FAILURES')
+    with _GLOBAL_GUARD_LOCK:
+        _GLOBAL_GUARD_STATE['consecutive_failures'] += 1
+        if max_failures and _GLOBAL_GUARD_STATE['consecutive_failures'] >= max_failures:
+            reason = (
+                f"budget_guard_tripped: 连续失败已达上限 ({_GLOBAL_GUARD_STATE['consecutive_failures']}/{max_failures})，"
+                "已熔断停止后续 LLM 调用以保护额度。"
+            )
+            _GLOBAL_GUARD_STATE['tripped_reason'] = reason
+            return reason
+    return ''
+
+
 DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com"
 
 
@@ -45,6 +127,7 @@ def reset_global_tokens():
     GLOBAL_TOKENS['thinking'] = 0
     GLOBAL_TOKENS['content'] = 0
     GLOBAL_TOKENS['total'] = 0
+    reset_global_guard()
 
 
 def get_global_tokens() -> Dict[str, int]:
@@ -175,6 +258,8 @@ class LLMClient:
         ))
 
     def _is_non_retryable_client_error(self, exc: Exception) -> bool:
+        if isinstance(exc, LLMBudgetGuardError) or "budget_guard_tripped" in str(exc or "").lower():
+            return True
         response = getattr(exc, "response", None)
         status_code = getattr(response, "status_code", None)
         response_text = ""
@@ -569,6 +654,7 @@ class LLMClient:
         last_error: Exception | None = None
         for attempt_idx, req_base in enumerate(request_bases, start=1):
             request_url = self._build_chat_completions_url(req_base)
+            _check_and_reserve_llm_budget()
             try:
                 response = requests.post(request_url, headers=headers, json=payload, timeout=120)
                 response.raise_for_status()
@@ -656,6 +742,7 @@ class LLMClient:
                 except Exception:
                     pass
 
+                _record_llm_call_success()
                 return {
                     "content": content,
                     "raw_content": message.get('content'),
@@ -672,8 +759,14 @@ class LLMClient:
                     }
                 }
 
+            except LLMBudgetGuardError:
+                raise
             except Exception as e:
                 last_error = e
+                tripped_reason = _record_llm_call_failure()
+                if tripped_reason:
+                    print(f"[GUARD] {tripped_reason}")
+                    raise LLMBudgetGuardError(tripped_reason) from e
                 if self._is_authentication_error(e):
                     print(
                         "LLM 鉴权失败：当前 API Key 无效或无权限，请在本地配置中更新 DeepSeek API Key 后重试。"

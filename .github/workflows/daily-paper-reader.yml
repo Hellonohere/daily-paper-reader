@@ -49,6 +49,9 @@ jobs:
       DPR_DEEP_HARD_CAP: "8"
       DPR_DEEP_SUMMARY_MAX_CHARS: "36000"
       DPR_LLM_SINGLE_BASE_ATTEMPTS: "2"
+      DPR_LLM_MAX_CONSECUTIVE_FAILURES: "4"
+      DPR_LLM_MAX_CALLS: "45"
+      DPR_LLM_MAX_TOTAL_TOKENS: "350000"
       RERANK_PROFILE: ${{ github.event.inputs.reranker_profile || secrets.RERANK_PROFILE || 'public-zwwen-rerank' }}
       RERANK_PROVIDER: ${{ secrets.RERANK_PROVIDER }}
       RERANK_MODEL: ${{ secrets.RERANK_MODEL }}

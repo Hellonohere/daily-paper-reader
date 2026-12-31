@@ -633,6 +633,24 @@ def recover_filter_results(
         except Exception as exc:
             last_error = exc
             log(f"[WARN] filter {debug_tag} attempt {attempt}/{max_attempts} invalid: {exc}")
+            lowered = str(exc or "").lower()
+            if any(
+                token in lowered
+                for token in (
+                    "budget_guard_tripped",
+                    "authentication fails",
+                    "invalid api key",
+                    "insufficient_user_quota",
+                    "insufficient balance",
+                    "insufficient quota",
+                    "额度不足",
+                    "401 client error",
+                    "402 client error",
+                    "403 client error",
+                    "404 client error",
+                )
+            ):
+                raise
             if isinstance(exc, FilterOutputTruncatedError) and len(batch_docs) > 1:
                 break
 
