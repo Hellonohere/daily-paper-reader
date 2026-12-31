@@ -939,6 +939,16 @@ def process_mode(
                 )
             deep_selected = priority_deep_candidates + extra_selected
 
+        raw_hard_cap = str(os.getenv("DPR_DEEP_HARD_CAP") or "").strip()
+        if raw_hard_cap:
+            try:
+                hard_cap = int(raw_hard_cap)
+            except ValueError:
+                hard_cap = 0
+            if hard_cap > 0 and len(deep_selected) > hard_cap:
+                deep_selected = round_robin_select(deep_selected, hard_cap)
+                cap = hard_cap
+
     selected_ids = {p.get("id") for p in deep_selected}
     deep_overflow = [p for p in deep_candidates if p.get("id") not in selected_ids]
 

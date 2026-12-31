@@ -46,6 +46,9 @@ jobs:
       DEEPSEEK_BASE_URL: ${{ secrets.DEEPSEEK_BASE_URL }}
       DEEPSEEK_MODEL: ${{ secrets.DEEPSEEK_MODEL }}
       DPR_LLM_MAX_OUTPUT_TOKENS: ${{ secrets.DPR_LLM_MAX_OUTPUT_TOKENS }}
+      DPR_DEEP_HARD_CAP: "8"
+      DPR_DEEP_SUMMARY_MAX_CHARS: "36000"
+      DPR_LLM_SINGLE_BASE_ATTEMPTS: "2"
       RERANK_PROFILE: ${{ github.event.inputs.reranker_profile || secrets.RERANK_PROFILE || 'public-zwwen-rerank' }}
       RERANK_PROVIDER: ${{ secrets.RERANK_PROVIDER }}
       RERANK_MODEL: ${{ secrets.RERANK_MODEL }}

@@ -745,7 +745,7 @@ def upsert_glance_block_in_text(md_text: str, glance: str) -> str:
 def generate_deep_summary(
     md_file_path: str,
     txt_file_path: str,
-    max_retries: int = 3,
+    max_retries: int = 2,
     client: DeepSeekClient | None = None,
 ) -> str | None:
     active_client = client or LLM_CLIENT
@@ -762,6 +762,15 @@ def generate_deep_summary(
     if os.path.exists(txt_file_path):
         with open(txt_file_path, "r", encoding="utf-8") as f:
             paper_txt_content = f.read()
+    try:
+        max_pdf_chars = int(os.getenv("DPR_DEEP_SUMMARY_MAX_CHARS") or "40000")
+    except ValueError:
+        max_pdf_chars = 40000
+    if max_pdf_chars > 0 and len(paper_txt_content) > max_pdf_chars:
+        paper_txt_content = (
+            paper_txt_content[:max_pdf_chars].rstrip()
+            + "\n\n[注：原文较长，已截断后续参考文献与附录以控制长度。]"
+        )
 
     system_prompt = (
         "你是一名资深学术论文分析助手，请使用中文、以 Markdown 形式，"
@@ -800,7 +809,7 @@ def generate_deep_summary(
             last = summary
             if os.getenv("DPR_DEBUG_STEP6") == "1":
                 log(f"[DEBUG][STEP6] deep_summary attempt={attempt} len={len(summary)} tail={summary[-20:]!r}")
-            if _has_end_marker(summary):
+            if _has_end_marker(summary) or len(summary) >= 1500:
                 return summary
             # 续写一次：避免输出被截断
             cont_messages = [

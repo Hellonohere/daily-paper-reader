@@ -136,7 +136,12 @@ class LLMClient:
             return []
 
         if len(bases) == 1:
-            return [bases[0]] * total_attempts
+            try:
+                single_cap = int(os.getenv("DPR_LLM_SINGLE_BASE_ATTEMPTS") or "2")
+            except ValueError:
+                single_cap = 2
+            attempts_count = max(1, min(total_attempts, single_cap))
+            return [bases[0]] * attempts_count
 
         attempts: List[str] = []
         for idx in range(total_attempts):
