@@ -246,7 +246,10 @@ def create_llm_client() -> DeepSeekClient | None:
 
 LLM_CLIENT = create_llm_client()
 
-DEFAULT_DOCS_CONCURRENCY = 4
+try:
+    DEFAULT_DOCS_CONCURRENCY = max(1, int(os.getenv("DPR_DOCS_CONCURRENCY") or "4"))
+except ValueError:
+    DEFAULT_DOCS_CONCURRENCY = 4
 
 
 def call_llm_text(

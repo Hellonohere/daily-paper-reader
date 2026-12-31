@@ -52,6 +52,9 @@ jobs:
       DPR_LLM_MAX_CONSECUTIVE_FAILURES: "4"
       DPR_LLM_MAX_CALLS: "45"
       DPR_LLM_MAX_TOTAL_TOKENS: "350000"
+      DPR_LLM_STREAM: "1"
+      DPR_LLM_REQUEST_TIMEOUT: "240"
+      DPR_DOCS_CONCURRENCY: "2"
       RERANK_PROFILE: ${{ github.event.inputs.reranker_profile || secrets.RERANK_PROFILE || 'public-zwwen-rerank' }}
       RERANK_PROVIDER: ${{ secrets.RERANK_PROVIDER }}
       RERANK_MODEL: ${{ secrets.RERANK_MODEL }}

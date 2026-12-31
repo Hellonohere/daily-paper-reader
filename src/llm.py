@@ -599,6 +599,83 @@ class LLMClient:
             return True
         return False
 
+    @staticmethod
+    def _parse_sse_response(response) -> dict:
+        content_type = str((getattr(response, "headers", None) or {}).get("content-type") or "").lower()
+        if "application/json" in content_type and "event-stream" not in content_type:
+            return response.json()
+
+        content_parts: List[str] = []
+        reasoning_parts: List[str] = []
+        refusal_parts: List[str] = []
+        finish_reason = None
+        usage: Dict[str, Any] = {}
+        raw_lines: List[str] = []
+        saw_data = False
+
+        for raw_line in response.iter_lines(decode_unicode=True):
+            if raw_line is None:
+                continue
+            line = raw_line.strip() if isinstance(raw_line, str) else raw_line.decode("utf-8", errors="replace").strip()
+            if not line:
+                continue
+            raw_lines.append(line)
+            if line.startswith(":"):
+                continue
+            if not line.startswith("data:"):
+                continue
+            saw_data = True
+            data_str = line[5:].strip()
+            if not data_str or data_str == "[DONE]":
+                if data_str == "[DONE]":
+                    break
+                continue
+            try:
+                chunk = json.loads(data_str)
+            except Exception:
+                continue
+            if not isinstance(chunk, dict):
+                continue
+            if "error" in chunk:
+                return chunk
+            if isinstance(chunk.get("usage"), dict) and chunk["usage"]:
+                usage = chunk["usage"]
+            choices = chunk.get("choices")
+            if not isinstance(choices, list) or not choices:
+                continue
+            first = choices[0] if isinstance(choices[0], dict) else {}
+            if first.get("finish_reason"):
+                finish_reason = first.get("finish_reason")
+            delta = first.get("delta") if isinstance(first.get("delta"), dict) else first.get("message")
+            if not isinstance(delta, dict):
+                continue
+            c = LLMClient._extract_text_content(delta.get("content"))
+            if c:
+                content_parts.append(c)
+            r = LLMClient._extract_text_content(delta.get("reasoning_content"))
+            if r:
+                reasoning_parts.append(r)
+            rf = delta.get("refusal")
+            if isinstance(rf, str) and rf:
+                refusal_parts.append(rf)
+
+        if not saw_data and raw_lines:
+            return json.loads("\n".join(raw_lines))
+
+        return {
+            "choices": [
+                {
+                    "message": {
+                        "content": "".join(content_parts),
+                        "reasoning_content": "".join(reasoning_parts),
+                        "refusal": "".join(refusal_parts),
+                    },
+                    "finish_reason": finish_reason,
+                }
+            ],
+            "usage": usage,
+        }
+
     def chat(self, messages: List[Dict[str, str]], response_format: Optional[Dict[str, Any]] = None) -> dict:
         """
         统一 Chat Completions 请求。
@@ -649,6 +726,15 @@ class LLMClient:
         except Exception:
             pass
 
+        use_stream = str(os.getenv("DPR_LLM_STREAM") or "").strip().lower() in ("1", "true", "yes", "on")
+        if use_stream:
+            payload['stream'] = True
+
+        try:
+            read_timeout = max(30, int(os.getenv("DPR_LLM_REQUEST_TIMEOUT") or "240"))
+        except Exception:
+            read_timeout = 240
+
         start_time = time.time()
         request_bases = self._iter_retry_bases(total_attempts=6)
         last_error: Exception | None = None
@@ -656,13 +742,30 @@ class LLMClient:
             request_url = self._build_chat_completions_url(req_base)
             _check_and_reserve_llm_budget()
             try:
-                response = requests.post(request_url, headers=headers, json=payload, timeout=120)
-                response.raise_for_status()
-                try:
-                    response_data = response.json()
-                except ValueError:
-                    print("API 响应无法解析为 JSON，原始文本预览:", response.text[:500])
-                    raise
+                if use_stream:
+                    response = requests.post(
+                        request_url,
+                        headers=headers,
+                        json=payload,
+                        timeout=(30, read_timeout),
+                        stream=True,
+                    )
+                    response.raise_for_status()
+                    try:
+                        response_data = self._parse_sse_response(response)
+                    finally:
+                        try:
+                            response.close()
+                        except Exception:
+                            pass
+                else:
+                    response = requests.post(request_url, headers=headers, json=payload, timeout=read_timeout)
+                    response.raise_for_status()
+                    try:
+                        response_data = response.json()
+                    except ValueError:
+                        print("API 响应无法解析为 JSON，原始文本预览:", response.text[:500])
+                        raise
 
                 debug_raw = os.getenv("LLM_DEBUG_RAW") == "1"
                 if debug_raw:
@@ -796,7 +899,7 @@ class LLMClient:
                 if attempt_idx < len(request_bases):
                     next_base = request_bases[attempt_idx] if attempt_idx < len(request_bases) else ''
                     print(
-                        f"请求失败（base={req_base}，第 {attempt_idx} 次），"
+                        f"请求失败（base={req_base}，第 {attempt_idx} 次）：{type(e).__name__}: {e}，"
                         f"将回退到 {next_base}"
                     )
                     if hasattr(e, "response") and e.response is not None:
